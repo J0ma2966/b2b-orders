@@ -25,7 +25,7 @@ export async function requestCodeAction(prev: CodeFormState, formData: FormData)
   const phone = normalizePhone(rawPhone);
   if (!phone) return { step: "phone", phone: rawPhone, channel, error: "Телефон в формате +998 90 123-45-67" };
   const { ip } = await requestMeta();
-  const r = await requestLoginCode(phone, channel, ip);
+  const r = await requestLoginCode(phone, channel, ip, "LOGIN", { reset: formData.get("reset") === "1" });
   if (!r.ok) {
     const back: CodeFormState = prev.step === "code" && prev.phone === phone ? prev : { step: "phone", phone: rawPhone, channel };
     return { ...back, error: r.error, errorParams: r.retryInSec ? { n: r.retryInSec } : undefined };
