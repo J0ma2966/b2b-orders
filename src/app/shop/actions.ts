@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireShop } from "@/lib/auth/current";
-import { diffFields, writeAudit } from "@/lib/audit";
+import { OrderError } from "@/lib/orders";
+import { saveShopProfile } from "@/lib/shop-profile";
 import { normalizeInn } from "@/lib/inn";
 import { normalizePhone } from "@/lib/phone";
 import { isRealFile, saveImage, UploadError } from "@/lib/storage";
@@ -42,31 +43,26 @@ export async function updateShopProfileAction(_prev: FormState, formData: FormDa
   const parsed = parseForm(profileSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);
   const d = parsed.data;
-  const shop = ctx.shop;
-  let photoPaths = shop.photoPaths;
+  let photoPath: string | undefined;
   const photo = formData.get("photo");
   try {
-    if (isRealFile(photo)) photoPaths = [...photoPaths, await saveImage(photo, "shops")].slice(-5);
+    if (isRealFile(photo)) photoPath = await saveImage(photo, "shops");
   } catch (e) {
     if (e instanceof UploadError) return { fieldErrors: { photo: [e.message] }, values: formValues(formData) };
     throw e;
   }
-  const data = {
-    name: d.name,
-    inn: d.inn ?? null,
-    phone: d.shopPhone!,
-    phone2: d.phone2 ?? null,
-    contactName: d.contactName,
-    address: d.address,
-    territoryId: d.territoryId,
-    lat: d.lat,
-    lng: d.lng,
-    photoPaths,
-  };
-  const changes = diffFields(shop, data, ["name", "inn", "phone", "phone2", "contactName", "address", "territoryId", "lat", "lng", "photoPaths"]);
-  if (changes.length === 0) return { ok: true, message: "Изменений нет" };
-  await db.shop.update({ where: { id: shop.id }, data });
-  await writeAudit({ entity: "Shop", entityId: shop.id, action: "profile.update", actorRole: "SHOP", shopId: shop.id, changes });
+  let r;
+  try {
+    r = await saveShopProfile(
+      ctx.shop,
+      { name: d.name, inn: d.inn ?? null, phone: d.shopPhone!, phone2: d.phone2 ?? null, contactName: d.contactName, address: d.address, territoryId: d.territoryId, lat: d.lat, lng: d.lng },
+      photoPath,
+    );
+  } catch (e) {
+    if (e instanceof OrderError) return { fieldErrors: { territoryId: [e.message] }, values: formValues(formData) };
+    throw e;
+  }
+  if (!r.changed) return { ok: true, message: "Изменений нет" };
   revalidatePath("/shop", "layout");
   return { ok: true, message: "Профиль сохранён" };
 }

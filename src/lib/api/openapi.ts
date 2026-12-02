@@ -2,6 +2,8 @@
 // его можно открыть в Swagger UI / Postman или сгенерировать по нему клиент для Flutter.
 // При добавлении адреса — дополняйте и этот файл (тест проверяет, что все маршруты описаны).
 
+import { morePaths, moreSchemas } from "./openapi-more";
+
 const error = { $ref: "#/components/schemas/Error" };
 const errors = (...codes: number[]) =>
   Object.fromEntries(codes.map((c) => [String(c), { description: ERROR_TEXT[c], content: { "application/json": { schema: error } } }]));
@@ -656,6 +658,7 @@ export const openapi = {
       },
       ...shopSchemas,
       ...courierSchemas,
+      ...moreSchemas,
       Token: {
         type: "object",
         required: ["token", "tokenType", "expiresAt", "me"],
@@ -750,6 +753,7 @@ export const openapi = {
     },
     ...shopPaths,
     ...courierPaths,
+    ...morePaths,
     "/openapi.json": { get: { summary: "Это описание", responses: { 200: ok({ type: "object" }) } } },
   },
 } as const;
