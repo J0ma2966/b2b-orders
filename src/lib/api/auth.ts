@@ -1,14 +1,12 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { findSessionByToken, renewSessionIfNeeded } from "@/lib/auth/session";
+import { findSessionByToken, parseBearer, renewSessionIfNeeded } from "@/lib/auth/session";
 import { ApiError, unauthorized } from "./http";
 
 export type ApiAuth = Awaited<ReturnType<typeof apiAuth>>;
 
 export function bearerToken(req: Request) {
-  const h = req.headers.get("authorization") ?? "";
-  const m = /^Bearer\s+([A-Za-z0-9_-]{20,200})$/.exec(h.trim());
-  return m ? m[1] : null;
+  return parseBearer(req.headers.get("authorization"));
 }
 
 // Вход по токену из заголовка Authorization: Bearer <token>. Токен — та же сессия, что у сайта.
@@ -17,7 +15,8 @@ export async function apiAuth(req: Request, opts: { allowTempPassword?: boolean 
   const token = bearerToken(req);
   if (!token) throw unauthorized();
   const session = await findSessionByToken(token);
-  if (!session || session.user.status !== "ACTIVE") throw unauthorized();
+  // Сессия в режиме «от имени» (кабинет супер-админа на сайте) для API не годится
+  if (!session || session.user.status !== "ACTIVE" || session.actingAsUserId) throw unauthorized();
   const user = session.user;
   // Пока не сменён временный пароль, доступны только профиль, смена пароля и выход
   if (user.mustChangePassword && !opts.allowTempPassword) {
@@ -44,4 +43,17 @@ export async function memberships(auth: { user: { id: string }; session: { activ
   const shop = shops.find((m) => m.shopId === auth.session.activeShopId) ?? shops[0] ?? null;
   const supplier = suppliers.find((m) => m.supplierId === auth.session.activeSupplierId) ?? suppliers[0] ?? null;
   return { shops, suppliers, shop, supplier };
+}
+
+export type ShopAuth = Awaited<ReturnType<typeof shopAuth>>;
+
+// Магазин текущего пользователя (выбранный в сессии). owner — действие только для владельца:
+// сотрудник собирает корзину и принимает товар, оформление, отмена и долги — у владельца (М6).
+export async function shopAuth(req: Request, opts: { owner?: boolean } = {}) {
+  const auth = await apiAuth(req);
+  const m = await memberships(auth);
+  if (!m.shop) throw new ApiError(403, "no_shop", "У вас нет магазина");
+  const isOwner = m.shop.role === "OWNER";
+  if (opts.owner && !isOwner) throw new ApiError(403, "owner_only", "Это действие доступно только владельцу магазина");
+  return { ...auth, shop: m.shop.shop, membership: m.shop, isOwner };
 }

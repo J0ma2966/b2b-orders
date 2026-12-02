@@ -85,8 +85,16 @@ async function setSessionCookie(token: string, expiresAt: Date) {
   });
 }
 
+export function parseBearer(header: string | null) {
+  const m = /^Bearer\s+([A-Za-z0-9_-]{20,200})$/.exec((header ?? "").trim());
+  return m ? m[1] : null;
+}
+
+// Сессия текущего запроса: cookie сайта или токен мобильного API (Authorization: Bearer).
+// Благодаря второму общий код (журнал остатков, аудит, события заказа) в обработчиках
+// /api/v1 сам знает, кто действует.
 export async function readSession() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? parseBearer((await headers()).get("authorization"));
   if (!token) return null;
   return findSessionByToken(token);
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { purgeIdempotency } from "@/lib/api/idempotency";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { notifySupplierStaff, notifyUsers } from "@/lib/notify";
@@ -149,5 +150,6 @@ export async function runJobs(now = new Date()) {
     carts: await forgottenCarts(now, s),
     commissionInvoices: await issueCommissionInvoices(now),
     commissionReminders: await remindCommissionInvoices(now),
+    apiKeys: await purgeIdempotency(now),
   };
 }

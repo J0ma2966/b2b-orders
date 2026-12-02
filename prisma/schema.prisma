@@ -45,6 +45,7 @@ model User {
   updatedAt    DateTime   @updatedAt
 
   sessions          Session[]        @relation("SessionUser")
+  apiIdempotency    ApiIdempotency[]
   actingSessions    Session[]        @relation("SessionActingAs")
   supplierMembers   SupplierMember[]
   shopMembers       ShopMember[]
@@ -1034,4 +1035,25 @@ model SupportEmail {
   @@index([handledAt, receivedAt])
   @@index([receivedAt])
   @@index([topic, receivedAt])
+}
+
+// ───────────── Мобильное API ─────────────
+
+// Ключ повторной отправки (заголовок Idempotency-Key): приложение на плохой связи повторяет
+// запрос, не зная, дошёл ли первый. По ключу сервер отдаёт уже готовый ответ и не выполняет
+// действие второй раз (заказ не оформляется дважды). Записи старше недели удаляет /api/cron.
+model ApiIdempotency {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String
+  // Метод и адрес запроса: тот же ключ на другом адресе — ошибка клиента
+  scope     String
+  // null — запрос ещё выполняется
+  status    Int?
+  response  Json?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([createdAt])
 }
