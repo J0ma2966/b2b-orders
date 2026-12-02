@@ -1991,6 +1991,10 @@ const uz: Record<string, string> = {
   "Порядок можно менять только у заказов, которые ещё не в пути": "Tartibni faqat hali yoʻlga chiqmagan buyurtmalarda oʻzgartirish mumkin",
   "Не больше 3 файлов": "Koʻpi bilan 3 ta fayl",
   "Не больше 4 файлов": "Koʻpi bilan 4 ta fayl",
+  "Кабинет поставщика вам недоступен": "Yetkazib beruvchi kabineti sizga ochiq emas",
+  "Поставщик ещё не прошёл проверку или заблокирован": "Yetkazib beruvchi hali tekshiruvdan oʻtmagan yoki bloklangan",
+  "Поиск и since вместе не работают": "Qidiruv va since birga ishlamaydi",
+  "Не больше 8 файлов": "Koʻpi bilan 8 ta fayl",
 };
 
 export default uz;

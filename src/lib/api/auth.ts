@@ -69,3 +69,15 @@ export async function courierAuth(req: Request) {
   if (!m.supplier || !isDeliverer(m.supplier)) throw new ApiError(403, "not_courier", "Раздел доставки вам недоступен");
   return { ...auth, supplier: m.supplier.supplier, membership: m.supplier, actorRole: actorRoleTag(m.supplier.role) };
 }
+
+export type SupplierAuth = Awaited<ReturnType<typeof supplierAuth>>;
+
+// Кабинет поставщика: владелец или администратор поставщика, выбранного в сессии.
+// Поставщик должен быть активен (прошёл проверку и не заблокирован), как на сайте.
+export async function supplierAuth(req: Request) {
+  const auth = await apiAuth(req);
+  const m = await memberships(auth);
+  if (!m.supplier || m.supplier.role === "COURIER") throw new ApiError(403, "not_supplier", "Кабинет поставщика вам недоступен");
+  if (m.supplier.supplier.status !== "ACTIVE") throw new ApiError(403, "supplier_inactive", "Поставщик ещё не прошёл проверку или заблокирован");
+  return { ...auth, supplier: m.supplier.supplier, membership: m.supplier, actorRole: actorRoleTag(m.supplier.role) };
+}
