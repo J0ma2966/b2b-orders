@@ -570,11 +570,158 @@ const courierPaths = {
   },
 };
 
+const supplierCan = obj(
+  { accept: bool, reject: bool, assemble: bool, ready: bool, cancel: bool, assignCourier: bool, editForced: bool, decideCancelRequest: bool, resolveProblem: bool, skipAssembly: bool },
+  "Какие действия доступны сейчас",
+);
+const supplierOrderBase = {
+  id: str,
+  number: { type: "integer" },
+  status: str,
+  statusText: str,
+  closed: bool,
+  shop: obj({ id: str, name: str, status: str, address: str, phone: str }),
+  courier: { type: ["object", "null"], properties: { id: str, name: str, phone: str } },
+  total: numT,
+  itemsCount: { type: "integer" },
+  paymentMethod: money,
+  deliveryDate: dayNull,
+  placedAt: dateTimeNull,
+  updatedAt: dateTime,
+  can: supplierCan,
+};
+const supplierSchemas = {
+  SupplierCourier: obj({ id: str, name: str, phone: str, role: { type: "string", enum: ["COURIER", "OWNER", "ADMIN"] }, activeOrders: { type: "integer" }, me: bool }, "Кто может везти заказы"),
+  SupplierOrderSummary: obj({
+    ...supplierOrderBase,
+    shopDebt: { type: ["object", "null"], description: "Долг магазина этому поставщику", properties: { balance: numT, overdueAmount: numT, overdueDays: { type: "integer" } } },
+    overLimit: { ...numT, description: "Заказ выше кредита магазина: столько нужно получить при доставке (0 — всё в порядке)" },
+  }),
+  SupplierOrder: obj({
+    ...supplierOrderBase,
+    comment: strNull,
+    deliveryAddress: str,
+    deliveryLat: numNull,
+    deliveryLng: numNull,
+    contactName: str,
+    contactPhone: str,
+    suggestedCourierId: { ...strNull, description: "Доставщик, закреплённый за районом магазина" },
+    acceptedAt: dateTimeNull,
+    assignedAt: dateTimeNull,
+    inTransitAt: dateTimeNull,
+    deliveredAt: dateTimeNull,
+    completedAt: dateTimeNull,
+    cancelledAt: dateTimeNull,
+    cancelledBy: strNull,
+    cancelReason: strNull,
+    cancelRequestedAt: dateTimeNull,
+    cancelRequestReason: strNull,
+    problemReason: strNull,
+    problemNote: strNull,
+    problemPhotos: arr(str),
+    items: arr(obj({ id: str, unitId: str, kind: { type: "string", enum: ["REGULAR", "FORCED", "BONUS"] }, name: str, unitLabel: str, price: numT, qty: numT, lineTotal: numT, deliveredQty: numNull, acceptedQty: numNull, promotion: strNull })),
+    payment: obj({ balance: numT, creditAllowed: bool, creditLimit: numNull, required: { ...numNull, description: "Сколько нужно получить при доставке" }, overLimit: numT, overdueAmount: numT, overdueDays: { type: "integer" } }),
+    receipt: { type: ["object", "null"], description: "Итог приёмки и оплаты" },
+    events: arr(obj({ id: str, type: str, text: str, comment: strNull, actor: str, userName: strNull, at: dateTime }), "История заказа, новые сверху"),
+  }),
+};
+const supplierOrder = ok(obj({ order: ref("SupplierOrder") }));
+const supplierPaths = {
+  "/supplier/orders": {
+    get: {
+      summary: "Поставщик: заказы",
+      description: "Доступно владельцу и администратору активного поставщика (иначе 403 not_supplier, supplier_inactive). couriers приходят с первой страницей.",
+      security: auth,
+      parameters: [
+        queryParam("filter", "active (по умолчанию), closed, all или статус заказа, например PLACED"),
+        queryParam("q", "Номер заказа или название магазина"),
+        sinceParam,
+        queryParam("cursor", "nextCursor из прошлой страницы"),
+        queryParam("limit", "По умолчанию 30, не больше 100", { type: "integer" }),
+      ],
+      responses: {
+        200: ok(obj({ serverTime: dateTime, counts: obj({ placed: { type: "integer" }, active: { type: "integer" } }), orders: arr(ref("SupplierOrderSummary")), nextCursor: strNull, couriers: arr(ref("SupplierCourier")) })),
+        ...errors(400, 401, 403),
+      },
+    },
+  },
+  "/supplier/orders/{id}": {
+    get: { summary: "Поставщик: заказ целиком", security: auth, parameters: [pathParam("id")], responses: { 200: supplierOrder, ...errors(401, 403, 404) } },
+  },
+  "/supplier/orders/{id}/status": {
+    post: {
+      summary: "Поставщик: принять, собрать, готов, отклонить, отменить",
+      description: "Повторять безопасно: если заказ уже в нужном статусе, вернётся already = true. ready из «Принят» проходит сборку тем же шагом. Для reject и cancel обязателен reason.",
+      security: auth,
+      parameters: [pathParam("id")],
+      requestBody: body({ type: "object", required: ["action"], properties: { action: { type: "string", enum: ["accept", "assemble", "ready", "reject", "cancel"] }, reason: str } }),
+      responses: { 200: ok(obj({ already: bool, order: ref("SupplierOrder") })), ...errors(400, 401, 403, 404, 422) },
+    },
+  },
+  "/supplier/orders/{id}/courier": {
+    put: {
+      summary: "Поставщик: назначить, сменить или снять доставщика",
+      description: "courierId = null снимает доставщика. makeReady = true сначала доводит принятый заказ до «Готов» («Готов и назначить»). Повторять безопасно.",
+      security: auth,
+      parameters: [pathParam("id")],
+      requestBody: body({ type: "object", required: ["courierId"], properties: { courierId: strNull, makeReady: { ...bool, default: false } } }),
+      responses: { 200: supplierOrder, ...errors(400, 401, 403, 404, 422) },
+    },
+  },
+  "/supplier/orders/{id}/cancel-request": {
+    post: {
+      summary: "Поставщик: решение по запросу отмены от магазина",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(false)],
+      requestBody: body({ type: "object", required: ["approve"], properties: { approve: bool, comment: str } }),
+      responses: { 200: supplierOrder, ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+  "/supplier/orders/{id}/problem": {
+    post: {
+      summary: "Поставщик: решение по проблеме доставки",
+      description: "continue — доставщик везёт дальше; back_to_ready — вернуть на склад и назначить заново; cancel — отменить заказ (нужен comment).",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(false)],
+      requestBody: body({ type: "object", required: ["resolution"], properties: { resolution: { type: "string", enum: ["continue", "back_to_ready", "cancel"] }, comment: str } }),
+      responses: { 200: supplierOrder, ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+  "/supplier/orders/{id}/items": {
+    post: {
+      summary: "Поставщик: добавить в заказ свою позицию",
+      description: "Товар резервируется, магазин получает уведомление. Доступно до передачи доставщику.",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(true)],
+      requestBody: body({ type: "object", required: ["unitId", "qty"], properties: { unitId: str, qty: numT } }),
+      responses: { 201: supplierOrder, ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+  "/supplier/orders/{id}/items/{itemId}": {
+    delete: { summary: "Поставщик: убрать свою позицию из заказа", security: auth, parameters: [pathParam("id"), pathParam("itemId")], responses: { 200: supplierOrder, ...errors(401, 403, 404, 422) } },
+  },
+  "/supplier/orders/bulk": {
+    post: {
+      summary: "Поставщик: одно действие для нескольких заказов",
+      description: "Каждый заказ обрабатывается отдельно. Повторять безопасно.",
+      security: auth,
+      requestBody: body({ type: "object", required: ["op", "ids"], properties: { op: { type: "string", enum: ["accept", "ready", "assign"] }, ids: arr(str), courierId: { ...str, description: "Обязателен для assign" } } }),
+      responses: {
+        200: ok(obj({ done: { type: "integer" }, failed: { type: "integer" }, results: arr(obj({ id: str, number: { type: "integer" }, ok: bool, status: str, error: str })) })),
+        ...errors(400, 401, 403),
+      },
+    },
+  },
+  "/supplier/couriers": {
+    get: { summary: "Поставщик: кто может везти заказы", security: auth, responses: { 200: ok(obj({ couriers: arr(ref("SupplierCourier")) })), ...errors(401, 403) } },
+  },
+};
+
 export const openapi = {
   openapi: "3.1.0",
   info: {
     title: "OptoLink mobile API",
-    version: "1.2.0",
+    version: "1.3.0",
     description:
       "API для мобильного приложения OptoLink. Все ответы — JSON. Ошибка: { error: { code, message, fields? } }, " +
       "code — постоянный машинный код, message — текст для человека на языке запроса (?lang=ru|uz или Accept-Language). " +
@@ -656,6 +803,7 @@ export const openapi = {
       },
       ...shopSchemas,
       ...courierSchemas,
+      ...supplierSchemas,
       Token: {
         type: "object",
         required: ["token", "tokenType", "expiresAt", "me"],
@@ -750,6 +898,7 @@ export const openapi = {
     },
     ...shopPaths,
     ...courierPaths,
+    ...supplierPaths,
     "/openapi.json": { get: { summary: "Это описание", responses: { 200: ok({ type: "object" }) } } },
   },
 } as const;
