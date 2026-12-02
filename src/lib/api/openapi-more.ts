@@ -7,7 +7,7 @@ const ERROR_TEXT: Record<number, string> = {
   401: "Нет входа или токен недействителен",
   403: "Нет доступа (no_shop, owner_only, …)",
   404: "Не найдено",
-  409: "request_in_progress — запрос с этим ключом ещё выполняется",
+  409: "request_in_progress — запрос с этим ключом ещё выполняется; phone_taken — номер уже зарегистрирован",
   422: "rejected — отказ бизнес-логики, message можно показать человеку",
 };
 const errors = (...codes: number[]) =>
@@ -265,6 +265,94 @@ export const morePaths = {
         200: ok(obj({ orderId: str, orderNumber: int, received: bool, items: arr(obj({ orderItemId: str, productName: str, unitLabel: str, maxQty: numT, fraction: bool })), reasons })),
         ...errors(401, 403, 404),
       },
+    },
+  },
+};
+
+const accountFields = {
+  fullName: str,
+  phone,
+  password: { type: "string", minLength: 8 },
+  code: { ...str, description: "Код из POST /auth/register/code (если required)" },
+  locale: { type: "string", enum: ["ru", "uz"] },
+};
+const accountRequired = ["fullName", "phone", "password"];
+const registered = (idField: string) =>
+  ok(
+    {
+      type: "object",
+      description: "Без входа — токен (как у /auth/login) и me; с Authorization — только me",
+      properties: { [idField]: str, token: str, tokenType: { const: "Bearer" }, expiresAt: dateTime, passwordResetUntil: dateTimeNull, me: ref("Me") },
+    },
+    "Зарегистрировано",
+  );
+const registerDescription =
+  "Без входа: учётная запись (fullName, phone, password) и code из POST /auth/register/code, если сервер требует подтверждение. " +
+  "С заголовком Authorization вошедший пользователь добавляет ещё одну организацию (поля учётной записи не нужны). " +
+  "409 phone_taken при повторе после обрыва связи значит, что учётная запись уже создана: войдите тем же телефоном и паролем. ";
+
+export const registerPaths = {
+  "/auth/register/code": {
+    get: {
+      summary: "Регистрация: нужен ли код и как его получить",
+      responses: { 200: ok(obj({ required: { ...bool, description: "false — сервер не подтверждает номер, code не нужен" }, telegram: bool, sms: bool })) },
+    },
+    post: {
+      summary: "Регистрация: получить код подтверждения номера",
+      description: "TELEGRAM: открыть botUrl, нажать Start и «Поделиться номером» — бот пришлёт код. 409 phone_taken — номер уже зарегистрирован.",
+      requestBody: body({ type: "object", required: ["phone"], properties: { phone, channel: { type: "string", enum: ["TELEGRAM", "SMS"] } } }),
+      responses: { 200: ok(obj({ phone, channel: str, botUrl: strNull, retryAfterSec: int })), 409: errors(409)["409"], ...errors(400), 429: { description: "Слишком часто" }, 503: { description: "Не удалось отправить код" } },
+    },
+  },
+  "/auth/register/shop": {
+    post: {
+      summary: "Регистрация магазина",
+      description: registerDescription + "Фото витрины — multipart/form-data, поле photo.",
+      requestBody: withFiles(
+        {
+          ...accountFields,
+          name: str,
+          inn: { ...str, description: "Необязательно: ИНН 9 цифр или ПИНФЛ 14" },
+          shopPhone: { ...phone, description: "Телефон магазина; по умолчанию — телефон владельца" },
+          phone2: phone,
+          contactName: str,
+          address: str,
+          territoryId: { ...str, description: "Из GET /territories (selectable)" },
+          lat: numT,
+          lng: numT,
+        },
+        [...accountRequired, "name", "address", "territoryId", "lat", "lng"],
+        { photo: binary },
+      ),
+      responses: { 201: registered("shopId"), ...errors(400, 401, 409), 429: { description: "Слишком много регистраций или попыток кода" } },
+    },
+  },
+  "/auth/register/supplier": {
+    post: {
+      summary: "Заявка поставщика",
+      description: registerDescription + "Поставщик создаётся в статусе PENDING и начинает работу после проверки. Логотип — multipart, поле photo; territoryIds в multipart — через запятую.",
+      requestBody: withFiles(
+        {
+          ...accountFields,
+          legalName: str,
+          displayName: str,
+          inn: { ...str, description: "ИНН 9 цифр" },
+          legalAddress: str,
+          companyPhone: phone,
+          email: str,
+          website: str,
+          contactPerson: str,
+          description: str,
+          officeTerritoryId: str,
+          officeAddress: str,
+          officeLat: numT,
+          officeLng: numT,
+          territoryIds: arr(str, "Территории доставки"),
+        },
+        [...accountRequired, "legalName", "inn", "legalAddress", "companyPhone", "email", "officeTerritoryId", "officeAddress", "officeLat", "officeLng", "territoryIds"],
+        { photo: binary },
+      ),
+      responses: { 201: registered("supplierId"), ...errors(400, 401, 409), 429: { description: "Слишком много регистраций или попыток кода" } },
     },
   },
 };
