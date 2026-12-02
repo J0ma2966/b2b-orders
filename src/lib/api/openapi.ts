@@ -717,11 +717,171 @@ const supplierPaths = {
   },
 };
 
+const unitKind = { type: "string", enum: ["PIECE", "BOX", "BLOCK", "KG", "PACK", "LITER", "OTHER"] };
+const supplierProduct = ok(obj({ product: ref("SupplierProduct") }));
+const unitInputProps = { kind: unitKind, customName: { ...str, description: "Название для единицы OTHER" }, price: numNull, qty: { ...numT, description: "Начальный остаток" } };
+const productInputProps = {
+  name: str,
+  description: strNull,
+  brand: strNull,
+  categoryId: strNull,
+  weightKg: numNull,
+  attributes: arr(obj({ name: str, value: str })),
+  isAvailable: bool,
+  allowReplacement: bool,
+};
+const productBody = (properties: object, required: string[] = []) => ({
+  required: true,
+  content: {
+    "application/json": { schema: { type: "object", required, properties } },
+    "multipart/form-data": {
+      schema: { type: "object", properties: { data: { ...str, description: "JSON с теми же полями" }, photos: arr({ type: "string", format: "binary" }, "Фото JPG/PNG/WEBP, каждое до 1 МБ, всего у товара до 8") } },
+    },
+  },
+});
+const supplierCatalogSchemas = {
+  SupplierUnit: obj({
+    id: str,
+    kind: unitKind,
+    customName: str,
+    label: str,
+    price: { ...numNull, description: "null — цены нет, в этой единице товар не заказать" },
+    isActive: bool,
+    physical: { ...numT, description: "Всего на складе" },
+    reserved: { ...numT, description: "В резерве под заказы" },
+    available: numT,
+    minOrderQty: numT,
+    lowStockThreshold: numNull,
+    low: { ...bool, description: "Доступный остаток не выше порога" },
+    fraction: bool,
+    baseUnitId: { ...strNull, description: "«коробка = N шт.»: остаток ведётся в этой базовой единице" },
+    baseQty: numNull,
+    updatedAt: dateTime,
+  }),
+  SupplierProduct: obj({
+    id: str,
+    categoryId: strNull,
+    name: str,
+    brand: strNull,
+    description: strNull,
+    sku: { ...strNull, description: "Артикул, присваивается автоматически" },
+    weightKg: numNull,
+    attributes: arr(obj({ name: str, value: str })),
+    photos: arr(str, "Пути от корня сайта (/files/…)"),
+    isAvailable: { ...bool, description: "false — временно снят с продажи" },
+    allowReplacement: bool,
+    archived: bool,
+    createdAt: dateTime,
+    updatedAt: dateTime,
+    units: arr(ref("SupplierUnit")),
+  }),
+  SupplierCategory: obj({ id: str, name: str, archived: bool, products: { type: "integer" } }),
+};
+const supplierCategories = arr(ref("SupplierCategory"));
+const supplierCatalogPaths = {
+  "/supplier/products": {
+    get: {
+      summary: "Поставщик: товары с ценами и остатками",
+      description:
+        "Первая загрузка: страницами по cursor, сохраните serverTime первого ответа. Обновление: since=serverTime — только товары, у которых " +
+        "менялись описание, цена или остаток; ушедшие в архив приходят с archived = true. categories приходят с первой страницей.",
+      security: auth,
+      parameters: [
+        sinceParam,
+        queryParam("cursor", "nextCursor из прошлой страницы"),
+        queryParam("limit", "По умолчанию 200, не больше 500", { type: "integer" }),
+        queryParam("q", "Поиск по названию, бренду, артикулу (без since)"),
+        queryParam("categoryId", "Только эта категория"),
+        queryParam("archived", "1 — показать архивные вместо действующих"),
+      ],
+      responses: { 200: ok(obj({ serverTime: dateTime, products: arr(ref("SupplierProduct")), nextCursor: strNull, categories: supplierCategories })), ...errors(400, 401, 403) },
+    },
+    post: {
+      summary: "Поставщик: новый товар",
+      description: "JSON или multipart/form-data: поле data — JSON с полями товара, photos — файлы.",
+      security: auth,
+      parameters: [idempotencyHeader(true)],
+      requestBody: productBody({ ...productInputProps, units: arr(obj(unitInputProps), "Хотя бы одна единица продажи") }, ["name", "units"]),
+      responses: { 201: supplierProduct, ...errors(400, 401, 403, 409) },
+    },
+  },
+  "/supplier/products/{id}": {
+    get: { summary: "Поставщик: один товар", security: auth, parameters: [pathParam("id")], responses: { 200: supplierProduct, ...errors(401, 403, 404) } },
+    put: {
+      summary: "Поставщик: изменить товар",
+      description: "Передаются только меняемые поля. archived = true убирает товар из каталога без потери истории. Новые фото (multipart) добавляются к имеющимся.",
+      security: auth,
+      parameters: [pathParam("id")],
+      requestBody: productBody({ ...productInputProps, archived: bool, removePhotos: arr(str, "Пути фото, которые нужно убрать") }),
+      responses: { 200: supplierProduct, ...errors(400, 401, 403, 404) },
+    },
+  },
+  "/supplier/products/{id}/units": {
+    post: {
+      summary: "Поставщик: добавить единицу продажи",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(true)],
+      requestBody: body({ type: "object", required: ["kind"], properties: unitInputProps }),
+      responses: { 201: supplierProduct, ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+  "/supplier/units/{id}": {
+    put: {
+      summary: "Поставщик: цена, продажа, минимум в заказе, порог «мало на складе»",
+      description: "Передаются только меняемые поля, каждое задаёт итоговое значение. Снижение цены на 30% и больше уходит на проверку администратору платформы (priceReview = true).",
+      security: auth,
+      parameters: [pathParam("id")],
+      requestBody: body({ type: "object", properties: { price: numNull, isActive: bool, minOrderQty: numT, lowStockThreshold: numNull } }),
+      responses: { 200: ok(obj({ priceReview: bool, product: ref("SupplierProduct") })), ...errors(400, 401, 403, 404) },
+    },
+  },
+  "/supplier/units/{id}/stock": {
+    post: {
+      summary: "Поставщик: приход, списание, корректировка остатка",
+      description: "INCOME и WRITE_OFF — qty больше нуля; ADJUSTMENT — qty со знаком. Для списания и корректировки обязателен reason. 422 rejected — недостаточно свободного остатка.",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(true)],
+      requestBody: body({ type: "object", required: ["type", "qty"], properties: { type: { type: "string", enum: ["INCOME", "WRITE_OFF", "ADJUSTMENT"] }, qty: numT, reason: str } }),
+      responses: { 200: supplierProduct, ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+  "/supplier/units/{id}/movements": {
+    get: {
+      summary: "Поставщик: журнал остатка",
+      security: auth,
+      parameters: [pathParam("id"), queryParam("cursor", "nextCursor из прошлой страницы"), queryParam("limit", "По умолчанию 50, не больше 200", { type: "integer" })],
+      responses: {
+        200: ok(obj({ movements: arr(obj({ id: str, type: str, typeText: str, physicalDelta: numT, reservedDelta: numT, physicalAfter: numT, reservedAfter: numT, reason: strNull, userName: strNull, at: dateTime })), nextCursor: strNull })),
+        ...errors(401, 403, 404),
+      },
+    },
+  },
+  "/supplier/categories": {
+    get: { summary: "Поставщик: категории", security: auth, responses: { 200: ok(obj({ categories: supplierCategories })), ...errors(401, 403) } },
+    post: {
+      summary: "Поставщик: новая категория",
+      description: "Название уникально: повтор запроса вернёт уже созданную (created = false).",
+      security: auth,
+      requestBody: body({ type: "object", required: ["name"], properties: { name: str } }),
+      responses: { 201: ok(obj({ id: str, created: bool, categories: supplierCategories })), 200: ok(obj({ id: str, created: bool, categories: supplierCategories }), "Такая категория уже была"), ...errors(400, 401, 403) },
+    },
+  },
+  "/supplier/categories/{id}": {
+    put: {
+      summary: "Поставщик: переименовать категорию, в архив или вернуть",
+      security: auth,
+      parameters: [pathParam("id")],
+      requestBody: body({ type: "object", properties: { name: str, archived: bool } }),
+      responses: { 200: ok(obj({ categories: supplierCategories })), ...errors(400, 401, 403, 404) },
+    },
+  },
+};
+
 export const openapi = {
   openapi: "3.1.0",
   info: {
     title: "OptoLink mobile API",
-    version: "1.3.0",
+    version: "1.4.0",
     description:
       "API для мобильного приложения OptoLink. Все ответы — JSON. Ошибка: { error: { code, message, fields? } }, " +
       "code — постоянный машинный код, message — текст для человека на языке запроса (?lang=ru|uz или Accept-Language). " +
@@ -804,6 +964,7 @@ export const openapi = {
       ...shopSchemas,
       ...courierSchemas,
       ...supplierSchemas,
+      ...supplierCatalogSchemas,
       Token: {
         type: "object",
         required: ["token", "tokenType", "expiresAt", "me"],
@@ -899,6 +1060,7 @@ export const openapi = {
     ...shopPaths,
     ...courierPaths,
     ...supplierPaths,
+    ...supplierCatalogPaths,
     "/openapi.json": { get: { summary: "Это описание", responses: { 200: ok({ type: "object" }) } } },
   },
 } as const;
