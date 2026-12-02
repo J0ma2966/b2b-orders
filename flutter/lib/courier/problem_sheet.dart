@@ -44,7 +44,7 @@ class _ProblemSheetState extends State<_ProblemSheet> {
     if (_reason == null) return setState(() => _err = l.t('Выберите причину'));
     if (_reason == 'OTHER' && _note.text.trim().isEmpty) return setState(() => _err = l.t('Опишите, что случилось'));
     final data = context.read<CourierData>();
-    final shell = CourierShell.of(context);
+    final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final n = widget.v.d['number'];
     await data.problem(
@@ -55,7 +55,7 @@ class _ProblemSheetState extends State<_ProblemSheet> {
       label: notDelivered ? l.t('Не доставлен: заказ № {0}', [n]) : l.t('Проблема: заказ № {0}', [n]),
     );
     if (!mounted) return;
-    shell.go(0);
+    CourierShell.home(nav.context);
     messenger.showSnackBar(SnackBar(content: Text(notDelivered ? l.t('Заказ отмечен как не доставленный') : l.t('Поставщик получит сообщение о проблеме'))));
   }
 

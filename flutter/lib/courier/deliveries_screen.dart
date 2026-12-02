@@ -27,7 +27,10 @@ void openDelivery(BuildContext context, String id) =>
 
 /// Доставки на день в порядке объезда. Всё читается из памяти телефона.
 class DeliveriesTab extends StatelessWidget {
-  const DeliveriesTab({super.key});
+  const DeliveriesTab({super.key, this.embedded = false});
+
+  /// Внутри раздела поставщика («Мои доставки»): свой заголовок и нет нижней панели доставщика.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -45,8 +48,8 @@ class DeliveriesTab extends StatelessWidget {
       color: K.page,
       backgroundColor: K.yellow,
       onRefresh: data.sync,
-      child: ListView(padding: EdgeInsets.only(bottom: courierNavGap(context)), children: [
-        KTitle(
+      child: ListView(padding: EdgeInsets.only(bottom: embedded ? 24 : courierNavGap(context)), children: [
+        if (!embedded) KTitle(
           l.t('Мои доставки'),
           sub: supplier == null ? null : '${supplier['name']}',
           trailing: data.syncing

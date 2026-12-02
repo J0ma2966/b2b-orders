@@ -16,6 +16,13 @@ import 'ui.dart';
 class CourierShell extends StatefulWidget {
   const CourierShell({super.key});
   static CourierShellState of(BuildContext context) => CourierShellState._current!;
+
+  /// Вернуться к списку доставок после действия. У владельца, который развозит сам, список
+  /// открыт внутри раздела поставщика (маршрут my-deliveries), оболочки доставщика нет.
+  static void home(BuildContext context) {
+    Navigator.of(context).popUntil((r) => r.isFirst || r.settings.name == 'my-deliveries');
+    CourierShellState._current?.setTab(0);
+  }
   @override
   State<CourierShell> createState() => CourierShellState();
 }
@@ -25,6 +32,8 @@ class CourierShellState extends State<CourierShell> with WidgetsBindingObserver 
   int tab = 0;
   late final ConnectionMonitor _conn = context.read<ConnectionMonitor>();
   void _restored() => unawaited(context.read<CourierData>().sync());
+
+  void setTab(int i) => setState(() => tab = i);
 
   void go(int i) {
     Navigator.of(context).popUntil((r) => r.isFirst);

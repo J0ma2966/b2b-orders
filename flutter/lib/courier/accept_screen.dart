@@ -110,7 +110,7 @@ class _AcceptScreenState extends State<AcceptScreen> {
     setState(() => _busy = true);
     final data = context.read<CourierData>();
     final online = context.read<ConnectionMonitor>().online;
-    final shell = CourierShell.of(context);
+    final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     await data.confirm(
       widget.id,
@@ -121,7 +121,7 @@ class _AcceptScreenState extends State<AcceptScreen> {
       label: l.t('Приёмка: заказ № {0}, {1} сум', [_v.d['number'], money(received)]),
     );
     if (!mounted) return;
-    shell.go(0);
+    CourierShell.home(nav.context);
     messenger.showSnackBar(SnackBar(content: Text(online ? l.t('Приёмка отправлена') : l.t('Нет связи. Приёмка сохранена и уйдёт, когда появится связь'))));
   }
 
