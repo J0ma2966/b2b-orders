@@ -1982,6 +1982,11 @@ const uz: Record<string, string> = {
   "Неверный Idempotency-Key": "Idempotency-Key notoʻgʻri",
   "Запрос ещё выполняется, повторите чуть позже": "Soʻrov hali bajarilmoqda, birozdan keyin takrorlang",
   "Этот Idempotency-Key уже использован для другого запроса": "Bu Idempotency-Key boshqa soʻrov uchun ishlatilgan",
+  "Раздел доставки вам недоступен": "Yetkazib berish boʻlimi sizga ochiq emas",
+  "Не удалось прочитать форму": "Shaklni oʻqib boʻlmadi",
+  "Порядок можно менять только у заказов, которые ещё не в пути": "Tartibni faqat hali yoʻlga chiqmagan buyurtmalarda oʻzgartirish mumkin",
+  "Не больше 3 файлов": "Koʻpi bilan 3 ta fayl",
+  "Не больше 4 файлов": "Koʻpi bilan 4 ta fayl",
 };
 
 export default uz;

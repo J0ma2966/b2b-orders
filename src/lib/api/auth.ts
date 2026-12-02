@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { actorRoleTag, isDeliverer } from "@/lib/supplier-roles";
 import { findSessionByToken, parseBearer, renewSessionIfNeeded } from "@/lib/auth/session";
 import { ApiError, unauthorized } from "./http";
 
@@ -56,4 +57,15 @@ export async function shopAuth(req: Request, opts: { owner?: boolean } = {}) {
   const isOwner = m.shop.role === "OWNER";
   if (opts.owner && !isOwner) throw new ApiError(403, "owner_only", "Это действие доступно только владельцу магазина");
   return { ...auth, shop: m.shop.shop, membership: m.shop, isOwner };
+}
+
+export type CourierAuth = Awaited<ReturnType<typeof courierAuth>>;
+
+// Раздел доставки: доставщик или владелец/администратор поставщика, который развозит сам.
+// Работа идёт в поставщике, выбранном в сессии (как на сайте).
+export async function courierAuth(req: Request) {
+  const auth = await apiAuth(req);
+  const m = await memberships(auth);
+  if (!m.supplier || !isDeliverer(m.supplier)) throw new ApiError(403, "not_courier", "Раздел доставки вам недоступен");
+  return { ...auth, supplier: m.supplier.supplier, membership: m.supplier, actorRole: actorRoleTag(m.supplier.role) };
 }
