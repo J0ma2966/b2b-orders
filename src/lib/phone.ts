@@ -19,3 +19,8 @@ export function formatPhone(phone: string): string {
   if (!m) return phone;
   return `+998 ${m[1]} ${m[2]}-${m[3]}-${m[4]}`;
 }
+
+// Тестовые номера: +998 00 …. Кода оператора 00 в Узбекистане нет, значит, это ничьи настоящие
+// номера. На них заведены тестовые учётки (npm run seed:test), и коды по SMS/Telegram на них
+// не отправляются — SMS-провайдер списывает деньги и за неудачные отправки.
+export const isTestPhone = (phone: string) => phone.startsWith("+99800");

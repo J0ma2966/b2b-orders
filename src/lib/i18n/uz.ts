@@ -1886,6 +1886,7 @@ const uz: Record<string, string> = {
   "Код подтверждения": "Tasdiqlash kodi",
   "Никому его не сообщайте. Код действует 5 минут.": "Uni hech kimga aytmang. Kod 5 daqiqa amal qiladi.",
   "Этот способ получения кода не настроен": "Kod olishning bu usuli sozlanmagan",
+  "Это тестовый номер: коды на него не отправляются. Войдите по паролю.": "Bu test raqami: unga kod yuborilmaydi. Parol bilan kiring.",
   "Новый код можно запросить через {n} сек.": "Yangi kodni {n} soniyadan keyin soʻrash mumkin.",
   "Слишком много запросов кода. Попробуйте через час.": "Kod soʻrovlari juda koʻp. Bir soatdan keyin urinib koʻring.",
   "Не удалось отправить код. Попробуйте позже или выберите другой способ.": "Kodni yuborib boʻlmadi. Keyinroq urinib koʻring yoki boshqa usulni tanlang.",

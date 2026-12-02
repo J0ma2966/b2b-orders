@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { hashPassword } from "@/lib/auth/password";
 import { Prisma, type CodeChannel } from "@/generated/prisma/client";
 import { isTxTimeout } from "@/lib/auth/login-attempts";
-import { formatPhone } from "@/lib/phone";
+import { formatPhone, isTestPhone } from "@/lib/phone";
 import { parseLocale, translate, type Locale } from "@/lib/i18n/core";
 import {
   BOT_TEXT,
@@ -36,6 +36,8 @@ export function phoneConfirmChannels() {
   return c.telegram || c.sms ? c : null;
 }
 
+export const TEST_PHONE_ERROR = "Это тестовый номер: коды на него не отправляются. Войдите по паролю.";
+
 export type RequestResult =
   | { ok: true; botUrl: string | null }
   | { ok: false; error: string; retryInSec?: number };
@@ -56,6 +58,7 @@ export async function requestLoginCode(
 ): Promise<RequestResult> {
   const channels = codeChannels();
   if (channel === "TELEGRAM" ? !channels.telegram : !channels.sms) return { ok: false, error: "Этот способ получения кода не настроен" };
+  if (isTestPhone(phone)) return { ok: false, error: TEST_PHONE_ERROR };
 
   const now = Date.now();
   const since = new Date(now - LIMIT_WINDOW_MS);
