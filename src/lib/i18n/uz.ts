@@ -1995,6 +1995,7 @@ const uz: Record<string, string> = {
   "Поставщик ещё не прошёл проверку или заблокирован": "Yetkazib beruvchi hali tekshiruvdan oʻtmagan yoki bloklangan",
   "Поиск и since вместе не работают": "Qidiruv va since birga ishlamaydi",
   "Не больше 8 файлов": "Koʻpi bilan 8 ta fayl",
+  "Акция не найдена": "Aksiya topilmadi",
 };
 
 export default uz;

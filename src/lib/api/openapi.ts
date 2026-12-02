@@ -3,6 +3,7 @@
 // При добавлении адреса — дополняйте и этот файл (тест проверяет, что все маршруты описаны).
 
 import { morePaths, moreSchemas, registerPaths } from "./openapi-more";
+import { officePaths, officeSchemas } from "./openapi-office";
 
 const error = { $ref: "#/components/schemas/Error" };
 const errors = (...codes: number[]) =>
@@ -883,7 +884,7 @@ export const openapi = {
   openapi: "3.1.0",
   info: {
     title: "OptoLink mobile API",
-    version: "1.4.0",
+    version: "1.5.0",
     description:
       "API для мобильного приложения OptoLink. Все ответы — JSON. Ошибка: { error: { code, message, fields? } }, " +
       "code — постоянный машинный код, message — текст для человека на языке запроса (?lang=ru|uz или Accept-Language). " +
@@ -968,6 +969,7 @@ export const openapi = {
       ...supplierSchemas,
       ...supplierCatalogSchemas,
       ...moreSchemas,
+      ...officeSchemas,
       Token: {
         type: "object",
         required: ["token", "tokenType", "expiresAt", "me"],
@@ -1066,6 +1068,7 @@ export const openapi = {
     ...supplierCatalogPaths,
     ...morePaths,
     ...registerPaths,
+    ...officePaths,
     "/openapi.json": { get: { summary: "Это описание", responses: { 200: ok({ type: "object" }) } } },
   },
 } as const;
