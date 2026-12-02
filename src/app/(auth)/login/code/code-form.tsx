@@ -33,6 +33,7 @@ export function CodeLoginForm({ telegram, sms, reset }: Props) {
     return (
       <ActionForm action={send} pending={sending} className="space-y-4">
         {sendState.error && <Alert tone="error">{t(sendState.error, sendState.errorParams)}</Alert>}
+        {reset && <input type="hidden" name="reset" value="1" />}
         <Field label="Телефон" name="phone">
           <Input name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+998 90 123-45-67" defaultValue={sendState.phone ? formatPhone(sendState.phone) : ""} required />
         </Field>
@@ -96,6 +97,7 @@ export function CodeLoginForm({ telegram, sms, reset }: Props) {
         <ActionForm action={send} pending={sending}>
           <input type="hidden" name="phone" value={sendState.phone} />
           <input type="hidden" name="channel" value={sendState.channel} />
+          {reset && <input type="hidden" name="reset" value="1" />}
           <button type="submit" className="text-brand-600 hover:underline disabled:text-gray-400 disabled:no-underline" disabled={left > 0 || sending}>
             {left > 0 ? t("Отправить снова через {n} сек.", { n: left }) : t("Отправить код ещё раз")}
           </button>
@@ -104,6 +106,16 @@ export function CodeLoginForm({ telegram, sms, reset }: Props) {
           Изменить номер
         </Button>
       </div>
+      {/* SMS может задержаться или не дойти — запасной путь через Telegram (после той же минуты ожидания) */}
+      {sendState.channel === "SMS" && telegram && (
+        <ActionForm action={send} pending={sending}>
+          <input type="hidden" name="phone" value={sendState.phone} />
+          <input type="hidden" name="channel" value="TELEGRAM" />
+          <button type="submit" className="text-sm text-brand-600 hover:underline disabled:text-gray-400 disabled:no-underline" disabled={left > 0 || sending}>
+            {t("Не пришло SMS? Получить код в Telegram")}
+          </button>
+        </ActionForm>
+      )}
     </div>
   );
 }

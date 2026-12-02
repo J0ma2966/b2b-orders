@@ -102,7 +102,8 @@ export const BOT_TEXT = {
 } as const;
 
 export function smsText(code: string, template = process.env.SMS_TEMPLATE) {
-  // Шаблон SMS у провайдера (Eskiz) проходит модерацию — текст должен совпадать с одобренным
-  const t = template?.includes("{code}") ? template : "Kod dlya vhoda: {code}";
+  // Шаблон SMS у провайдера (Eskiz) проходит модерацию — текст должен совпадать с одобренным.
+  // Один текст и для входа, и для регистрации, латиницей: так SMS вмещает 160 символов, а не 70.
+  const t = template?.includes("{code}") ? template : "OptoLink tasdiqlash kodi: {code}. Kodni hech kimga bermang.";
   return t.replace("{code}", code);
 }

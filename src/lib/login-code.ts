@@ -22,7 +22,6 @@ import {
   generateLinkToken,
   hashCode,
   parseTgUpdate,
-  smsText,
   type TgUpdate,
 } from "@/lib/login-code-core";
 import { botSend, botUsername, gatewaySend, smsConfigured, smsSend, telegramMode } from "@/lib/code-senders";
@@ -47,7 +46,14 @@ export type CodePurpose = "LOGIN" | "REGISTER";
 
 // purpose "REGISTER" — подтверждение номера при регистрации: код уходит на ещё не зарегистрированный
 // номер (бот отправит его, когда человек поделится этим номером кнопкой; SMS и Gateway — сразу).
-export async function requestLoginCode(phone: string, channel: CodeChannel, ip: string | null, purpose: CodePurpose = "LOGIN"): Promise<RequestResult> {
+// reset — код просят для «Забыли пароль?»: SMS DevSMS уйдёт по шаблону сброса пароля.
+export async function requestLoginCode(
+  phone: string,
+  channel: CodeChannel,
+  ip: string | null,
+  purpose: CodePurpose = "LOGIN",
+  opts: { reset?: boolean } = {},
+): Promise<RequestResult> {
   const channels = codeChannels();
   if (channel === "TELEGRAM" ? !channels.telegram : !channels.sms) return { ok: false, error: "Этот способ получения кода не настроен" };
 
@@ -105,13 +111,15 @@ export async function requestLoginCode(phone: string, channel: CodeChannel, ip: 
     if (user || purpose === "REGISTER") {
       const code = generateCode();
       await db.loginCode.update({ where: { id: record.id }, data: { codeHash: hashCode(record.id, code), sentAt: new Date() } });
-      if (channel === "SMS") await smsSend(phone, smsText(code));
+      if (channel === "SMS") await smsSend(phone, code, purpose === "REGISTER" ? "register" : opts.reset ? "reset" : "login", record.id);
       else await gatewaySend(phone, code, (purpose === "REGISTER" ? REGISTER_CODE_TTL_MS : CODE_TTL_MS) / 1000);
     }
     return { ok: true, botUrl: null };
   } catch (e) {
     console.error("[login-code] send failed", e);
     await db.loginCode.update({ where: { id: record.id }, data: { expiresAt: new Date() } });
+    // SMS не ушло, а Telegram настроен — прямо подсказываем запасной путь
+    if (channel === "SMS" && channels.telegram) return { ok: false, error: "Не удалось отправить SMS. Получите код в Telegram." };
     return { ok: false, error: "Не удалось отправить код. Попробуйте позже или выберите другой способ." };
   }
 }

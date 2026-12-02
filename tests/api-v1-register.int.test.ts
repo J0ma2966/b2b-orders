@@ -25,7 +25,7 @@ const enabled = !!process.env.TEST_DATABASE_URL;
 const tag = String(Date.now()).slice(-5);
 let n = 0;
 const newPhone = () => `+99897${tag}${String(n++).padStart(2, "0")}`;
-const ENV_KEYS = ["TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_LOGIN_BOT_USERNAME", "TELEGRAM_GATEWAY_TOKEN", "ESKIZ_EMAIL", "ESKIZ_PASSWORD"];
+const ENV_KEYS = ["TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_LOGIN_BOT_USERNAME", "TELEGRAM_GATEWAY_TOKEN", "ESKIZ_EMAIL", "ESKIZ_PASSWORD", "SMS_PROVIDER", "DEVSMS_API_TOKEN"];
 
 type Handler = (r: Request, c: never) => Promise<Response>;
 async function call(handler: Handler, method: string, url: string, opts: { token?: string; body?: unknown; form?: FormData } = {}) {
