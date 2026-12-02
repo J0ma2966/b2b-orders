@@ -12,6 +12,7 @@ import 'core/local_store.dart';
 import 'core/outbox.dart';
 import 'core/session.dart';
 import 'i18n.dart';
+import 'shop/shop_data.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,8 +34,12 @@ Future<void> main() async {
     unawaited(outbox.flush());
     if (session.state == SessionState.signedIn) unawaited(session.refreshMe().catchError((_) {}));
   });
+  final shop = ShopData(api, store, outbox);
   session.addListener(() {
-    if (session.state == SessionState.signedOut) unawaited(outbox.clear());
+    if (session.state == SessionState.signedOut) {
+      unawaited(outbox.clear());
+      unawaited(shop.clear());
+    }
   });
   runApp(MultiProvider(
     providers: [
@@ -44,6 +49,7 @@ Future<void> main() async {
       ChangeNotifierProvider.value(value: conn),
       ChangeNotifierProvider.value(value: outbox),
       ChangeNotifierProvider.value(value: session),
+      ChangeNotifierProvider.value(value: shop),
     ],
     child: const OptoLinkApp(),
   ));

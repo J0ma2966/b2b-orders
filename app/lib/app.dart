@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'core/session.dart';
 import 'i18n.dart';
 import 'theme.dart';
+import 'shop/shop_shell.dart';
 import 'ui/home_placeholder.dart';
 import 'ui/login_screen.dart';
 import 'ui/password_screen.dart';
@@ -35,6 +36,7 @@ class _Gate extends StatelessWidget {
       SessionState.loading => const Splash(),
       SessionState.signedOut => const LoginScreen(),
       SessionState.signedIn when (s.me!.mustChangePassword || s.wantsNewPassword) => const PasswordScreen(),
+      SessionState.signedIn when s.me!.section == 'shop' => const ShopShell(),
       SessionState.signedIn => const HomePlaceholder(),
     };
     return AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: KeyedSubtree(key: ValueKey(page.runtimeType), child: page));

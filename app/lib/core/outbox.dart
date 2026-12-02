@@ -84,6 +84,7 @@ class Outbox extends ChangeNotifier {
   final ApiClient _api;
   final _items = <OutboxItem>[];
   final _listeners = <OutboxResult>[];
+  final _rejected = <void Function(OutboxItem item, ApiException e)>[];
   bool _flushing = false;
   bool _loaded = false;
 
@@ -93,6 +94,12 @@ class Outbox extends ChangeNotifier {
   bool get flushing => _flushing;
 
   void onResult(OutboxResult cb) => _listeners.add(cb);
+
+  /// Сервер отказал по правилам (например 409 cart_changed): экран может обновить данные из ответа.
+  void onRejected(void Function(OutboxItem item, ApiException e) cb) => _rejected.add(cb);
+
+  /// Действия, которые ещё не отправлены (для показа «ждёт отправки» на экранах).
+  Iterable<OutboxItem> pendingFor(String pathPrefix) => _items.where((i) => i.path.startsWith(pathPrefix));
 
   Future<void> load() async {
     if (_loaded) return;
@@ -179,8 +186,12 @@ class Outbox extends ChangeNotifier {
             await _save();
             return false;
           }
-          next.error = e.message;
+          final changes = e.data['changes'];
+          next.error = changes is List && changes.isNotEmpty ? '${e.message}\n• ${changes.join('\n• ')}' : e.message;
           await _save();
+          for (final l in _rejected) {
+            l(next, e);
+          }
         }
         notifyListeners();
       }

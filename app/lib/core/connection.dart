@@ -31,6 +31,7 @@ class ConnectionMonitor extends ChangeNotifier {
 
   /// Связь вернулась: отправить очередь, обновить данные.
   void onRestored(VoidCallback cb) => _restored.add(cb);
+  void offRestored(VoidCallback cb) => _restored.remove(cb);
 
   void start() {
     final c = _connectivity ?? Connectivity();

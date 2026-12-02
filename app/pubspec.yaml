@@ -45,6 +45,8 @@ dependencies:
   flutter_svg: ^2.5.1
   uuid: ^4.6.0
   intl: ^0.20.3
+  cached_network_image: ^4.1.0
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:
