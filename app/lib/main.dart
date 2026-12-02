@@ -11,6 +11,7 @@ import 'core/connection.dart';
 import 'core/local_store.dart';
 import 'core/outbox.dart';
 import 'core/session.dart';
+import 'courier/courier_data.dart';
 import 'i18n.dart';
 import 'shop/shop_data.dart';
 
@@ -35,10 +36,12 @@ Future<void> main() async {
     if (session.state == SessionState.signedIn) unawaited(session.refreshMe().catchError((_) {}));
   });
   final shop = ShopData(api, store, outbox);
+  final courier = CourierData(api, store, outbox);
   session.addListener(() {
     if (session.state == SessionState.signedOut) {
       unawaited(outbox.clear());
       unawaited(shop.clear());
+      unawaited(courier.clear());
     }
   });
   runApp(MultiProvider(
@@ -50,6 +53,7 @@ Future<void> main() async {
       ChangeNotifierProvider.value(value: outbox),
       ChangeNotifierProvider.value(value: session),
       ChangeNotifierProvider.value(value: shop),
+      ChangeNotifierProvider.value(value: courier),
     ],
     child: const OptoLinkApp(),
   ));
