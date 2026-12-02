@@ -1889,6 +1889,8 @@ const uz: Record<string, string> = {
   "Новый код можно запросить через {n} сек.": "Yangi kodni {n} soniyadan keyin soʻrash mumkin.",
   "Слишком много запросов кода. Попробуйте через час.": "Kod soʻrovlari juda koʻp. Bir soatdan keyin urinib koʻring.",
   "Не удалось отправить код. Попробуйте позже или выберите другой способ.": "Kodni yuborib boʻlmadi. Keyinroq urinib koʻring yoki boshqa usulni tanlang.",
+  "Не удалось отправить SMS. Получите код в Telegram.": "SMS yuborib boʻlmadi. Kodni Telegram orqali oling.",
+  "Не пришло SMS? Получить код в Telegram": "SMS kelmadimi? Kodni Telegram orqali olish",
   // Почта техподдержки
   "Поддержка": "Qoʻllab-quvvatlash",
   "Обработано": "Koʻrib chiqildi",

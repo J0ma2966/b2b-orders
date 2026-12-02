@@ -17,12 +17,28 @@ const digits = (p: string) => p.replace(/\D/g, "");
 
 type Sent = { url: string; body: Record<string, unknown> };
 let sent: Sent[] = [];
-const ENV_KEYS = ["TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_LOGIN_BOT_USERNAME", "TELEGRAM_GATEWAY_TOKEN", "ESKIZ_EMAIL", "ESKIZ_PASSWORD"];
+const ENV_KEYS = [
+  "TELEGRAM_LOGIN_BOT_TOKEN",
+  "TELEGRAM_LOGIN_BOT_USERNAME",
+  "TELEGRAM_GATEWAY_TOKEN",
+  "ESKIZ_EMAIL",
+  "ESKIZ_PASSWORD",
+  "SMS_PROVIDER",
+  "DEVSMS_API_TOKEN",
+  "DEVSMS_SERVICE_NAME",
+];
+// Ответ DevSMS на отправку SMS и остаток на балансе (подменяются в тестах)
+let devsmsReply: { status: number; body: object } = { status: 200, body: { success: true, data: { id: 1, status: "sent" } } };
+let devsmsBalance = "500000.00";
+let headersOf: Record<string, Record<string, string>> = {};
 
 function mockNetwork() {
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
     const body = init.body instanceof FormData ? Object.fromEntries(init.body as unknown as Iterable<[string, string]>) : JSON.parse(String(init.body ?? "{}"));
+    if (url.includes("devsms") && url.endsWith("/balance")) return Response.json({ success: true, data: { balance: devsmsBalance, currency: "UZS" } });
     sent.push({ url, body });
+    headersOf[url] = (init.headers ?? {}) as Record<string, string>;
+    if (url.includes("devsms")) return Response.json(devsmsReply.body, { status: devsmsReply.status });
     if (url.includes("eskiz") && url.endsWith("/auth/login")) return Response.json({ data: { token: "eskiz-token" } });
     if (url.includes("eskiz")) return Response.json({ status: "waiting" });
     return Response.json({ ok: true, result: {} });
@@ -252,5 +268,95 @@ describe.skipIf(!enabled)("вход по коду", () => {
     await handleTelegramUpdate(start(`7${tag}6`, rec.linkToken!));
     expect((await db.loginCode.findUniqueOrThrow({ where: { id: rec.id } })).chatId).toBe(`7${tag}5`);
     expect(botMessages(`7${tag}6`).at(-1)).toBeTruthy();
+  });
+});
+
+describe.skipIf(!enabled)("SMS через DevSMS", () => {
+  let warns: string[] = [];
+  beforeEach(() => {
+    sent = [];
+    headersOf = {};
+    warns = [];
+    devsmsReply = { status: 200, body: { success: true, data: { id: 1, status: "sent" } } };
+    devsmsBalance = "500000.00";
+    for (const k of ENV_KEYS) delete process.env[k];
+    process.env.DEVSMS_API_TOKEN = "dev-token";
+    mockNetwork();
+    vi.spyOn(console, "warn").mockImplementation((...a: unknown[]) => void warns.push(a.join(" ")));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  afterAll(() => {
+    for (const k of ENV_KEYS) delete process.env[k];
+  });
+
+  const user = () => db.user.create({ data: { phone: newPhone(), passwordHash: "-", fullName: "SMS" } });
+  const smsCall = () => sent.find((s) => s.url === "https://devsms.uz/api/v1/sms")!;
+  const otp = () => smsCall().body.otp as { template_type: number; service_name: string; code: string };
+  const flush = () => new Promise((r) => setTimeout(r, 20));
+
+  it("вход: шаблон входа, название OptoLink, код подходит; низкий баланс — предупреждение в журнал", async () => {
+    devsmsBalance = "5000.00"; // ниже 10 000 по умолчанию
+    const u = await user();
+    expect(await requestLoginCode(u.phone, "SMS", null)).toEqual({ ok: true, botUrl: null });
+    expect(smsCall().body.phone).toBe(digits(u.phone));
+    expect(otp()).toMatchObject({ template_type: 4, service_name: "OptoLink" });
+    expect(headersOf["https://devsms.uz/api/v1/sms"].authorization).toBe("Bearer dev-token");
+    // Ключ повтора — запись кода: повтор запроса не отправит второе SMS
+    expect(headersOf["https://devsms.uz/api/v1/sms"]["idempotency-key"]).toMatch(/\w{10,}/);
+    expect((await verifyLoginCode(u.phone, otp().code))?.id).toBe(u.id);
+    await flush();
+    expect(warns.join("\n")).toMatch(/\[sms-alert\] low_balance: .*5000 сум/);
+  });
+
+  it("регистрация и сброс пароля — свои шаблоны", async () => {
+    const phone = newPhone();
+    await requestLoginCode(phone, "SMS", null, "REGISTER");
+    expect(otp().template_type).toBe(3);
+    expect(await verifyRegisterCode(phone, otp().code)).toEqual({ chatId: null });
+
+    sent = [];
+    const u = await user();
+    process.env.DEVSMS_SERVICE_NAME = "Opto Link";
+    await requestLoginCode(u.phone, "SMS", null, "LOGIN", { reset: true });
+    expect(otp()).toMatchObject({ template_type: 2, service_name: "Opto Link" });
+  });
+
+  it("выбор провайдера: SMS_PROVIDER=eskiz — Eskiz, даже если токен DevSMS вписан; названный без ключей — SMS выключено", async () => {
+    const u = await user();
+    process.env.SMS_PROVIDER = "eskiz";
+    expect(await requestLoginCode(u.phone, "SMS", null)).toMatchObject({ ok: false, error: "Этот способ получения кода не настроен" });
+    process.env.ESKIZ_EMAIL = "a@b.uz";
+    process.env.ESKIZ_PASSWORD = "x";
+    expect((await requestLoginCode(u.phone, "SMS", null)).ok).toBe(true);
+    expect(sent.some((s) => s.url.includes("eskiz") && s.url.endsWith("/message/sms/send"))).toBe(true);
+    expect(sent.some((s) => s.url.includes("devsms"))).toBe(false);
+  });
+
+  it("баланс кончился: отказ с подсказкой про Telegram, тревога в журнал, код не действует", async () => {
+    process.env.TELEGRAM_LOGIN_BOT_TOKEN = "1:test";
+    devsmsReply = { status: 402, body: { success: false, message: "Balans yetarli emas", error_code: "insufficient_balance" } };
+    const u = await user();
+    expect(await requestLoginCode(u.phone, "SMS", null)).toEqual({ ok: false, error: "Не удалось отправить SMS. Получите код в Telegram." });
+    expect(warns.join("\n")).toContain("[sms-alert] no_balance:");
+    expect(await verifyLoginCode(u.phone, otp().code)).toBeNull();
+  });
+
+  it("название отклонено — тревога; без Telegram — общий текст ошибки", async () => {
+    devsmsReply = { status: 403, body: { success: false, message: "nomaqbul", error_code: "moderation_rejected" } };
+    const u = await user();
+    expect(await requestLoginCode(u.phone, "SMS", null)).toMatchObject({ ok: false, error: "Не удалось отправить код. Попробуйте позже или выберите другой способ." });
+    expect(warns.join("\n")).toContain("[sms-alert] name:");
+  });
+
+  it("DevSMS не знает, ушло ли SMS: код остаётся действующим (деньги списаны, SMS может дойти)", async () => {
+    devsmsReply = { status: 502, body: { success: false, error_code: "provider_outcome_unknown", meta: { sms_id: 5, charged: true } } };
+    const u = await user();
+    expect((await requestLoginCode(u.phone, "SMS", null)).ok).toBe(true);
+    expect(warns.join("\n")).toContain("[sms-alert] unknown:");
+    expect((await verifyLoginCode(u.phone, otp().code))?.id).toBe(u.id);
   });
 });

@@ -1010,8 +1010,13 @@ export const openapi = {
         summary: "Запросить код входа",
         description:
           "TELEGRAM: в ответе botUrl — открыть ссылку, нажать Start (в первый раз «Поделиться номером»), бот пришлёт код. " +
-          "SMS: код придёт сообщением. Ответ одинаковый для любого номера.",
-        requestBody: body({ type: "object", required: ["phone"], properties: { phone, channel: { type: "string", enum: ["TELEGRAM", "SMS"], default: "TELEGRAM" } } }),
+          "SMS: код придёт сообщением. Ответ одинаковый для любого номера. reset: true — код для «Забыли пароль?» (другой текст SMS). " +
+          "503 send_failed: SMS не ушло — предложите получить код в Telegram, если он включён.",
+        requestBody: body({
+          type: "object",
+          required: ["phone"],
+          properties: { phone, channel: { type: "string", enum: ["TELEGRAM", "SMS"], default: "TELEGRAM" }, reset: { type: "boolean", default: false } },
+        }),
         responses: {
           200: ok({ type: "object", properties: { phone, channel: { type: "string" }, botUrl: { type: ["string", "null"] }, retryAfterSec: { type: "integer" } } }),
           ...errors(400, 429, 503),

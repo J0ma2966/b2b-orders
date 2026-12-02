@@ -6,6 +6,8 @@ import { ApiError, api, json, readBody, requestMetaOf } from "@/lib/api/http";
 const schema = z.object({
   phone: z.string().trim().min(1, "Введите телефон"),
   channel: z.enum(["TELEGRAM", "SMS"]).default("TELEGRAM"),
+  // true — код для «Забыли пароль?» (SMS уйдёт с текстом про сброс пароля)
+  reset: z.boolean().optional(),
 });
 
 // Какие способы получения кода включены на сервере
@@ -20,7 +22,7 @@ export const POST = api(async (req) => {
   const body = await readBody(req, schema);
   const phone = normalizePhone(body.phone);
   if (!phone) throw new ApiError(400, "validation_error", "Проверьте данные", undefined, { phone: ["Телефон в формате +998 90 123-45-67"] });
-  const r = await requestLoginCode(phone, body.channel, requestMetaOf(req).ip);
+  const r = await requestLoginCode(phone, body.channel, requestMetaOf(req).ip, "LOGIN", { reset: body.reset });
   if (!r.ok) {
     if (r.retryInSec) throw new ApiError(429, "retry_later", r.error, { n: r.retryInSec });
     if (r.error === "Этот способ получения кода не настроен") throw new ApiError(400, "channel_unavailable", r.error);

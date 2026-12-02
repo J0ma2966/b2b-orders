@@ -104,6 +104,19 @@ $(sed -E 's/[0-9a-f]{8,}|[0-9]{3,}/#/g' "$STATE_DIR/errors.pending" | sort | uni
     tail -n 500 "$STATE_DIR/errors.pending" > "$STATE_DIR/errors.tmp" && mv "$STATE_DIR/errors.tmp" "$STATE_DIR/errors.pending"
   fi
 
+  # 5а. SMS-коды: приложение пишет в журнал «[sms-alert] вид: текст» (src/lib/code-senders.ts) —
+  # баланс DevSMS кончается или кончился, провайдер отказал. По одному сообщению на вид, не чаще раза в 30 минут
+  # (о низком балансе — раз в 6 часов). Регистрация и вход в это время работают через Telegram.
+  local line kind; while IFS= read -r line; do
+    kind="$(sed -nE 's/.*\[sms-alert\] ([a-z_]+):.*/\1/p' <<<"$line")"; [ -n "$kind" ] || continue
+    if [ "$kind" = low_balance ]; then
+      notify --key sms_low_balance --every 21600 "💳 SMS-коды: ${line#*: }"
+    else
+      notify --key "sms_$kind" --every 1800 "📱 SMS-коды: ${line#*: }
+Пока SMS не работает, коды можно получать в Telegram. Проверить: cd /opt/b2b-orders && sudo -u b2b npm run sms:test"
+    fi
+  done < <(printf '%s\n' "$out" | grep -F '[sms-alert]' | tail -n 20)
+
   # 6. Перебор паролей: много неудачных входов за 15 минут
   local stats total; stats="$(sql "SELECT count(*), coalesce(max(c_ip),0), coalesce(max(c_ph),0) FROM (
       SELECT count(*) OVER (PARTITION BY ip) c_ip, count(*) OVER (PARTITION BY phone) c_ph
