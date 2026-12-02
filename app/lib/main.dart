@@ -1,0 +1,53 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app.dart';
+import 'config.dart';
+import 'core/api.dart';
+import 'core/connection.dart';
+import 'core/local_store.dart';
+import 'core/outbox.dart';
+import 'core/session.dart';
+import 'i18n.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final lang = await Lang.load();
+  var apiUrl = defaultApiUrl;
+  if (devSetup) {
+    try {
+      apiUrl = (await SharedPreferences.getInstance()).getString('apiUrl') ?? apiUrl;
+    } catch (_) {}
+  }
+  final store = await LocalStore.open();
+  late final Session session;
+  final api = ApiClient(baseUrl: apiUrl, token: () => session.token, locale: () => lang.code);
+  final conn = ConnectionMonitor(api);
+  final outbox = Outbox(store, api);
+  session = Session(api, SecureTokenStore(), store, locale: () => lang.code);
+  // Связь вернулась — отправить очередь и обновить профиль
+  conn.onRestored(() {
+    unawaited(outbox.flush());
+    if (session.state == SessionState.signedIn) unawaited(session.refreshMe().catchError((_) {}));
+  });
+  session.addListener(() {
+    if (session.state == SessionState.signedOut) unawaited(outbox.clear());
+  });
+  runApp(MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: lang),
+      Provider.value(value: api),
+      Provider.value(value: store),
+      ChangeNotifierProvider.value(value: conn),
+      ChangeNotifierProvider.value(value: outbox),
+      ChangeNotifierProvider.value(value: session),
+    ],
+    child: const OptoLinkApp(),
+  ));
+  conn.start();
+  unawaited(outbox.load());
+  await session.init();
+}

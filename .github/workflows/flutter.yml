@@ -1,0 +1,116 @@
+# Новое мобильное приложение OptoLink на Flutter (папка app/).
+# На каждый PR: проверка кода, тесты и APK для телефона (подписан отладочным ключом — поставить и проверить).
+# Ручной запуск (Actions → Flutter app → Run workflow): то же плюс сборка для Google Play,
+# подписанная ключом загрузки из секретов ANDROID_UPLOAD_KEYSTORE* (как у прежнего приложения, docs/google-play.md).
+# Пакет uz.b2borders.app тот же, что у прежнего приложения: в Play это обновление.
+name: Flutter app
+
+on:
+  pull_request:
+    paths: ["app/**", ".github/workflows/flutter.yml"]
+  workflow_dispatch:
+    inputs:
+      versionName:
+        description: "Версия для пользователей (например 2.0.0)"
+        required: true
+        default: "2.0.0"
+      versionCode:
+        description: "Номер сборки для Play (пусто — номер запуска + 300). Должен быть больше прошлой загрузки"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.50.1"
+  API_URL: ${{ vars.MOBILE_SERVER_URL || 'https://optolink.uz' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PUBLISH: ${{ github.event_name == 'workflow_dispatch' }}
+      VERSION_NAME: ${{ inputs.versionName || '2.0.0' }}
+      VERSION_CODE_INPUT: ${{ inputs.versionCode }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Номер сборки
+        run: |
+          code="${VERSION_CODE_INPUT:-$(( ${{ github.run_number }} + 300 ))}"
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "Сервер: $API_URL, версия $VERSION_NAME ($code)"
+      - name: Ключ подписи (только ручной запуск)
+        if: env.PUBLISH == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Нет секретов ANDROID_UPLOAD_KEYSTORE и ANDROID_UPLOAD_KEYSTORE_PASSWORD (docs/google-play.md, шаг 2)"; exit 1
+          fi
+          printf '%s' "$KEYSTORE" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=${KEY_ALIAS:-upload}"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > android/keystore.properties
+      - name: APK для телефона
+        run: |
+          flutter build apk --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" \
+            --dart-define=API_URL="$API_URL" --dart-define=APP_VERSION="$VERSION_NAME"
+          mkdir -p ../out && cp build/app/outputs/flutter-apk/app-release.apk "../out/optolink-$VERSION_NAME-$VERSION_CODE.apk"
+      - name: APK для проверки по Wi‑Fi (адрес сервера вводится на телефоне)
+        if: env.PUBLISH != 'true'
+        run: |
+          flutter build apk --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" \
+            --dart-define=API_URL="$API_URL" --dart-define=DEV_SETUP=true
+          cp build/app/outputs/flutter-apk/app-release.apk "../out/optolink-wifi-test.apk"
+      - name: AAB для Google Play
+        if: env.PUBLISH == 'true'
+        run: |
+          flutter build appbundle --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" \
+            --dart-define=API_URL="$API_URL" --dart-define=APP_VERSION="$VERSION_NAME"
+          cp build/app/outputs/bundle/release/app-release.aab "../out/optolink-$VERSION_NAME-$VERSION_CODE.aab"
+      - name: Удалить ключ с машины сборки
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" android/keystore.properties
+      - uses: actions/upload-artifact@v4
+        with:
+          name: optolink-flutter-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}
+          path: out/*
+          retention-days: 14
