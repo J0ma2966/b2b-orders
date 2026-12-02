@@ -353,11 +353,228 @@ const shopPaths = {
   },
 };
 
+const money = { type: "string", enum: ["CASH", "CARD", "TRANSFER"] };
+const multipart = (properties: object, required: string[] = []) => ({
+  required: true,
+  content: {
+    "application/json": { schema: { type: "object", required, properties } },
+    "multipart/form-data": { schema: { type: "object", required, properties: { ...properties, photos: arr({ type: "string", format: "binary" }, "Фото JPG/PNG/WEBP") } } },
+  },
+});
+
+const courierSchemas = {
+  Delivery: obj(
+    {
+      id: str,
+      number: { type: "integer" },
+      status: { type: "string", enum: ["ASSIGNED", "IN_TRANSIT", "NEEDS_CONFIRMATION", "DELIVERY_PROBLEM", "COMPLETED", "PARTIALLY_ACCEPTED", "NOT_DELIVERED", "CANCELLED_BY_SHOP", "CANCELLED_BY_SUPPLIER"] },
+      statusText: str,
+      closed: { ...bool, description: "Доставка завершена, действий больше нет" },
+      shop: obj({ id: str, name: str, address: str, phone: str, phone2: strNull, lat: numNull, lng: numNull }),
+      deliveryAddress: str,
+      deliveryLat: numNull,
+      deliveryLng: numNull,
+      contactName: str,
+      contactPhone: str,
+      comment: strNull,
+      deliveryDate: dayNull,
+      paymentMethod: money,
+      total: { ...numT, description: "Сумма заказа; после приёмки — по принятому" },
+      items: arr(
+        obj({
+          id: str,
+          kind: { type: "string", enum: ["REGULAR", "FORCED", "BONUS"], description: "BONUS — подарок, бесплатно" },
+          name: str,
+          unitLabel: str,
+          price: numT,
+          qty: numT,
+          fraction: { ...bool, description: "Количество может быть дробным (кг, л)" },
+          deliveredQty: numNull,
+          acceptedQty: numNull,
+        }),
+      ),
+      account: {
+        type: ["object", "null"],
+        description: "Счёт магазина у поставщика: нужен на приёмке, чтобы знать, можно ли оставить долг",
+        properties: { balance: { ...numT, description: ">0 — долг магазина, <0 — предоплата" }, creditAllowed: bool, creditLimit: numNull, overdue: bool },
+      },
+      cancelRequestReason: { ...strNull, description: "Магазин просит отмену — ждать решения поставщика" },
+      problemReason: { type: ["string", "null"], enum: ["CLOSED", "NO_MONEY", "REFUSED", "ADDRESS", "OTHER", null] },
+      problemNote: strNull,
+      problemPhotos: arr(str),
+      assignedAt: dateTimeNull,
+      inTransitAt: dateTimeNull,
+      completedAt: dateTimeNull,
+      updatedAt: dateTime,
+      receipt: { type: ["object", "null"], description: "Итог приёмки", properties: { orderedTotal: numNull, receivedAmount: numNull, receivedMethod: { type: ["string", "null"] }, orderDebt: numNull } },
+      can: obj({ start: bool, confirm: bool, problem: bool, notDelivered: bool }, "Какие кнопки показывать"),
+    },
+    "Доставка: заказ глазами доставщика",
+  ),
+  CourierReplacement: obj(
+    {
+      id: str,
+      number: { type: "integer" },
+      status: str,
+      shop: obj({ id: str, name: str, address: str, phone: str, lat: numNull, lng: numNull }),
+      productName: str,
+      unitLabel: str,
+      qty: numT,
+      reason: str,
+      comment: strNull,
+      photos: arr(str),
+      orderNumber: { type: "integer" },
+      withOrderId: { ...strNull, description: "Замену везут вместе с этим заказом" },
+      withOrderNumber: { type: ["integer", "null"] },
+      assignedAt: dateTimeNull,
+    },
+    "Задание на замену: привезти новый товар, забрать старый",
+  ),
+  CourierDay: obj({
+    serverTime: dateTime,
+    supplier: obj({ id: str, name: str, phone: str }),
+    today: arr(ref("Delivery"), "Доставки на сегодня в порядке объезда; те, что уже в пути, — первыми"),
+    manualOrder: { ...bool, description: "Порядок расставлен вручную (PUT /courier/route)" },
+    routeUrl: { ...strNull, description: "Ссылка на маршрут в Яндекс Картах" },
+    later: arr(ref("Delivery"), "Назначенные на следующие дни"),
+    replacements: arr(ref("CourierReplacement")),
+    cash: obj({ handsOver: bool, onHand: numT, today: numT, todayOrders: { type: "integer" } }),
+  }),
+};
+
+const courierDay = ok(ref("CourierDay"));
+const courierPaths = {
+  "/courier/deliveries": {
+    get: {
+      summary: "Доставщик: всё на день одним ответом",
+      description:
+        "Маршрут с позициями заказов, предстоящие доставки, замены и касса. Приложение сохраняет ответ и работает в дороге без связи; " +
+        "при появлении связи запрашивает его заново. Доступно доставщику, а также владельцу или администратору поставщика, который развозит сам (иначе 403 not_courier).",
+      security: auth,
+      responses: { 200: courierDay, ...errors(401, 403) },
+    },
+  },
+  "/courier/deliveries/{id}": {
+    get: { summary: "Доставщик: одна доставка", security: auth, parameters: [pathParam("id")], responses: { 200: ok(obj({ delivery: ref("Delivery") })), ...errors(401, 403, 404) } },
+  },
+  "/courier/deliveries/{id}/start": {
+    post: {
+      summary: "Доставщик: «Выехал»",
+      description: "Заказ переходит в «В пути», магазин получает уведомление. Повторять безопасно: если заказ уже в пути, вернётся already = true.",
+      security: auth,
+      parameters: [pathParam("id")],
+      responses: { 200: ok(obj({ already: bool, delivery: ref("Delivery") })), ...errors(401, 403, 422) },
+    },
+  },
+  "/courier/deliveries/{id}/confirm": {
+    post: {
+      summary: "Доставщик: приёмка — количества, деньги и QR магазина",
+      description:
+        "QR одноразовый, поэтому запрос можно сохранить без связи и отправлять повторно: повтор уже проведённой приёмки с тем же QR " +
+        "ничего не меняет и возвращает already = true. 422 rejected — код не подходит, оплата меньше суммы без разрешения на долг, " +
+        "магазин запросил отмену.",
+      security: auth,
+      parameters: [pathParam("id")],
+      requestBody: body({
+        type: "object",
+        required: ["items", "received", "qr"],
+        properties: {
+          items: arr(obj({ id: str, delivered: numT, accepted: numT }), "Каждая позиция заказа: сколько привезли и сколько магазин принял"),
+          received: { ...numT, description: "Сколько денег получено" },
+          method: { ...money, default: "CASH" },
+          qr: { ...str, description: "Содержимое QR магазина или код под ним" },
+        },
+      }),
+      responses: {
+        200: ok(obj({ already: bool, status: str, total: numT, orderDebt: { ...numT, description: "Долг по этому заказу" }, delivery: ref("Delivery") })),
+        ...errors(400, 401, 403, 422),
+      },
+    },
+  },
+  "/courier/deliveries/{id}/problem": {
+    post: {
+      summary: "Доставщик: проблема при доставке или «не доставлен»",
+      description:
+        "kind = problem — сообщить поставщику и ждать его решения; kind = not_delivered — заказ не доставлен, товар возвращается на склад. " +
+        "JSON или multipart/form-data с фото (поле photos, до 3 файлов). При reason = OTHER обязателен note.",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(false)],
+      requestBody: multipart(
+        {
+          kind: { type: "string", enum: ["problem", "not_delivered"], default: "problem" },
+          reason: { type: "string", enum: ["CLOSED", "NO_MONEY", "REFUSED", "ADDRESS", "OTHER"] },
+          note: str,
+        },
+        ["reason"],
+      ),
+      responses: { 200: ok(obj({ delivery: ref("Delivery") })), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+  "/courier/route": {
+    put: {
+      summary: "Доставщик: свой порядок объезда",
+      description: "Только заказы «Назначен доставщику» из сегодняшнего маршрута; не названные идут следом по расстоянию.",
+      security: auth,
+      requestBody: body({ type: "object", required: ["orderIds"], properties: { orderIds: arr(str) } }),
+      responses: { 200: courierDay, ...errors(400, 401, 403, 422) },
+    },
+    delete: { summary: "Доставщик: вернуть порядок по расстоянию", security: auth, responses: { 200: courierDay, ...errors(401, 403) } },
+  },
+  "/courier/history": {
+    get: {
+      summary: "Доставщик: завершённые доставки",
+      security: auth,
+      parameters: [queryParam("cursor", "nextCursor из прошлой страницы"), queryParam("limit", "По умолчанию 30, не больше 100", { type: "integer" })],
+      responses: {
+        200: ok(
+          obj({
+            deliveries: arr(obj({ id: str, number: { type: "integer" }, status: str, statusText: str, shopName: str, deliveryAddress: str, total: numT, receivedAmount: numNull, receivedMethod: strNull, completedAt: dateTimeNull, updatedAt: dateTime })),
+            nextCursor: strNull,
+          }),
+        ),
+        ...errors(401, 403),
+      },
+    },
+  },
+  "/courier/cash": {
+    get: {
+      summary: "Доставщик: касса",
+      security: auth,
+      responses: {
+        200: ok(
+          obj({
+            handsOver: { ...bool, description: "false — владелец развозит сам, сдавать наличные некому" },
+            onHand: { ...numT, description: "Наличные на руках: получено минус сдано поставщику" },
+            today: numT,
+            todayOrders: { type: "integer" },
+            orders: arr(obj({ id: str, number: { type: "integer" }, shopName: str, amount: numT, completedAt: dateTimeNull }), "Наличные заказы после последней сдачи"),
+            handovers: arr(obj({ id: str, amount: numT, onHand: numT, diff: numT, comment: strNull, at: dateTime }), "Последние сдачи кассы"),
+          }),
+        ),
+        ...errors(401, 403),
+      },
+    },
+  },
+  "/courier/replacements": {
+    get: { summary: "Доставщик: задания на замену товара", security: auth, responses: { 200: ok(obj({ replacements: arr(ref("CourierReplacement")) })), ...errors(401, 403) } },
+  },
+  "/courier/replacements/{id}/complete": {
+    post: {
+      summary: "Доставщик: замена выполнена",
+      description: "Новый товар передан, старый забран. JSON или multipart/form-data с фото забранного товара (поле photos, до 4 файлов).",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(false)],
+      requestBody: multipart({ comment: str }),
+      responses: { 200: ok(obj({ ok: bool, replacements: arr(ref("CourierReplacement")) })), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+};
+
 export const openapi = {
   openapi: "3.1.0",
   info: {
     title: "OptoLink mobile API",
-    version: "1.1.0",
+    version: "1.2.0",
     description:
       "API для мобильного приложения OptoLink. Все ответы — JSON. Ошибка: { error: { code, message, fields? } }, " +
       "code — постоянный машинный код, message — текст для человека на языке запроса (?lang=ru|uz или Accept-Language). " +
@@ -438,6 +655,7 @@ export const openapi = {
         },
       },
       ...shopSchemas,
+      ...courierSchemas,
       Token: {
         type: "object",
         required: ["token", "tokenType", "expiresAt", "me"],
@@ -531,6 +749,7 @@ export const openapi = {
       },
     },
     ...shopPaths,
+    ...courierPaths,
     "/openapi.json": { get: { summary: "Это описание", responses: { 200: ok({ type: "object" }) } } },
   },
 } as const;
