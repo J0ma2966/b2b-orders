@@ -31,13 +31,47 @@ export async function createSession(
   userId: string,
   context: { activeSupplierId?: string; activeShopId?: string; passwordResetUntil?: Date } = {},
 ) {
+  const { token, expiresAt } = await issueSession(userId, context, await requestMeta());
+  await setSessionCookie(token, expiresAt);
+}
+
+// Новая сессия без cookie: веб кладёт токен в cookie, мобильное API отдаёт его клиенту
+// (заголовок Authorization: Bearer). Сессии общие, поэтому выход, смена пароля и блокировка
+// одинаково действуют на сайт и приложение.
+export async function issueSession(
+  userId: string,
+  context: { activeSupplierId?: string; activeShopId?: string; passwordResetUntil?: Date },
+  meta: { ip: string | null; userAgent: string | null },
+) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  const meta = await requestMeta();
-  await db.session.create({
+  const session = await db.session.create({
     data: { tokenHash: hashToken(token), userId, expiresAt, ip: meta.ip, userAgent: meta.userAgent, ...context },
   });
-  await setSessionCookie(token, expiresAt);
+  return { token, expiresAt, session };
+}
+
+export async function findSessionByToken(token: string) {
+  const session = await db.session.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { user: true, actingAsUser: true },
+  });
+  if (!session || session.expiresAt < new Date()) return null;
+  return session;
+}
+
+export async function deleteSessionByToken(token: string) {
+  await db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
+}
+
+// Скользящий срок для токенов API: как touchSession, только без cookie
+export async function renewSessionIfNeeded(session: { id: string; expiresAt: Date; lastSeenAt: Date }) {
+  const now = Date.now();
+  const renew = session.expiresAt.getTime() - now < SESSION_RENEW_MS;
+  if (!renew && now - session.lastSeenAt.getTime() < 5 * 60_000) return session.expiresAt;
+  const expiresAt = renew ? new Date(now + SESSION_TTL_MS) : session.expiresAt;
+  await db.session.update({ where: { id: session.id }, data: { expiresAt, lastSeenAt: new Date(now) } });
+  return expiresAt;
 }
 
 async function setSessionCookie(token: string, expiresAt: Date) {
@@ -54,12 +88,7 @@ async function setSessionCookie(token: string, expiresAt: Date) {
 export async function readSession() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const session = await db.session.findUnique({
-    where: { tokenHash: hashToken(token) },
-    include: { user: true, actingAsUser: true },
-  });
-  if (!session || session.expiresAt < new Date()) return null;
-  return session;
+  return findSessionByToken(token);
 }
 
 // Продление сессии вызывается из Server Actions (в рендере cookie менять нельзя).

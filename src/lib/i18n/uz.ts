@@ -1968,6 +1968,13 @@ const uz: Record<string, string> = {
   "Открыть фото": "Fotoni ochish",
   "Фото {n}": "Foto {n}",
   "Закрыть": "Yopish",
+  // Мобильное API (/api/v1)
+  "Нужен вход": "Kirish talab qilinadi",
+  "Нет доступа": "Ruxsat yoʻq",
+  "Ошибка сервера. Попробуйте позже.": "Server xatosi. Keyinroq urinib koʻring.",
+  "Тело запроса должно быть JSON": "Soʻrov tanasi JSON boʻlishi kerak",
+  "Проверьте данные": "Maʼlumotlarni tekshiring",
+  "Сначала смените временный пароль": "Avval vaqtinchalik parolni almashtiring",
 };
 
 export default uz;
