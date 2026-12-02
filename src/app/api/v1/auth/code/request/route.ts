@@ -24,7 +24,7 @@ export const POST = api(async (req) => {
   if (!r.ok) {
     if (r.retryInSec) throw new ApiError(429, "retry_later", r.error, { n: r.retryInSec });
     if (r.error === "Этот способ получения кода не настроен") throw new ApiError(400, "channel_unavailable", r.error);
-    if (r.error.startsWith("Слишком много")) throw new ApiError(429, "too_many_requests", r.error);
+    if (r.error === "Слишком много запросов кода. Попробуйте через час.") throw new ApiError(429, "too_many_requests", r.error);
     throw new ApiError(503, "send_failed", r.error);
   }
   // botUrl — ссылка на бота: открыть её, нажать Start (в первый раз — «Поделиться номером»)
