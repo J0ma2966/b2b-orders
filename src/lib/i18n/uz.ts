@@ -1975,6 +1975,13 @@ const uz: Record<string, string> = {
   "Тело запроса должно быть JSON": "Soʻrov tanasi JSON boʻlishi kerak",
   "Проверьте данные": "Maʼlumotlarni tekshiring",
   "Сначала смените временный пароль": "Avval vaqtinchalik parolni almashtiring",
+  "Этот заказ уже нельзя отменить": "Bu buyurtmani endi bekor qilib boʻlmaydi",
+  "У вас нет магазина": "Sizda doʻkon yoʻq",
+  "Это действие доступно только владельцу магазина": "Bu amal faqat doʻkon egasiga ruxsat etilgan",
+  "Нужен заголовок Idempotency-Key": "Idempotency-Key sarlavhasi kerak",
+  "Неверный Idempotency-Key": "Idempotency-Key notoʻgʻri",
+  "Запрос ещё выполняется, повторите чуть позже": "Soʻrov hali bajarilmoqda, birozdan keyin takrorlang",
+  "Этот Idempotency-Key уже использован для другого запроса": "Bu Idempotency-Key boshqa soʻrov uchun ishlatilgan",
 };
 
 export default uz;

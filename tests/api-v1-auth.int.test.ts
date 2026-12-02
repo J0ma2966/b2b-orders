@@ -201,7 +201,7 @@ describe.skipIf(!enabled)("API v1: вход и профиль", () => {
       for (const f of readdirSync(dir)) {
         const p = path.join(dir, f);
         if (statSync(p).isDirectory()) walk(p);
-        else if (f === "route.ts") routes.push("/" + path.relative(root, dir).split(path.sep).join("/"));
+        else if (f === "route.ts") routes.push("/" + path.relative(root, dir).split(path.sep).join("/").replace(/\[(\w+)\]/g, "{$1}"));
       }
     };
     walk(root);

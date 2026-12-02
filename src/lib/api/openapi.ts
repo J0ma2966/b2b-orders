@@ -10,6 +10,8 @@ const ERROR_TEXT: Record<number, string> = {
   401: "Нет входа или токен недействителен (unauthorized), неверный пароль/код",
   403: "Нет доступа (forbidden, password_change_required, account_blocked)",
   404: "Не найдено",
+  409: "cart_changed — корзина изменилась (error.changes, error.carts); request_in_progress — запрос с этим ключом ещё выполняется",
+  422: "rejected — отказ бизнес-логики, message можно показать человеку (нет остатка, заказ уже в пути…)",
   429: "Слишком много попыток",
   503: "Не удалось отправить код",
 };
@@ -20,16 +22,348 @@ const okTrue = { type: "object", properties: { ok: { const: true } }, required: 
 const phone = { type: "string", example: "+998901234567" };
 const locale = { type: "string", enum: ["ru", "uz"], description: "Язык приложения; сохраняется в профиле (push приходят на нём)" };
 
+const str = { type: "string" };
+const strNull = { type: ["string", "null"] };
+const numT = { type: "number" };
+const numNull = { type: ["number", "null"] };
+const bool = { type: "boolean" };
+const dateTime = { type: "string", format: "date-time" };
+const dateTimeNull = { type: ["string", "null"], format: "date-time" };
+const dayNull = { type: ["string", "null"], format: "date", example: "2026-12-05" };
+const obj = (properties: object, description?: string) => ({ type: "object", ...(description && { description }), properties });
+const arr = (items: object, description?: string) => ({ type: "array", ...(description && { description }), items });
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+const pathParam = (name: string) => ({ name, in: "path", required: true, schema: str });
+const queryParam = (name: string, description: string, schema: object = str) => ({ name, in: "query", description, schema });
+const idempotencyHeader = (required: boolean) => ({
+  name: "Idempotency-Key",
+  in: "header",
+  required,
+  description: "Случайный ключ действия (UUID). Повтор запроса с тем же ключом возвращает первый ответ и не выполняет действие второй раз.",
+  schema: str,
+});
+const sinceParam = queryParam("since", "serverTime из прошлого ответа: вернуть только изменившееся с этого момента", dateTime);
+
+const shopSchemas = {
+  Supplier: obj({
+    id: str,
+    name: str,
+    description: strNull,
+    logo: { ...strNull, description: "Путь к файлу от корня сайта (/files/…)" },
+    phone: str,
+    ordersDisabled: { ...bool, description: "Поставщик временно не принимает заказы" },
+    minOrderTotal: { ...numNull, description: "Минимальная сумма заказа" },
+    deliveryDates: { type: ["array", "null"], items: { type: "string", format: "date" }, description: "Если не null — дату доставки выбирают только из этого списка" },
+    updatedAt: dateTime,
+  }),
+  Unit: obj({
+    id: str,
+    label: { ...str, description: "Название единицы на языке запроса: шт, кг, коробка…" },
+    kind: str,
+    price: numT,
+    available: { ...numT, description: "Доступный остаток (физический минус резерв)" },
+    minOrderQty: { ...numT, description: "Минимум для заказа; 0 — без минимума" },
+    fraction: { ...bool, description: "Можно дробное количество (кг, литры)" },
+    baseUnitId: { ...strNull, description: "Единица считается в другой («коробка = N шт.»), остаток общий" },
+    baseQty: numNull,
+  }),
+  Product: obj({
+    id: str,
+    supplierId: str,
+    categoryId: strNull,
+    name: str,
+    brand: strNull,
+    description: strNull,
+    sku: strNull,
+    attributes: arr(obj({ name: str, value: str })),
+    photos: arr(str, "Пути к файлам от корня сайта (/files/…)"),
+    allowReplacement: bool,
+    createdAt: dateTime,
+    updatedAt: dateTime,
+    units: arr(ref("Unit")),
+  }),
+  Promotion: obj(
+    { id: str, name: str, triggerUnitId: str, triggerQty: numT, giftUnitId: str, giftQty: numT, giftName: strNull, giftUnitLabel: strNull, repeatable: bool, endsAt: dateTime },
+    "Акция: при покупке triggerQty единиц triggerUnitId — в подарок giftQty единиц giftUnitId",
+  ),
+  CartItem: obj({
+    id: str,
+    unitId: str,
+    productId: str,
+    name: str,
+    unitLabel: str,
+    photo: strNull,
+    qty: numT,
+    price: { ...numT, description: "Текущая цена — по ней оформится заказ" },
+    addedPrice: { ...numT, description: "Цена на момент добавления в корзину" },
+    priceChanged: bool,
+    lineTotal: numT,
+    available: numT,
+    minOrderQty: numT,
+    fraction: bool,
+    unavailable: { ...bool, description: "Товар снят с продажи; при оформлении будет убран" },
+  }),
+  Cart: obj({
+    supplierId: str,
+    supplierName: str,
+    updatedAt: dateTime,
+    items: arr(ref("CartItem")),
+    total: numT,
+    bonuses: arr(obj({ name: str, unitLabel: str, qty: numT, promotion: str }), "Подарки по акциям, которые добавятся при оформлении"),
+    minOrderTotal: numNull,
+    deliveryDates: { type: ["array", "null"], items: { type: "string", format: "date" } },
+    payment: {
+      type: ["object", "null"],
+      description: "Долг и кредит у этого поставщика; только владельцу магазина",
+      properties: { balance: numT, creditAllowed: bool, creditLimit: numNull, required: { ...numT, description: "Сколько нужно оплатить при получении" }, overLimit: numT },
+    },
+    blockers: arr(
+      { type: "string", enum: ["shop_blocked", "supplier_unavailable", "orders_disabled", "below_min_total", "over_credit_limit", "owner_only"] },
+      "Почему сейчас нельзя оформить; пустой список — можно",
+    ),
+  }),
+  OrderSummary: obj({
+    id: str,
+    number: { type: ["integer", "null"] },
+    status: {
+      type: "string",
+      enum: ["PLACED", "ACCEPTED", "ASSEMBLING", "READY", "ASSIGNED", "IN_TRANSIT", "DELIVERED", "COMPLETED", "CANCELLED_BY_SHOP", "CANCELLED_BY_SUPPLIER", "REJECTED", "NOT_DELIVERED", "PARTIALLY_ACCEPTED", "NEEDS_CONFIRMATION", "DELIVERY_PROBLEM"],
+    },
+    statusText: { ...str, description: "Статус словами на языке запроса" },
+    closed: bool,
+    supplierId: str,
+    supplierName: str,
+    total: numT,
+    itemsCount: { type: "integer" },
+    paymentMethod: { type: ["string", "null"], enum: ["CASH", "CARD", "TRANSFER", null] },
+    deliveryDate: dayNull,
+    placedAt: dateTimeNull,
+    updatedAt: dateTime,
+    mark: { type: ["string", "null"], enum: ["changed", "updated", null], description: "changed — поставщик изменил заказ; updated — есть новые события" },
+  }),
+  Order: {
+    allOf: [
+      ref("OrderSummary"),
+      obj({
+        comment: strNull,
+        deliveryAddress: strNull,
+        contactName: strNull,
+        contactPhone: strNull,
+        supplierPhone: str,
+        courier: { type: ["object", "null"], properties: { name: str, phone: str } },
+        acceptedAt: dateTimeNull,
+        inTransitAt: dateTimeNull,
+        deliveredAt: dateTimeNull,
+        completedAt: dateTimeNull,
+        cancelledAt: dateTimeNull,
+        cancelledBy: strNull,
+        cancelReason: strNull,
+        cancelRequestedAt: dateTimeNull,
+        cancelRequestReason: strNull,
+        problemReason: strNull,
+        problemNote: strNull,
+        qrPayload: { ...strNull, description: "Текст QR-кода, который магазин показывает доставщику при получении (пока заказ в пути)" },
+        items: arr(
+          obj({
+            id: str,
+            unitId: str,
+            kind: { type: "string", enum: ["REGULAR", "FORCED", "BONUS"], description: "FORCED — добавлена поставщиком, BONUS — подарок по акции" },
+            name: str,
+            unitLabel: str,
+            price: numT,
+            qty: numT,
+            lineTotal: numT,
+            deliveredQty: numNull,
+            acceptedQty: numNull,
+            promotion: strNull,
+          }),
+        ),
+        receipt: {
+          type: ["object", "null"],
+          description: "Итог приёмки и оплаты — после получения заказа. Поля balance* — только владельцу",
+          properties: { orderedTotal: numNull, correctionTotal: numT, receivedAmount: numNull, receivedMethod: strNull, paidToOrder: numNull, paidToDebt: numNull, overpaid: numNull, orderDebt: numNull, balanceBefore: numNull, balanceAfter: numNull, balanceNow: numNull },
+        },
+        events: arr(obj({ id: str, type: str, text: str, comment: strNull, actor: str, at: dateTime }), "История заказа, новые сверху"),
+        can: obj({ cancel: bool, requestCancel: bool, repeat: bool }, "Какие действия сейчас доступны"),
+      }),
+    ],
+  },
+  DebtAccount: obj({
+    supplierId: str,
+    supplierName: str,
+    balance: { ...numT, description: "> 0 — долг магазина, < 0 — переплата" },
+    creditAllowed: bool,
+    creditLimit: numNull,
+    paymentTermDays: { type: ["integer", "null"] },
+    dueDate: dateTimeNull,
+    overdueAmount: numT,
+    overdueDays: { type: "integer" },
+    updatedAt: dateTime,
+    entries: arr(
+      obj({
+        id: str,
+        type: { type: "string", enum: ["ORDER_CHARGE", "ORDER_PAYMENT", "DEBT_PAYMENT", "CORRECTION"] },
+        amount: numT,
+        balanceAfter: numT,
+        paymentMethod: strNull,
+        comment: strNull,
+        orderId: strNull,
+        orderNumber: { type: ["integer", "null"] },
+        occurredAt: dateTime,
+      }),
+    ),
+  }),
+};
+
+const carts = arr(ref("Cart"));
+const shopPaths = {
+  "/shop/suppliers": {
+    get: { summary: "Магазин: доступные поставщики", security: auth, responses: { 200: ok(obj({ suppliers: arr(ref("Supplier")) })), ...errors(401, 403) } },
+  },
+  "/shop/suppliers/{id}/catalog": {
+    get: {
+      summary: "Магазин: каталог поставщика",
+      description:
+        "Первая загрузка: без since, страницами по cursor, пока nextCursor не станет null; сохраните serverTime первого ответа. " +
+        "Обновление: с since=serverTime — приходят только товары, у которых менялись описание, цена или остаток, и visibleIds — " +
+        "все товары, которые сейчас продаются (остальные удалите у себя). supplier, categories, promotions, favoriteIds и visibleIds " +
+        "приходят только с первой страницей (без cursor).",
+      security: auth,
+      parameters: [
+        pathParam("id"),
+        sinceParam,
+        queryParam("cursor", "nextCursor из прошлой страницы"),
+        queryParam("limit", "Товаров на странице, по умолчанию 200, не больше 500", { type: "integer" }),
+        queryParam("q", "Поиск по названию и бренду"),
+        queryParam("categoryId", "Только эта категория"),
+      ],
+      responses: {
+        200: ok(
+          obj({
+            serverTime: dateTime,
+            products: arr(ref("Product")),
+            nextCursor: strNull,
+            supplier: ref("Supplier"),
+            categories: arr(obj({ id: str, name: str, sortOrder: { type: "integer" } })),
+            promotions: arr(ref("Promotion")),
+            favoriteIds: arr(str),
+            visibleIds: arr(str),
+          }),
+        ),
+        ...errors(400, 401, 403, 404),
+      },
+    },
+  },
+  "/shop/products/{id}": {
+    get: { summary: "Магазин: один товар со свежими ценой и остатком", security: auth, parameters: [pathParam("id")], responses: { 200: ok(obj({ product: ref("Product") })), ...errors(401, 403, 404) } },
+  },
+  "/shop/favorites/{productId}": {
+    put: { summary: "Магазин: добавить товар в «Мои товары»", security: auth, parameters: [pathParam("productId")], responses: { 200: ok(obj({ ok: bool, favorite: bool })), ...errors(401, 403, 404) } },
+    delete: { summary: "Магазин: убрать товар из «Моих товаров»", security: auth, parameters: [pathParam("productId")], responses: { 200: ok(obj({ ok: bool, favorite: bool })), ...errors(401, 403) } },
+  },
+  "/shop/cart": {
+    get: {
+      summary: "Магазин: корзины (по одной на поставщика)",
+      security: auth,
+      responses: { 200: ok(obj({ carts, checkoutDefaults: obj({ deliveryAddress: str, contactName: str, contactPhone: str }) })), ...errors(401, 403) },
+    },
+    put: {
+      summary: "Магазин: задать количество товаров в корзине",
+      description:
+        "qty — сколько должно стать в корзине (0 — убрать), а не «добавить ещё». Поэтому запрос безопасно повторять и отправлять " +
+        "пачкой после работы без связи. Больше остатка — урезается (clamped), меньше минимума — поднимается (raised). " +
+        "Ошибка по одной позиции не отменяет остальные: смотрите results.",
+      security: auth,
+      requestBody: body(obj({ items: { ...arr(obj({ supplierId: str, unitId: str, qty: numT })), minItems: 1, maxItems: 200 } })),
+      responses: { 200: ok(obj({ results: arr(obj({ unitId: str, ok: bool, qty: numT, clamped: bool, raised: bool, error: str })), carts })), ...errors(400, 401, 403) },
+    },
+    delete: {
+      summary: "Магазин: очистить корзину",
+      security: auth,
+      parameters: [queryParam("supplierId", "Только корзину этого поставщика; без параметра — все")],
+      responses: { 200: ok(obj({ removed: { type: "integer" }, carts })), ...errors(401, 403) },
+    },
+  },
+  "/shop/orders": {
+    get: {
+      summary: "Магазин: заказы",
+      security: auth,
+      parameters: [
+        queryParam("filter", "active — в работе, closed — закрытые, all — все (по умолчанию) или конкретный статус"),
+        sinceParam,
+        queryParam("cursor", "nextCursor из прошлой страницы"),
+        queryParam("limit", "По умолчанию 30, не больше 100", { type: "integer" }),
+      ],
+      responses: { 200: ok(obj({ serverTime: dateTime, activeCount: { type: "integer" }, orders: arr(ref("OrderSummary")), nextCursor: strNull })), ...errors(400, 401, 403) },
+    },
+    post: {
+      summary: "Магазин: оформить заказ из корзины поставщика",
+      description:
+        "Только владелец магазина. Перед оформлением сервер заново проверяет цены и остатки: если что-то изменилось, заказ не " +
+        "оформляется (409 cart_changed), корзина приводится к актуальному виду, изменения перечислены в error.changes. " +
+        "Покажите их человеку и отправьте оформление ещё раз.",
+      security: auth,
+      parameters: [idempotencyHeader(true)],
+      requestBody: body({
+        type: "object",
+        required: ["supplierId", "paymentMethod", "deliveryAddress", "contactName", "contactPhone"],
+        properties: {
+          supplierId: str,
+          paymentMethod: { type: "string", enum: ["CASH", "CARD", "TRANSFER"] },
+          deliveryAddress: str,
+          contactName: str,
+          contactPhone: phone,
+          deliveryDate: { type: "string", format: "date", description: "Желаемая дата; если у поставщика есть deliveryDates — одна из них" },
+          comment: str,
+          itemIds: arr(str, "Оформить только эти позиции корзины; остальные останутся в корзине"),
+        },
+      }),
+      responses: { 201: ok(obj({ order: ref("Order"), bonusNotes: arr(str) }), "Заказ оформлен, товар зарезервирован"), ...errors(400, 401, 403, 409, 422) },
+    },
+  },
+  "/shop/orders/{id}": {
+    get: { summary: "Магазин: заказ целиком", security: auth, parameters: [pathParam("id")], responses: { 200: ok(obj({ order: ref("Order") })), ...errors(401, 403, 404) } },
+  },
+  "/shop/orders/{id}/cancel": {
+    post: {
+      summary: "Магазин: отменить заказ",
+      description: "Только владелец. До начала доставки заказ отменяется сразу (result = cancelled); когда заказ в пути — поставщику уходит запрос на отмену (result = requested).",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(false)],
+      requestBody: body({ type: "object", required: ["reason"], properties: { reason: str } }),
+      responses: { 200: ok(obj({ result: { type: "string", enum: ["cancelled", "requested"] }, order: ref("Order") })), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+  "/shop/orders/{id}/repeat": {
+    post: {
+      summary: "Магазин: повторить заказ (товары в корзину по текущим ценам)",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(false)],
+      responses: { 200: ok(obj({ supplierId: str, added: { type: "integer" }, notes: arr(str, "Что добавить не получилось"), carts })), ...errors(401, 403, 409, 422) },
+    },
+  },
+  "/shop/debts": {
+    get: {
+      summary: "Магазин: задолженность по поставщикам",
+      description: "Только владелец магазина.",
+      security: auth,
+      parameters: [queryParam("entries", "Сколько последних операций по каждому поставщику, по умолчанию 50, не больше 200", { type: "integer" })],
+      responses: { 200: ok(obj({ totalDebt: numT, accounts: arr(ref("DebtAccount")) })), ...errors(401, 403) },
+    },
+  },
+};
+
 export const openapi = {
   openapi: "3.1.0",
   info: {
     title: "OptoLink mobile API",
-    version: "1.0.0",
+    version: "1.1.0",
     description:
       "API для мобильного приложения OptoLink. Все ответы — JSON. Ошибка: { error: { code, message, fields? } }, " +
       "code — постоянный машинный код, message — текст для человека на языке запроса (?lang=ru|uz или Accept-Language). " +
       "Авторизация: заголовок Authorization: Bearer <token>, токен выдают /auth/login и /auth/code/verify. " +
-      "Токен действует 30 дней и продлевается сам при использовании.",
+      "Токен действует 30 дней и продлевается сам при использовании. " +
+      "Деньги и количества — числа (сум; количество до 3 знаков), даты — ISO 8601 в UTC, фото — пути от корня сайта.",
   },
   servers: [{ url: "/api/v1" }],
   components: {
@@ -103,6 +437,7 @@ export const openapi = {
           },
         },
       },
+      ...shopSchemas,
       Token: {
         type: "object",
         required: ["token", "tokenType", "expiresAt", "me"],
@@ -195,6 +530,7 @@ export const openapi = {
         responses: { 200: ok(okTrue), ...errors(400, 401) },
       },
     },
+    ...shopPaths,
     "/openapi.json": { get: { summary: "Это описание", responses: { 200: ok({ type: "object" }) } } },
   },
 } as const;
