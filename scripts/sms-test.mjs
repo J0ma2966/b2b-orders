@@ -1,6 +1,8 @@
 // Проверка SMS через Eskiz (на сервере, из папки проекта):
 //   sudo -u b2b npm run sms:test                     — вход в Eskiz и баланс
 //   sudo -u b2b npm run sms:test -- +998901234567    — то же и пробное SMS с кодом на этот номер
+//   sudo -u b2b npm run sms:test -- +998901234567 --eskiz-test
+//       — пока аккаунт Eskiz в тестовом режиме: отправляет разрешённый тестовый текст «Bu Eskiz dan test»
 //
 // Берёт ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM и SMS_TEMPLATE из .env — тот же текст, что уходит
 // при входе и регистрации. Пароль и токен на экран не выводятся.
@@ -28,7 +30,9 @@ const from = getEnv("ESKIZ_FROM") || "4546";
 const template = getEnv("SMS_TEMPLATE");
 if (!email || !password) die("в .env не заданы ESKIZ_EMAIL и ESKIZ_PASSWORD");
 
-const phoneArg = process.argv.slice(2).join("").trim() || null;
+const args = process.argv.slice(2);
+const eskizTestMode = args.includes("--eskiz-test");
+const phoneArg = args.filter((a) => !a.startsWith("--")).join("").trim() || null;
 let phone = null;
 if (phoneArg) {
   const d = phoneArg.replace(/\D/g, "");
@@ -72,7 +76,9 @@ if (!phone) {
 }
 
 const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-const text = (template.includes("{code}") ? template : "OptoLink: kod {code}").replace("{code}", code);
+const text = eskizTestMode
+  ? "Bu Eskiz dan test"
+  : (template.includes("{code}") ? template : "OptoLink tasdiqlash kodi: {code}. Kodni hech kimga bermang.").replace("{code}", code);
 const sms = new FormData();
 sms.set("mobile_phone", phone);
 sms.set("message", text);
@@ -83,8 +89,9 @@ if (!res.ok) {
   die(
     `Eskiz не принял SMS (${res.status}): ${data?.message ?? data?.raw ?? JSON.stringify(data)}\n` +
       "    Частые причины: шаблон ещё не одобрен или текст отличается от одобренного хоть одним символом,\n" +
-      "    аккаунт в тестовом режиме (пропускает только тестовый текст Eskiz), нулевой баланс.",
+      "    аккаунт в тестовом режиме (проверьте с --eskiz-test), нулевой баланс.",
   );
 }
 ok(`SMS принято Eskiz на +${phone}: «${text}»`);
-console.log("\nЕсли SMS пришло — перезапустите сайт: sudo systemctl restart b2b-orders\n");
+if (eskizTestMode) console.log("\nСвязь с Eskiz работает. Сайт перезапускайте после одобрения своего шаблона — до этого коды не дойдут.\n");
+else console.log("\nЕсли SMS пришло — перезапустите сайт: sudo systemctl restart b2b-orders\n");
