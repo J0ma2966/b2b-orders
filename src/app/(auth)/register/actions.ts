@@ -7,15 +7,24 @@ import { normalizePhone } from "@/lib/phone";
 import { normalizeInn } from "@/lib/inn";
 import { hashPassword, MIN_PASSWORD_LENGTH } from "@/lib/auth/password";
 import { createSession, requestMeta } from "@/lib/auth/session";
-import { isLocalNetworkHost } from "@/lib/auth/cookie-secure";
 import { getAuth } from "@/lib/auth/current";
-import { writeAudit } from "@/lib/audit";
-import { notifySuperAdmins } from "@/lib/notify";
 import { checkImage, isRealFile, storeImage, UploadError, type CheckedImage } from "@/lib/storage";
 import { getLocale } from "@/lib/i18n/server";
 import { coord, formValues, invalid, opt, parseForm, req, type FormState } from "@/lib/forms";
-import { finishLoginAttempt, reserveLoginAttempt } from "@/lib/auth/login-attempts";
-import { codeChannels, phoneConfirmChannels, requestLoginCode, verifyRegisterCode } from "@/lib/login-code";
+import { codeChannels, requestLoginCode } from "@/lib/login-code";
+import {
+  assertPhoneFree,
+  assertShopRegistration,
+  assertSupplierRegistration,
+  confirmRegistrationPhone,
+  createShopWithOwner,
+  createSupplierWithOwner,
+  phoneConfirmationRequired,
+  registrationRateLimited,
+  RegistrationError,
+  type NewAccount,
+  type Registrant,
+} from "@/lib/registration";
 import { cleanCode } from "@/lib/login-code-core";
 
 const phoneField = (msg = "Телефон в формате +998 90 123-45-67") =>
@@ -43,8 +52,6 @@ const accountSchema = z
   .refine((d) => d.password === d.password2, { path: ["password2"], message: "Пароли не совпадают" });
 
 // Создаёт учётную запись или берёт текущую, если пользователь уже вошёл.
-const REGISTRATIONS_PER_HOUR = 10;
-
 async function resolveAccount(formData: FormData) {
   const auth = await getAuth();
   if (auth) {
@@ -53,26 +60,15 @@ async function resolveAccount(formData: FormData) {
   }
   const parsed = parseForm(accountSchema, formData);
   if (!parsed.success) return { error: invalid(parsed.error, formData) };
-  // Защита от массовой регистрации ботами: не больше 10 новых учётных записей в час с одного адреса.
-  // Локальные адреса не ограничиваем: это проверка в своей сети или прокси без X-Forwarded-For —
-  // тогда у всех один адрес, и лимит закрыл бы регистрацию для всех.
   const { ip } = await requestMeta();
-  if (ip && !isLocalNetworkHost(ip.replace(/^::ffff:/, ""))) {
-    const recent = await db.auditLog.count({ where: { action: "register", ip, createdAt: { gte: new Date(Date.now() - 3600_000) } } });
-    if (recent >= REGISTRATIONS_PER_HOUR) return { error: { error: "Слишком много регистраций с этого адреса. Попробуйте через час.", values: formValues(formData) } as FormState };
+  if (await registrationRateLimited(ip)) return { error: { error: "Слишком много регистраций с этого адреса. Попробуйте через час.", values: formValues(formData) } as FormState };
+  try {
+    await assertPhoneFree(parsed.data.loginPhone);
+  } catch (e) {
+    return { error: registrationError(e, formData) };
   }
-  const exists = await db.user.findUnique({ where: { phone: parsed.data.loginPhone } });
-  if (exists) {
-    return {
-      error: {
-        fieldErrors: { loginPhone: ["Этот телефон уже зарегистрирован. Войдите, чтобы продолжить."] },
-        values: formValues(formData),
-      } as FormState,
-    };
-  }
-  // Номер подтверждается кодом, когда на сервере настроен бот Telegram или SMS. Сам код проверяется
-  // последним шагом (confirmPhone), после всех остальных полей: иначе ошибка в адресе или на карте
-  // сжигала бы код, и его пришлось бы получать заново.
+  // Сам код проверяется последним шагом (confirmPhone), после всех остальных полей: иначе
+  // ошибка в адресе или на карте сжигала бы код, и его пришлось бы получать заново.
   const phoneCode = phoneConfirmationRequired() ? cleanCode(String(formData.get("phoneCode") ?? "")) : undefined;
   if (phoneCode === null) {
     return { error: { fieldErrors: { phoneCode: ["Подтвердите номер: получите код и введите 6 цифр"] }, values: formValues(formData) } as FormState };
@@ -85,35 +81,28 @@ async function resolveAccount(formData: FormData) {
       phone: parsed.data.loginPhone,
       passwordHash: await hashPassword(parsed.data.password),
       locale: await getLocale(),
-    },
+    } as NewAccount,
   };
 }
 
-function phoneConfirmationRequired() {
-  return phoneConfirmChannels() !== null;
+function registrationError(e: unknown, formData: FormData): FormState {
+  if (!(e instanceof RegistrationError)) throw e;
+  const values = formValues(formData);
+  return e.field ? { fieldErrors: { [e.field]: [e.message] }, values } : { error: e.message, values };
 }
 
-type NewAccount = { phone: string; fullName: string; passwordHash: string; locale: string; telegramChatId?: string; phoneVerifiedAt?: Date };
-
-// Проверка кода подтверждения номера. Вызывается перед самым созданием учётной записи.
-// Возвращает ошибку формы или ничего; чат Telegram, из которого поделились номером, привязывается к аккаунту.
+// Проверка кода подтверждения номера перед самым созданием учётной записи
 async function confirmPhone(acc: { phoneCode?: string; ip?: string | null; account?: NewAccount }, formData: FormData): Promise<FormState | null> {
   if (!acc.account || acc.phoneCode === undefined) return null;
-  const values = formValues(formData);
-  // Общий с входом лимит неудач: код нельзя перебирать
-  const attemptId = await reserveLoginAttempt(acc.account.phone, acc.ip ?? null);
-  if (!attemptId) return { fieldErrors: { phoneCode: ["Слишком много неудачных попыток. Попробуйте через 15 минут."] }, values };
-  const ok = await verifyRegisterCode(acc.account.phone, acc.phoneCode);
-  await finishLoginAttempt(attemptId, !!ok);
-  if (!ok) return { fieldErrors: { phoneCode: ["Неверный или устаревший код"] }, values };
-  acc.account.phoneVerifiedAt = new Date();
-  if (ok.chatId) {
-    // Один чат — один пользователь (как при подключении бота из профиля)
-    await db.user.updateMany({ where: { telegramChatId: ok.chatId }, data: { telegramChatId: null } });
-    acc.account.telegramChatId = ok.chatId;
+  try {
+    await confirmRegistrationPhone(acc.account, acc.phoneCode, acc.ip ?? null);
+    return null;
+  } catch (e) {
+    return registrationError(e, formData);
   }
-  return null;
 }
+
+const registrant = (acc: { userId?: string; account?: NewAccount }): Registrant => (acc.userId ? { userId: acc.userId } : { account: acc.account! });
 
 export type RegisterCodeState = { ok?: boolean; botUrl?: string | null; channel?: "TELEGRAM" | "SMS"; error?: string; errorParams?: Record<string, string | number>; sentAt?: number };
 
@@ -157,8 +146,11 @@ export async function registerShopAction(_prev: FormState, formData: FormData): 
   const d = parsed.data;
   const values = formValues(formData);
 
-  const territory = await db.territory.findUnique({ where: { id: d.territoryId } });
-  if (!territory || territory.type === "COUNTRY") return { fieldErrors: { territoryId: ["Выберите регион и город"] }, values };
+  try {
+    await assertShopRegistration(d);
+  } catch (e) {
+    return registrationError(e, formData);
+  }
 
   // Файл проверяется заранее, а на диск пишется только после кода подтверждения: иначе запросы
   // с неверным кодом оставляли бы файлы до 10 МБ каждый и могли заполнить диск сервера
@@ -175,36 +167,13 @@ export async function registerShopAction(_prev: FormState, formData: FormData): 
   if (phoneError) return phoneError;
   const photoPath = photoImage ? await storeImage(photoImage, "shops") : undefined;
 
-  const shop = await db.$transaction(async (tx) => {
-    const userId = acc.userId ?? (await tx.user.create({ data: acc.account! })).id;
-    const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
-    const created = await tx.shop.create({
-      data: {
-        name: d.name,
-        inn: d.inn,
-        phone: d.shopPhone ?? user.phone,
-        phone2: d.phone2,
-        contactName: d.contactName ?? user.fullName,
-        address: d.address,
-        lat: d.lat,
-        lng: d.lng,
-        territoryId: d.territoryId,
-        photoPaths: photoPath ? [photoPath] : [],
-        members: { create: { userId, role: "OWNER" } },
-        statusHistory: { create: { toStatus: "NEW", userId, reason: "Регистрация" } },
-      },
-    });
-    return created;
-  });
-
-  const userId = acc.userId ?? (await db.user.findUniqueOrThrow({ where: { phone: acc.account!.phone } })).id;
+  const { shop, userId } = await createShopWithOwner(registrant(acc), d, photoPath);
   if (acc.userId) {
     const auth = await getAuth();
     if (auth) await db.session.update({ where: { id: auth.session.id }, data: { activeShopId: shop.id } });
   } else {
     await createSession(userId, { activeShopId: shop.id });
   }
-  await writeAudit({ entity: "Shop", entityId: shop.id, action: "register", actorUserId: userId, actorRole: "SHOP", shopId: shop.id });
   redirect("/shop");
 }
 
@@ -242,11 +211,11 @@ export async function registerSupplierAction(_prev: FormState, formData: FormDat
   const territoryIds = d["territoryIds[]"].filter(Boolean);
   if (territoryIds.length === 0) return { fieldErrors: { territoryIds: ["Выберите хотя бы одну территорию доставки"] }, values };
 
-  if (await db.supplier.findUnique({ where: { inn: d.inn } })) {
-    return { fieldErrors: { inn: ["Поставщик с таким ИНН уже зарегистрирован"] }, values };
+  try {
+    await assertSupplierRegistration({ ...d, territoryIds });
+  } catch (e) {
+    return registrationError(e, formData);
   }
-  const validTerritories = await db.territory.count({ where: { id: { in: territoryIds } } });
-  if (validTerritories !== territoryIds.length) return { error: "Неверная территория доставки", values };
 
   // Файл проверяется заранее, а на диск пишется только после кода подтверждения: иначе запросы
   // с неверным кодом оставляли бы файлы до 10 МБ каждый и могли заполнить диск сервера
@@ -263,48 +232,12 @@ export async function registerSupplierAction(_prev: FormState, formData: FormDat
   if (phoneError) return phoneError;
   const logoPath = logoImage ? await storeImage(logoImage, "logos") : undefined;
 
-  const supplier = await db.$transaction(async (tx) => {
-    const userId = acc.userId ?? (await tx.user.create({ data: acc.account! })).id;
-    const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
-    return tx.supplier.create({
-      data: {
-        legalName: d.legalName,
-        displayName: d.displayName ?? d.legalName,
-        inn: d.inn,
-        legalAddress: d.legalAddress,
-        phone: d.companyPhone,
-        email: d.email,
-        website: d.website,
-        contactPerson: d.contactPerson ?? user.fullName,
-        description: d.description,
-        logoPath,
-        officeTerritoryId: d.officeTerritoryId,
-        officeAddress: d.officeAddress,
-        officeLat: d.officeLat,
-        officeLng: d.officeLng,
-        // Поставщик-ИП развозит сам с первого дня; с доставщиками выключается в «Доставке»
-        members: { create: { userId, role: "OWNER", delivers: true } },
-        territories: { create: territoryIds.map((territoryId) => ({ territoryId })) },
-        statusHistory: { create: { toStatus: "PENDING", userId, comment: "Заявка подана" } },
-      },
-    });
-  });
-
-  const userId = acc.userId ?? (await db.user.findUniqueOrThrow({ where: { phone: acc.account!.phone } })).id;
+  const { supplier, userId } = await createSupplierWithOwner(registrant(acc), { ...d, territoryIds }, logoPath);
   if (acc.userId) {
     const auth = await getAuth();
     if (auth) await db.session.update({ where: { id: auth.session.id }, data: { activeSupplierId: supplier.id } });
   } else {
     await createSession(userId, { activeSupplierId: supplier.id });
   }
-  await writeAudit({ entity: "Supplier", entityId: supplier.id, action: "register", actorUserId: userId, actorRole: "SUPPLIER_OWNER", supplierId: supplier.id });
-  await notifySuperAdmins({
-    type: "supplier.application",
-    title: "Новая заявка поставщика",
-    body: supplier.legalName,
-    link: `/admin/suppliers/${supplier.id}`,
-    entity: "Supplier",
-    entityId: supplier.id,
-  });
   redirect("/supplier");
 }
