@@ -142,14 +142,15 @@ class _SupplierOrderScreenState extends State<SupplierOrderScreen> {
       if (v.canAccept)
         Row(children: [
           Expanded(
-            child: OutlinedButton.icon(
+            flex: 4,
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
               onPressed: () => _status(v, 'reject', needReason: true, title: l.t('Отклонить заказ')),
-              icon: const Icon(Icons.close_rounded, size: 18),
-              label: Text(l.t('Отклонить')),
+              child: Text(l.t('Отклонить'), maxLines: 1, softWrap: false),
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(flex: 2, child: FilledButton.icon(onPressed: () => _status(v, 'accept'), icon: const Icon(Icons.check_rounded), label: Text(l.t('Принять заказ')))),
+          Expanded(flex: 7, child: FilledButton.icon(onPressed: () => _status(v, 'accept'), icon: const Icon(Icons.check_rounded), label: Text(l.t('Принять заказ')))),
         ]),
       if (v.canReady)
         Row(children: [
@@ -255,7 +256,7 @@ class _SupplierOrderScreenState extends State<SupplierOrderScreen> {
                               Text('${i['name']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, height: 1.25)),
                               Text(
                                 [
-                                  '${qty(i['qty'] as num)} ${i['unitLabel']} × ${money(i['price'] as num)}',
+                                  i['kind'] == 'BONUS' ? '${qty(i['qty'] as num)} ${i['unitLabel']}' : '${qty(i['qty'] as num)} ${i['unitLabel']} × ${money(i['price'] as num)}',
                                   if (i['kind'] == 'BONUS') l.t('подарок'),
                                   if (i['kind'] == 'FORCED') l.t('добавил поставщик'),
                                   if (i['acceptedQty'] != null && i['acceptedQty'] != i['qty']) l.t('принято {0}', [qty(i['acceptedQty'] as num)]),

@@ -111,6 +111,7 @@ class SupplierData extends ChangeNotifier {
       await Future.wait([syncShops(), syncCash(), syncToday()]);
       await syncProducts();
       blocked = null;
+      await _prefetch();
     } on NetworkException {
       // нет связи — работаем с сохранённым
     } on ApiException catch (e) {
@@ -118,6 +119,36 @@ class SupplierData extends ChangeNotifier {
     } finally {
       syncing = false;
       notifyListeners();
+    }
+  }
+
+  /// Заранее сохраняем состав активных заказов и расчёты магазинов с долгом,
+  /// чтобы без связи открывалось всё, а не только то, что уже смотрели.
+  Future<void> _prefetch() async {
+    var left = 40;
+    for (final o in List<J>.of(orders)) {
+      if (left == 0) break;
+      final id = o['id'] as String;
+      final have = orderDetails[id] ?? await _store.read('supplier.order.$id');
+      if (have != null && have['updatedAt'] == o['updatedAt']) {
+        orderDetails[id] = have;
+        continue;
+      }
+      left--;
+      await order(id);
+    }
+    left = 30;
+    for (final sh in List<J>.of(shops)) {
+      if (left == 0) break;
+      final id = sh['id'] as String;
+      if (_n(sh['balance']) == 0) continue;
+      final have = shopDetails[id] ?? await _store.read('supplier.shop.$id');
+      if (have != null && _n((have['account'] as Map?)?['balance']) == _n(sh['balance'])) {
+        shopDetails[id] = have;
+        continue;
+      }
+      left--;
+      await shop(id);
     }
   }
 
