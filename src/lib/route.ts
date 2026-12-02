@@ -39,3 +39,16 @@ export async function moveInRoute(supplierId: string, courierId: string, orderId
 export async function resetRoute(supplierId: string, courierId: string) {
   await db.order.updateMany({ where: { supplierId, courierId, status: { in: DELIVERY_ACTIVE } }, data: { routeOrder: null } });
 }
+
+// Порядок объезда целиком (мобильное приложение: точки перетаскивают). Принимаются только
+// заказы «Назначен доставщику» из сегодняшнего маршрута; не названные идут следом по расстоянию.
+export async function setRouteOrder(supplierId: string, courierId: string, orderIds: string[]) {
+  const { route } = await courierRoute(supplierId, courierId);
+  const planned = new Set(route.filter((o) => o.status === "ASSIGNED").map((o) => o.id));
+  const ids = [...new Set(orderIds)];
+  if (ids.some((id) => !planned.has(id))) throw new OrderError("Порядок можно менять только у заказов, которые ещё не в пути");
+  await db.$transaction([
+    db.order.updateMany({ where: { supplierId, courierId, status: "ASSIGNED" }, data: { routeOrder: null } }),
+    ...ids.map((id, k) => db.order.update({ where: { id }, data: { routeOrder: k + 1 } })),
+  ]);
+}

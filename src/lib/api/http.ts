@@ -4,6 +4,7 @@ import { makeT, parseLocale, type Locale, type Params } from "@/lib/i18n/core";
 import { clientIp } from "@/lib/auth/session";
 import { OrderError } from "@/lib/orders";
 import { StockError } from "@/lib/stock";
+import { UploadError } from "@/lib/storage";
 
 // Общие правила мобильного API (/api/v1), см. docs/api.md:
 // ответы — JSON; ошибка — { error: { code, message, fields? } } с HTTP-статусом;
@@ -65,6 +66,7 @@ export function api<C = unknown>(fn: Handler<C>): Handler<C> {
     } catch (e) {
       if (e instanceof ApiError) return errorResponse(req, e);
       // Отказ бизнес-логики (нет остатка, заказ уже в пути…): текст можно показать человеку
+      if (e instanceof UploadError) return errorResponse(req, new ApiError(400, "upload_rejected", e.message));
       if (e instanceof OrderError || e instanceof StockError) return errorResponse(req, new ApiError(422, "rejected", e.message));
       console.error("[api]", req.method, new URL(req.url).pathname, e);
       return errorResponse(req, new ApiError(500, "internal_error", "Ошибка сервера. Попробуйте позже."));
@@ -80,16 +82,7 @@ export async function readBody<S extends z.ZodType>(req: Request, schema: S): Pr
   } catch {
     throw new ApiError(400, "bad_json", "Тело запроса должно быть JSON");
   }
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) {
-    const fields: Record<string, string[]> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.join(".") || "_";
-      (fields[key] ??= []).push(issue.message);
-    }
-    throw new ApiError(400, "validation_error", "Проверьте данные", undefined, fields);
-  }
-  return parsed.data;
+  return parseFields(raw, schema);
 }
 
 export function queryOf(req: Request) {
@@ -113,4 +106,36 @@ export function queryOf(req: Request) {
 
 export function tOf(req: Request) {
   return makeT(requestLocale(req));
+}
+
+// Тело с файлами: multipart/form-data (поля + фото) или обычный JSON без файлов.
+// Возвращает поля как объект для проверки схемой и файлы по имени поля.
+export async function readFields(req: Request): Promise<{ fields: Record<string, unknown>; files: (name: string) => File[] }> {
+  const type = req.headers.get("content-type") ?? "";
+  if (!type.includes("multipart/form-data")) {
+    let raw: unknown;
+    try {
+      raw = await req.json();
+    } catch {
+      throw new ApiError(400, "bad_json", "Тело запроса должно быть JSON");
+    }
+    return { fields: raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}, files: () => [] };
+  }
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    throw new ApiError(400, "bad_form", "Не удалось прочитать форму");
+  }
+  const fields: Record<string, unknown> = {};
+  for (const [k, v] of form.entries()) if (typeof v === "string") fields[k] = v;
+  return { fields, files: (name) => form.getAll(name).filter((v): v is File => v instanceof File && v.size > 0) };
+}
+
+export function parseFields<S extends z.ZodType>(fields: unknown, schema: S): z.infer<S> {
+  const parsed = schema.safeParse(fields);
+  if (parsed.success) return parsed.data;
+  const out: Record<string, string[]> = {};
+  for (const issue of parsed.error.issues) (out[issue.path.join(".") || "_"] ??= []).push(issue.message);
+  throw new ApiError(400, "validation_error", "Проверьте данные", undefined, out);
 }
