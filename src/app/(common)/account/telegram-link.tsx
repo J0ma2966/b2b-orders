@@ -3,17 +3,27 @@
 import { useState, useTransition } from "react";
 import { Alert, Badge, Button } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
-import { telegramLinkAction, telegramUnlinkAction } from "./telegram-actions";
+import { setTelegramNotifyAction, telegramLinkAction, telegramUnlinkAction } from "./telegram-actions";
 
-export function TelegramLinkCard({ linked }: { linked: boolean }) {
+export function TelegramLinkCard({ linked, notify, notifyAvailable }: { linked: boolean; notify: boolean; notifyAvailable: boolean }) {
   const t = useT();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-gray-600">{t("Коды для входа без пароля будут приходить от нашего бота в Telegram.")}</p>
+      <p className="text-gray-600">
+        {t(notifyAvailable
+          ? "Коды для входа и уведомления о заказах будут приходить от нашего бота в Telegram. Кнопка в боте открывает OptoLink прямо в Telegram — удобно на iPhone."
+          : "Коды для входа без пароля будут приходить от нашего бота в Telegram.")}
+      </p>
       <div>{linked ? <Badge color="green">Подключён</Badge> : <Badge>Не подключён</Badge>}</div>
+      {linked && notifyAvailable && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={notify} disabled={pending} onChange={(e) => start(() => setTelegramNotifyAction(e.target.checked))} />
+          {t("Присылать уведомления в Telegram")}
+        </label>
+      )}
       {error && <Alert tone="error">{error}</Alert>}
       {url ? (
         <div className="space-y-2">
