@@ -7,6 +7,9 @@
 //     имя бота и секрет вебхука (TELEGRAM_LOGIN_WEBHOOK_SECRET, создаётся один раз).
 //  2. Подключает вебхук https://<APP_DOMAIN>/api/telegram/webhook — сюда Telegram присылает сообщения боту.
 //  3. Задаёт боту описание и команду /start на русском и узбекском.
+//  4. Ставит кнопку меню «OptoLink»: она открывает сайт прямо внутри Telegram (Mini App).
+// Только кнопка меню и описание, без переподключения вебхука (так делает b2b-update):
+//   npm run telegram:login -- --menu
 // Без токена команда только переподключает вебхук с токеном из .env (например, после смены домена).
 // Адрес сайта можно указать явно: npm run telegram:login -- <токен> https://example.uz
 import { randomBytes } from "node:crypto";
@@ -32,8 +35,10 @@ const setEnv = (key, value) => {
 };
 
 const args = process.argv.slice(2);
+const menuOnly = args.includes("--menu");
 const token = args.find((a) => /^\d+:[\w-]{30,}$/.test(a)) ?? getEnv("TELEGRAM_LOGIN_BOT_TOKEN");
 const urlArg = args.find((a) => /^https:\/\//.test(a));
+if (!token && menuOnly) process.exit(0); // бот не настроен — нечего обновлять
 if (!token) die("укажите токен бота: npm run telegram:login -- 123456:ABC…  (токен выдаёт @BotFather → /newbot)");
 const domain = getEnv("APP_DOMAIN");
 const base = (urlArg ?? (domain ? `https://${domain}` : "")).replace(/\/$/, "");
@@ -54,19 +59,29 @@ console.log("\nБот для кодов входа");
 const me = await call("getMe");
 ok(`бот @${me.username}`);
 
-const secret = getEnv("TELEGRAM_LOGIN_WEBHOOK_SECRET") || randomBytes(24).toString("hex");
-setEnv("TELEGRAM_LOGIN_BOT_TOKEN", token);
-setEnv("TELEGRAM_LOGIN_BOT_USERNAME", me.username);
-setEnv("TELEGRAM_LOGIN_WEBHOOK_SECRET", secret);
-writeFileSync(ENV, env);
-ok(".env обновлён");
+if (!menuOnly) {
+  const secret = getEnv("TELEGRAM_LOGIN_WEBHOOK_SECRET") || randomBytes(24).toString("hex");
+  setEnv("TELEGRAM_LOGIN_BOT_TOKEN", token);
+  setEnv("TELEGRAM_LOGIN_BOT_USERNAME", me.username);
+  setEnv("TELEGRAM_LOGIN_WEBHOOK_SECRET", secret);
+  writeFileSync(ENV, env);
+  ok(".env обновлён");
 
-await call("setWebhook", { url: `${base}/api/telegram/webhook`, secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true });
-ok(`вебхук ${base}/api/telegram/webhook`);
+  await call("setWebhook", { url: `${base}/api/telegram/webhook`, secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true });
+  ok(`вебхук ${base}/api/telegram/webhook`);
+}
 
 const texts = {
-  ru: { cmd: "Подключить номер для кодов входа", short: "Коды для входа в OptoLink", about: "Здесь приходят коды для входа в OptoLink. Нажмите «Старт», затем «Поделиться номером»." },
-  uz: { cmd: "Kirish kodlari uchun raqamni ulash", short: "OptoLink platformasiga kirish kodlari", about: "Bu yerga OptoLink platformasiga kirish kodlari keladi. «Start», soʻng «Raqamni ulashish» tugmasini bosing." },
+  ru: {
+    cmd: "Открыть OptoLink и подключить номер",
+    short: "OptoLink: заказы, уведомления и коды для входа",
+    about: "OptoLink прямо в Telegram: кнопка «OptoLink» открывает платформу, сюда приходят уведомления о заказах и коды для входа. Нажмите «Старт», затем «Поделиться номером».",
+  },
+  uz: {
+    cmd: "OptoLinkni ochish va raqamni ulash",
+    short: "OptoLink: buyurtmalar, bildirishnomalar va kirish kodlari",
+    about: "OptoLink toʻgʻridan-toʻgʻri Telegramʼda: «OptoLink» tugmasi platformani ochadi, bu yerga buyurtmalar haqidagi bildirishnomalar va kirish kodlari keladi. «Start», soʻng «Raqamni ulashish» tugmasini bosing.",
+  },
 };
 for (const [lang, t] of Object.entries(texts)) {
   const language_code = lang === "ru" ? undefined : lang;
@@ -75,4 +90,9 @@ for (const [lang, t] of Object.entries(texts)) {
   await call("setMyDescription", { description: t.about, ...(language_code ? { language_code } : {}) });
 }
 ok("описание и команда /start (ru, uz)");
+
+// Кнопка слева от поля ввода во всех чатах бота: открывает сайт внутри Telegram
+await call("setChatMenuButton", { menu_button: { type: "web_app", text: "OptoLink", web_app: { url: `${base}/` } } });
+ok(`кнопка меню «OptoLink» → ${base}/`);
+if (menuOnly) process.exit(0);
 console.log(`\nГотово. Перезапустите сайт, чтобы он прочитал .env:  sudo systemctl restart b2b-orders\nБот: https://t.me/${me.username}\n`);

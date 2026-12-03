@@ -39,6 +39,9 @@ systemctl restart b2b-orders
 for _ in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3000/login 2>/dev/null && break; sleep 2; done
 curl -fsS -o /dev/null http://127.0.0.1:3000/login && echo "Готово: работает $NEW" || { echo "Сайт не отвечает: sudo journalctl -u b2b-orders -n 50" >&2; exit 1; }
 
+# Бот в Telegram: кнопка меню «OptoLink» (сайт внутри Telegram) и описание. Без токена в .env ничего не делает
+as_app npm run --silent telegram:login -- --menu || echo "! Кнопка меню бота не обновилась (сайт работает). Повторите: cd $APP_DIR && sudo -u b2b npm run telegram:login -- --menu" >&2
+
 # Команды b2b-* и таймеры — из свежего кода: новые команды появляются после первого же обновления
 bash deploy/install-commands.sh
 command -v 7z >/dev/null || command -v 7zz >/dev/null || apt-get install -y -q 7zip >/dev/null 2>&1 || apt-get install -y -q p7zip-full >/dev/null 2>&1 || true

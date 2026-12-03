@@ -5,6 +5,7 @@ import "@fontsource-variable/unbounded";
 import "@fontsource-variable/commissioner";
 import "./globals.css";
 import { SwRegister } from "@/components/sw-register";
+import { TelegramWebApp } from "@/components/telegram-webapp";
 import { NativeBridge } from "@/components/native/native-bridge";
 import { NativePushSync } from "@/components/native/native-push-sync";
 import { getAuth } from "@/lib/auth/current";
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <LocaleRoot>{children}</LocaleRoot>
         </Suspense>
         <SwRegister />
+        <TelegramWebApp />
         <NativeBridge />
         <ToastHost />
         <Suspense>

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { Button } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
 import { isNativeApp } from "@/lib/native";
 import { registerNativePush, type NativePushConfig } from "@/components/native/native-push";
 import { savePushSubscriptionAction, setPushEnabledAction } from "./push-actions";
 import { SW_URL } from "@/components/sw-register";
+import { isTelegramWebApp } from "@/lib/telegram-webapp";
 
 function keyToBytes(base64: string) {
   const pad = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -14,11 +15,19 @@ function keyToBytes(base64: string) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
+const noSubscribe = () => () => {};
+
 // Push управляется отдельно; уведомления в колокольчике сохраняются всегда (ТЗ п. 57)
 export function PushSettings({ enabled, devices, publicKey, native }: { enabled: boolean; devices: number; publicKey: string | null; native: NativePushConfig }) {
   const t = useT();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
+  // Внутри Telegram push браузера недоступен — уведомления приходят сообщениями от бота
+  const inTelegram = useSyncExternalStore(noSubscribe, isTelegramWebApp, () => false);
+
+  if (inTelegram) {
+    return <p className="text-sm text-gray-600">{t("Вы открыли OptoLink в Telegram: уведомления приходят сообщениями от нашего бота. Включить или выключить их можно в разделе «Telegram» ниже.")}</p>;
+  }
 
   async function subscribe() {
     setMessage(null);
