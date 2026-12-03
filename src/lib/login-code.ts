@@ -212,10 +212,11 @@ const shareKeyboard = (lang: Locale) => ({
 const noKeyboard = { remove_keyboard: true };
 
 // Сообщение с кнопкой «Открыть OptoLink»: сайт открывается внутри Telegram (Mini App)
-async function sendOpenHint(chatId: string, lang: Locale) {
+// guest — номер к чату не подключён: сайт открывается и так, входят уже внутри
+async function sendOpenHint(chatId: string, lang: Locale, guest = false) {
   const base = appBaseUrl();
   if (!base) return;
-  await botSend(chatId, translate(lang, APP_TEXT.openHint), openButton(translate(lang, APP_TEXT.openButton), `${base}/`));
+  await botSend(chatId, translate(lang, guest ? APP_TEXT.openGuest : APP_TEXT.openHint), openButton(translate(lang, APP_TEXT.openButton), `${base}/`));
 }
 
 // Активный пользователь, к которому уже подключён этот чат
@@ -254,12 +255,15 @@ export async function handleTelegramUpdate(update: TgUpdate) {
     // Просто «Старт»: номер уже подключён — сразу кнопка, открывающая сайт; иначе просим номер
     const owner = await linkedUser(msg.chatId);
     if (owner) return sendOpenHint(msg.chatId, (parseLocale(owner.locale) ?? msg.lang) as Locale);
+    // Кнопка сайта — сразу, а просьба поделиться номером последней: её клавиатура остаётся под полем ввода
+    await sendOpenHint(msg.chatId, msg.lang, true);
     return botSend(msg.chatId, t(msg.lang, BOT_TEXT.welcome), shareKeyboard(msg.lang));
   }
 
   if (msg.kind === "other") {
     const owner = await linkedUser(msg.chatId);
     if (owner) return sendOpenHint(msg.chatId, (parseLocale(owner.locale) ?? msg.lang) as Locale);
+    await sendOpenHint(msg.chatId, msg.lang, true);
     return botSend(msg.chatId, t(msg.lang, BOT_TEXT.askContact), shareKeyboard(msg.lang));
   }
 
@@ -278,7 +282,9 @@ export async function handleTelegramUpdate(update: TgUpdate) {
     if (reg.length) return botSend(msg.chatId, t(msg.lang, BOT_TEXT.registerMismatch, { phone: formatPhone(msg.phone) }), noKeyboard);
   }
   if (!user || user.status !== "ACTIVE") {
-    return botSend(msg.chatId, t(msg.lang, BOT_TEXT.notRegistered, { phone: formatPhone(msg.phone) }), noKeyboard);
+    await botSend(msg.chatId, t(msg.lang, BOT_TEXT.notRegistered, { phone: formatPhone(msg.phone) }), noKeyboard);
+    // Не тупик: сайт можно открыть здесь же и зарегистрироваться или войти под другим номером
+    return sendOpenHint(msg.chatId, msg.lang, true);
   }
   const lang = (parseLocale(user.locale) ?? msg.lang) as Locale;
   // Один чат — один пользователь: чат, подключённый раньше к другому номеру, переходит к этому
