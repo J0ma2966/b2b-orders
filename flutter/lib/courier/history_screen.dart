@@ -28,35 +28,34 @@ class _HistoryTabState extends State<HistoryTab> {
       backgroundColor: K.yellow,
       onRefresh: data.sync,
       child: ListView(padding: EdgeInsets.only(bottom: courierNavGap(context)), children: [
-        KTitle(l.t('История')),
-        if (h.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Text(l.t('Завершённых доставок пока нет'), textAlign: TextAlign.center, style: const TextStyle(color: K.muted))),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), child: Text(l.t('История доставок'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: K.ink))),
+        if (h.isEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: KEmpty(l.t('Завершённых доставок пока нет'))),
         for (final o in h)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: KCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text('${o['shopName']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: K.ink, fontWeight: FontWeight.w700, fontSize: 15))),
-                  const SizedBox(width: 8),
-                  KStatus('${o['status']}', '${o['statusText']}'),
-                ]),
-                const SizedBox(height: 6),
-                Row(children: [
-                  Expanded(child: Text('№ ${o['number']} · ${dateTime((o['completedAt'] ?? o['updatedAt']) as String?)}', style: const TextStyle(color: K.muted, fontSize: 13))),
-                  Text('${money((o['total'] as num?) ?? 0)} ${l.t('сум')}', style: const TextStyle(color: K.ink, fontWeight: FontWeight.w800)),
-                ]),
+                DeliveryLine(
+                  number: '${o['number']}',
+                  shop: '${o['shopName']}',
+                  address: '${o['deliveryAddress'] ?? ''}',
+                  date: (o['completedAt'] ?? o['updatedAt']) as String?,
+                  total: (o['total'] as num?) ?? 0,
+                  status: '${o['status']}',
+                  statusLabel: '${o['statusText']}',
+                ),
                 if (o['receivedAmount'] != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('${l.t('Получено')}: ${money(o['receivedAmount'] as num)} ${l.t('сум')} · ${payText(l, o['receivedMethod'])}', style: const TextStyle(color: K.green, fontSize: 13, fontWeight: FontWeight.w600)),
+                    child: Text('${l.t('Получено')}: ${money(o['receivedAmount'] as num)} ${l.t('сум')} · ${payText(l, o['receivedMethod'])}', style: const TextStyle(color: K.green, fontSize: 12, fontWeight: FontWeight.w500)),
                   ),
               ]),
             ),
           ),
         if (data.historyCursor != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: OutlinedButton(
               onPressed: _more
                   ? null

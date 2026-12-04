@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../i18n.dart';
-import '../theme.dart';
 import 'courier_data.dart';
 import 'courier_shell.dart';
 import 'ui.dart';
@@ -68,7 +67,7 @@ class _ProblemSheetState extends State<_ProblemSheet> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(l.t('Что случилось?'), style: const TextStyle(fontFamily: display, fontWeight: FontWeight.w600, fontSize: 20, color: K.ink)),
+          Text(l.t('Что случилось?'), style: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w600, fontSize: 20, color: K.ink)),
           const SizedBox(height: 12),
           for (final e in _reasons.entries)
             Padding(

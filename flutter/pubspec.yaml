@@ -51,6 +51,8 @@ dependencies:
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
   lucide_icons_flutter: ^4.0.5
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
 
 dev_dependencies:
   flutter_test:
@@ -88,6 +90,17 @@ flutter:
           weight: 600
         - asset: assets/fonts/Onest-Bold.ttf
           weight: 700
+    - family: Commissioner
+      fonts:
+        - asset: assets/fonts/Commissioner-400.ttf
+        - asset: assets/fonts/Commissioner-500.ttf
+          weight: 500
+        - asset: assets/fonts/Commissioner-600.ttf
+          weight: 600
+        - asset: assets/fonts/Commissioner-700.ttf
+          weight: 700
+        - asset: assets/fonts/Commissioner-800.ttf
+          weight: 800
     - family: Unbounded
       fonts:
         - asset: assets/fonts/Unbounded-SemiBold.ttf

@@ -1,9 +1,12 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../theme.dart';
 import '../ui/common.dart';
 import '../ui/offline_bar.dart';
+
+/// Шрифт приложения доставщика — как на сайте.
+const kFont = 'Commissioner';
 
 /// Цвета доставщика из утверждённого дизайна: асфальт и сигнальный жёлтый (как жилет и знаки).
 class K {
@@ -29,7 +32,7 @@ ThemeData courierTheme() {
   final base = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    fontFamily: sans,
+    fontFamily: kFont,
     colorScheme: ColorScheme.fromSeed(
       seedColor: K.yellow,
       brightness: Brightness.dark,
@@ -62,7 +65,7 @@ ThemeData courierTheme() {
         disabledForegroundColor: K.muted,
         minimumSize: const Size.fromHeight(58),
         shape: RoundedRectangleBorder(borderRadius: r),
-        textStyle: const TextStyle(fontFamily: sans, fontSize: 17, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(fontFamily: kFont, fontSize: 17, fontWeight: FontWeight.w700),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -71,18 +74,18 @@ ThemeData courierTheme() {
         minimumSize: const Size.fromHeight(54),
         side: const BorderSide(color: K.line),
         shape: RoundedRectangleBorder(borderRadius: r),
-        textStyle: const TextStyle(fontFamily: sans, fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: kFont, fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: K.yellow, textStyle: const TextStyle(fontFamily: sans, fontSize: 15, fontWeight: FontWeight.w600)),
+      style: TextButton.styleFrom(foregroundColor: K.yellow, textStyle: const TextStyle(fontFamily: kFont, fontSize: 15, fontWeight: FontWeight.w600)),
     ),
     bottomSheetTheme: const BottomSheetThemeData(backgroundColor: K.surface, dragHandleColor: K.line),
     dialogTheme: const DialogThemeData(backgroundColor: K.surface),
     snackBarTheme: const SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: K.yellow,
-      contentTextStyle: TextStyle(color: K.page, fontFamily: sans, fontWeight: FontWeight.w600, fontSize: 14),
+      contentTextStyle: TextStyle(color: K.page, fontFamily: kFont, fontWeight: FontWeight.w600, fontSize: 14),
     ),
   );
 }
@@ -106,7 +109,7 @@ class KCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: color,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: border == null ? BorderSide.none : BorderSide(color: border!, width: 1.5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: border ?? K.line, width: border == null ? 1 : 2)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
       );
@@ -119,16 +122,16 @@ class KStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (status) {
-      'ASSIGNED' => (K.blueSoft, K.blue),
-      'IN_TRANSIT' => (K.yellow, K.page),
+      'ASSIGNED' => (K.yellowSoft, K.yellow),
+      'IN_TRANSIT' => (K.yellowSoft, K.yellow),
       'COMPLETED' || 'PARTIALLY_ACCEPTED' || 'DELIVERED' => (K.greenSoft, K.green),
       'DELIVERY_PROBLEM' || 'NEEDS_CONFIRMATION' || 'NOT_DELIVERED' => (K.redSoft, K.redInk),
       _ => (K.surface2, K.muted),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-      child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
+      child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: fg)),
     );
   }
 }
@@ -174,7 +177,7 @@ class KHeader extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
         child: Row(children: [
           IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded, color: K.ink), tooltip: context.t('Назад')),
-          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Headline(title, size: 20, color: K.ink))),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, style: const TextStyle(fontFamily: kFont, fontSize: 20, fontWeight: FontWeight.w700, color: K.ink)))),
           ?trailing,
         ]),
       );
@@ -187,11 +190,11 @@ class KTitle extends StatelessWidget {
   final Widget? trailing;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 16, 12),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Headline(title, size: 26, color: K.ink)),
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, style: const TextStyle(fontFamily: kFont, fontSize: 24, fontWeight: FontWeight.w700, color: K.ink))),
               if (sub != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub!, style: const TextStyle(color: K.muted, fontSize: 13))),
             ]),
           ),
@@ -200,12 +203,13 @@ class KTitle extends StatelessWidget {
       );
 }
 
-/// Круглая кнопка действия: позвонить, открыть карту.
+/// Крупная кнопка действия: значок сверху, подпись снизу («Позвонить», «Маршрут», «Открыть»).
 class RoundAction extends StatelessWidget {
-  const RoundAction(this.icon, this.label, this.onTap, {super.key});
+  const RoundAction(this.icon, this.label, this.onTap, {super.key, this.primary = false});
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
+  final bool primary;
   @override
   Widget build(BuildContext context) => Expanded(
         child: Semantics(
@@ -213,22 +217,59 @@ class RoundAction extends StatelessWidget {
           label: label,
           excludeSemantics: true,
           child: Material(
-            color: K.surface2,
+            color: primary ? K.yellow : K.surface2,
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
               onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, color: onTap == null ? K.muted : K.yellow, size: 24),
-                  const SizedBox(height: 4),
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: onTap == null ? K.muted : K.ink)),
+              child: SizedBox(
+                height: 72,
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(icon, color: primary ? K.page : (onTap == null ? K.muted : K.ink), size: 24),
+                  const SizedBox(height: 6),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: primary ? K.page : (onTap == null ? K.muted : K.ink))),
                 ]),
               ),
             ),
           ),
         ),
+      );
+}
+
+/// Комментарий магазина жёлтой плашкой с полосой слева.
+class ShopComment extends StatelessWidget {
+  const ShopComment(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          decoration: const BoxDecoration(color: K.yellowSoft, border: Border(left: BorderSide(color: K.yellow, width: 4))),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(padding: EdgeInsets.only(top: 2), child: Icon(LucideIcons.messageSquareText, size: 20, color: K.yellow)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.t('Комментарий магазина').toUpperCase(), style: const TextStyle(color: K.yellow, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+                Text(text, style: const TextStyle(color: K.ink, fontSize: 15, fontWeight: FontWeight.w500, height: 1.35)),
+              ]),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// Пустое место пунктирной рамкой: «Заданий на замену нет».
+class KEmpty extends StatelessWidget {
+  const KEmpty(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: K.line)),
+        child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: K.muted, fontSize: 14)),
       );
 }
 

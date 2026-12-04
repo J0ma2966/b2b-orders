@@ -155,8 +155,9 @@ class ErrorNote extends StatelessWidget {
 
 /// Переключатель языка RU / UZ.
 class LangSwitch extends StatelessWidget {
-  const LangSwitch({super.key, this.dark = false});
+  const LangSwitch({super.key, this.dark = false, this.accent = C.lime});
   final bool dark;
+  final Color accent;
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<Lang>();
@@ -168,7 +169,7 @@ class LangSwitch extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: on ? C.lime : Colors.transparent,
+            color: on ? accent : Colors.transparent,
             borderRadius: BorderRadius.circular(99),
           ),
           child: Text(label,
@@ -187,7 +188,7 @@ class LangSwitch extends StatelessWidget {
         color: dark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(99),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [chip('ru', 'RU'), chip('uz', 'UZ')]),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [chip('ru', 'Рус'), chip('uz', 'O‘zb')]),
     );
   }
 }

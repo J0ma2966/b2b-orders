@@ -215,6 +215,26 @@ class CourierData extends ChangeNotifier {
   // ───────── Действия ─────────
 
   /// Новая попытка заменяет прежний отказ по этому заказу: старое сообщение об ошибке больше не нужно.
+  /// Свой порядок объезда (нужна связь): id заказов «Назначен» в нужной очерёдности.
+  Future<bool> setRoute(List<String> orderIds) => _route(() => _api.put('/courier/route', {'orderIds': orderIds}));
+
+  /// Вернуть порядок по расстоянию.
+  Future<bool> resetRoute() => _route(() => _api.delete('/courier/route'));
+
+  Future<bool> _route(Future<J> Function() call) async {
+    try {
+      final d = await call();
+      day = d;
+      await _store.write('courier.day', d);
+      notifyListeners();
+      return true;
+    } on NetworkException {
+      return false;
+    } on ApiException {
+      return false;
+    }
+  }
+
   Future<void> _dropFailed(String id) async {
     for (final i in outbox.pendingFor('$_prefix$id/').where((i) => i.failed).toList()) {
       await outbox.remove(i.id);

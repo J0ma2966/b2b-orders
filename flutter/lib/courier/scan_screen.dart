@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../theme.dart';
 import '../ui/common.dart';
 import 'ui.dart';
 
@@ -43,7 +42,7 @@ class _ScanScreenState extends State<ScanScreen> {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.no_photography_rounded, color: K.yellow, size: 48),
                       const SizedBox(height: 12),
-                      Text(context.t('Камера недоступна'), style: const TextStyle(fontFamily: display, color: K.ink, fontSize: 18, fontWeight: FontWeight.w600)),
+                      Text(context.t('Камера недоступна'), style: const TextStyle(fontFamily: kFont, color: K.ink, fontSize: 18, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 8),
                       Text(context.t('Разрешите доступ к камере в настройках телефона или введите код под QR руками.'),
                           textAlign: TextAlign.center, style: const TextStyle(color: K.muted, height: 1.4)),

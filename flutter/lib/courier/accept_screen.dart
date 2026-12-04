@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/connection.dart';
 import '../i18n.dart';
-import '../theme.dart';
 import '../ui/format.dart';
 import 'courier_data.dart';
 import 'courier_shell.dart';
@@ -15,15 +15,17 @@ num? parseNum(String s) => num.tryParse(s.replaceAll(RegExp(r'\s'), '').replaceA
 
 /// Приёмка у магазина: сколько принято по каждой позиции, сколько денег получено и QR магазина.
 /// Всё сохраняется на телефоне сразу; без связи приёмка уходит позже и проводится один раз.
-class AcceptScreen extends StatefulWidget {
-  const AcceptScreen({super.key, required this.id});
+class AcceptForm extends StatefulWidget {
+  const AcceptForm({super.key, required this.id});
   final String id;
   @override
-  State<AcceptScreen> createState() => _AcceptScreenState();
+  State<AcceptForm> createState() => _AcceptFormState();
 }
 
-class _AcceptScreenState extends State<AcceptScreen> {
+class _AcceptFormState extends State<AcceptForm> {
   final Map<String, num> _accepted = {};
+  final Map<String, num> _delivered = {};
+  final Map<String, TextEditingController> _ca = {}, _cd = {};
   final _money = TextEditingController();
   final _code = TextEditingController();
   String _method = 'CASH';
@@ -38,47 +40,37 @@ class _AcceptScreenState extends State<AcceptScreen> {
     super.initState();
     _v = context.read<CourierData>().find(widget.id)!;
     for (final i in _v.items) {
-      _accepted[i['id'] as String] = i['qty'] as num;
+      final id = i['id'] as String;
+      _accepted[id] = i['qty'] as num;
+      _delivered[id] = i['qty'] as num;
+      _ca[id] = TextEditingController(text: qty(i['qty'] as num));
+      _cd[id] = TextEditingController(text: qty(i['qty'] as num));
     }
     _method = '${_v.d['paymentMethod'] ?? 'CASH'}';
-    _money.text = money(_total);
+    _money.text = money(_total).replaceAll(RegExp(r'\s'), '');
   }
 
   num get _total => acceptedTotal(_v.items, _accepted);
 
-  void _set(J item, num value) {
+  void _edit(J item, {required bool accepted, required String text}) {
+    final id = item['id'] as String;
     final max = item['qty'] as num;
+    var v = parseNum(text) ?? 0;
+    if (item['fraction'] != true) v = v.truncate();
+    if (v < 0) v = 0;
     setState(() {
-      _accepted[item['id'] as String] = value < 0 ? 0 : (value > max ? max : value);
-      if (!_moneyTouched) _money.text = money(_total);
+      if (accepted) {
+        _accepted[id] = v > _delivered[id]! ? _delivered[id]! : v;
+      } else {
+        _delivered[id] = v > max ? max : v;
+        if (_accepted[id]! > _delivered[id]!) {
+          _accepted[id] = _delivered[id]!;
+          _ca[id]!.text = qty(_accepted[id]!);
+        }
+      }
+      if (!_moneyTouched) _money.text = money(_total).replaceAll(RegExp(r'\s'), '');
       _err = null;
     });
-  }
-
-  Future<void> _type(J item) async {
-    final l = context.read<Lang>();
-    final c = TextEditingController(text: qty(_accepted[item['id']]!));
-    final r = await showDialog<num>(
-      context: context,
-      builder: (ctx) => Theme(
-        data: courierTheme(),
-        child: AlertDialog(
-          title: Text('${item['name']}', style: const TextStyle(fontSize: 16, color: K.ink)),
-          content: TextField(
-            controller: c,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: const TextStyle(color: K.ink, fontSize: 20, fontWeight: FontWeight.w700),
-            decoration: InputDecoration(labelText: l.t('Принято, {0}', [item['unitLabel']]), helperText: l.t('Заказано: {0}', [qty(item['qty'] as num)])),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.t('Назад'))),
-            TextButton(onPressed: () => Navigator.pop(ctx, parseNum(c.text)), child: Text(l.t('Готово'))),
-          ],
-        ),
-      ),
-    );
-    if (r != null) _set(item, item['fraction'] == true ? r : r.truncate());
   }
 
   Future<void> _scan() async {
@@ -114,7 +106,7 @@ class _AcceptScreenState extends State<AcceptScreen> {
     final messenger = ScaffoldMessenger.of(context);
     await data.confirm(
       widget.id,
-      items: [for (final i in _v.items) {'id': i['id'], 'delivered': i['qty'], 'accepted': _accepted[i['id']]}],
+      items: [for (final i in _v.items) {'id': i['id'], 'delivered': _delivered[i['id']], 'accepted': _accepted[i['id']]}],
       received: received!,
       method: _method,
       qr: qr,
@@ -134,183 +126,166 @@ class _AcceptScreenState extends State<AcceptScreen> {
     final before = (acc?['balance'] as num?) ?? 0;
     final diff = total - received;
     final refusedAll = _accepted.values.every((q) => q == 0);
+    final noCredit = acc != null && (acc['creditAllowed'] != true || acc['overdue'] == true);
+    final minPay = noCredit ? total : 0;
+    final creditText = acc == null
+        ? null
+        : acc['overdue'] == true
+            ? l.t('У магазина просрочен долг: в долг отдавать нельзя')
+            : acc['creditAllowed'] != true
+                ? l.t('Магазину в долг отдавать нельзя')
+                : null;
 
-    return CourierPage(
-      bottom: Theme(
-        data: courierTheme(),
-        child: Container(
-          color: K.surface,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton(onPressed: _busy ? null : _submit, child: Text(l.t('Подтвердить приёмку'))),
-            ),
+    Widget step(int n, String title, String? hint, List<Widget> children) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: KCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(width: 28, height: 28, alignment: Alignment.center, decoration: const BoxDecoration(color: K.yellow, shape: BoxShape.circle), child: Text('$n', style: const TextStyle(color: K.page, fontWeight: FontWeight.w700, fontSize: 14))),
+                const SizedBox(width: 10),
+                Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: K.ink))),
+              ]),
+              if (hint != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(hint, style: const TextStyle(color: K.muted, fontSize: 14, height: 1.35))),
+              const SizedBox(height: 12),
+              ...children,
+            ]),
           ),
-        ),
-      ),
-      child: Column(children: [
-        KHeader(l.t('Приёмка № {0}', [_v.d['number']])),
-        Expanded(
-          child: ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 16), children: [
-            KCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.t('Сколько принял магазин'), style: const TextStyle(fontFamily: display, fontWeight: FontWeight.w600, fontSize: 16, color: K.ink)),
-                Text('${_v.shop['name']}', style: const TextStyle(color: K.muted, fontSize: 13)),
-                const SizedBox(height: 8),
-                for (final i in _v.items) _item(l, i),
-                if (refusedAll) Padding(padding: const EdgeInsets.only(top: 8), child: RedNote(l.t('Магазин отказался от всего товара: заказ будет отмечен как не доставленный'))),
-              ]),
-            ),
-            const SizedBox(height: 10),
-            KCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text(l.t('Сумма по принятому'), style: const TextStyle(color: K.muted, fontSize: 14))),
-                  Text('${money(total)} ${l.t('сум')}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: K.yellow)),
-                ]),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _money,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: const TextStyle(color: K.ink, fontSize: 22, fontWeight: FontWeight.w800),
-                  decoration: InputDecoration(labelText: l.t('Получено денег'), suffixText: l.t('сум'), suffixStyle: const TextStyle(color: K.muted)),
-                  onChanged: (_) => setState(() {
-                    _moneyTouched = true;
-                    _err = null;
-                  }),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: K.surface2, borderRadius: BorderRadius.circular(14)),
-                  child: Row(children: [
-                    for (final m in const ['CASH', 'CARD', 'TRANSFER'])
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _method = m),
-                          child: Container(
-                            height: 42,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(color: _method == m ? K.yellow : Colors.transparent, borderRadius: BorderRadius.circular(11)),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                child: Text(
-                                  switch (m) { 'CARD' => l.t('Карта'), 'TRANSFER' => l.t('Перечисление'), _ => l.t('Наличные') },
-                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _method == m ? K.page : K.ink),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ]),
-                ),
-                if (diff > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(l.t('Останется в долг: {0} сум', [money(diff)]), style: const TextStyle(color: K.redInk, fontWeight: FontWeight.w600, fontSize: 13)),
-                  )
-                else if (diff < 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(
-                      before > 0 ? l.t('Сверх заказа: {0} сум — пойдёт в погашение прежнего долга', [money(-diff)]) : l.t('Сверх заказа: {0} сум — останется переплатой магазина', [money(-diff)]),
-                      style: const TextStyle(color: K.green, fontWeight: FontWeight.w600, fontSize: 13),
-                    ),
-                  ),
-              ]),
-            ),
-            const SizedBox(height: 10),
-            KCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.t('QR магазина'), style: const TextStyle(fontFamily: display, fontWeight: FontWeight.w600, fontSize: 16, color: K.ink)),
-                const SizedBox(height: 4),
-                Text(l.t('Магазин показывает QR заказа на своём телефоне. Он открывается и без интернета.'), style: const TextStyle(color: K.muted, fontSize: 13, height: 1.35)),
-                const SizedBox(height: 12),
-                if (_qr != null)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: K.greenSoft, borderRadius: BorderRadius.circular(14)),
-                    child: Row(children: [
-                      const Icon(Icons.verified_rounded, color: K.green),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(l.t('QR считан'), style: const TextStyle(color: K.green, fontWeight: FontWeight.w700))),
-                      TextButton(onPressed: _scan, child: Text(l.t('Ещё раз'))),
-                    ]),
-                  )
-                else ...[
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(foregroundColor: K.yellow, side: const BorderSide(color: K.yellow, width: 1.5)),
-                    onPressed: _scan,
-                    icon: const Icon(Icons.qr_code_scanner_rounded),
-                    label: Text(l.t('Сканировать QR')),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _code,
-                    textCapitalization: TextCapitalization.characters,
-                    style: const TextStyle(color: K.ink, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 2),
-                    decoration: InputDecoration(labelText: l.t('или код под QR')),
-                    onChanged: (_) => setState(() => _err = null),
-                  ),
-                ],
-              ]),
-            ),
-            if (_err != null) Padding(padding: const EdgeInsets.only(top: 10), child: RedNote(_err!)),
+        );
+    Widget kv(String k, String v) => Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [Expanded(child: Text(k, style: const TextStyle(color: K.muted, fontSize: 14))), Text(v, style: const TextStyle(color: K.ink, fontWeight: FontWeight.w700, fontSize: 14))]),
+        );
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      step(1, l.t('Проверьте товар'), l.t('Если магазин принял не всё, исправьте количество в поле «Принято».'), [
+        for (final i in _v.items) _item(l, i),
+        if (refusedAll) Padding(padding: const EdgeInsets.only(top: 4), child: RedNote(l.t('Магазин отказался от всего товара: заказ будет отмечен как не доставленный'))),
+      ]),
+      step(2, l.t('Получите оплату'), null, [
+        kv(l.t('Сумма по принятому'), '${money(total)} ${l.t('сум')}'),
+        if (before != 0) kv(before > 0 ? l.t('Прежний долг магазина') : l.t('Переплата магазина'), '${money(before.abs())} ${l.t('сум')}'),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: K.yellowSoft, borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            Expanded(child: Text(l.t('Всего к получению'), style: const TextStyle(color: K.ink, fontSize: 15, fontWeight: FontWeight.w500))),
+            const SizedBox(width: 10),
+            Flexible(child: Text('${money(total + (before > 0 ? before : 0))} ${l.t('сум')}', textAlign: TextAlign.right, style: const TextStyle(color: K.yellow, fontSize: 24, fontWeight: FontWeight.w700, height: 1.2))),
           ]),
         ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(color: K.surface2, borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [Expanded(child: Text(l.t('Получить не меньше'), style: const TextStyle(color: K.ink, fontSize: 14))), Text('${money(minPay)} ${l.t('сум')}', style: const TextStyle(color: K.ink, fontWeight: FontWeight.w700, fontSize: 14))]),
+        ),
+        if (creditText != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(creditText, style: const TextStyle(color: K.red, fontSize: 13, height: 1.35))),
+        const SizedBox(height: 12),
+        Text(l.t('Получено, сум'), style: const TextStyle(color: K.ink, fontSize: 14, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _money,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: const TextStyle(color: K.ink, fontSize: 20, fontWeight: FontWeight.w600),
+          decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
+          onChanged: (_) => setState(() {
+            _moneyTouched = true;
+            _err = null;
+          }),
+        ),
+        if (diff > 0 && !noCredit)
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(l.t('Останется в долг: {0} сум', [money(diff)]), style: const TextStyle(color: K.redInk, fontWeight: FontWeight.w600, fontSize: 13)))
+        else if (diff < 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(before > 0 ? l.t('Сверх заказа: {0} сум — пойдёт в погашение прежнего долга', [money(-diff)]) : l.t('Сверх заказа: {0} сум — останется переплатой магазина', [money(-diff)]), style: const TextStyle(color: K.green, fontWeight: FontWeight.w600, fontSize: 13)),
+          ),
+        const SizedBox(height: 12),
+        Text(l.t('Способ оплаты'), style: const TextStyle(color: K.ink, fontSize: 14, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 6),
+        Row(children: [
+          for (final (n, m) in const ['CASH', 'CARD', 'TRANSFER'].indexed) ...[
+            if (n > 0) const SizedBox(width: 8),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _method = m),
+                child: Container(
+                  height: 48,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(color: _method == m ? K.yellow : K.surface2, borderRadius: BorderRadius.circular(12)),
+                  child: Text(
+                    switch (m) { 'CARD' => l.t('Банковская карта'), 'TRANSFER' => l.t('Безналичный'), _ => l.t('Наличные') },
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, height: 1.15, color: _method == m ? K.page : K.ink),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ]),
       ]),
-    );
+      step(3, l.t('Отсканируйте QR магазина'), l.t('Магазин нажимает «Подтвердить получение» и показывает QR'), [
+        if (_qr != null)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: K.greenSoft, borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              const Icon(LucideIcons.badgeCheck, color: K.green),
+              const SizedBox(width: 10),
+              Expanded(child: Text(l.t('QR считан'), style: const TextStyle(color: K.green, fontWeight: FontWeight.w700))),
+              TextButton(onPressed: _scan, child: Text(l.t('Ещё раз'))),
+            ]),
+          )
+        else ...[
+          OutlinedButton(onPressed: _scan, style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), child: Text('📷 ${l.t('Сканировать QR')}')),
+          const SizedBox(height: 12),
+          Text(l.t('QR магазина'), style: const TextStyle(color: K.ink, fontSize: 14, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _code,
+            textAlign: TextAlign.center,
+            textCapitalization: TextCapitalization.characters,
+            style: const TextStyle(color: K.ink, fontSize: 18, fontFamily: 'monospace', letterSpacing: 3),
+            decoration: InputDecoration(hintText: l.t('КОД ПОД QR'), contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
+            onChanged: (_) => setState(() => _err = null),
+          ),
+          const SizedBox(height: 4),
+          Text(l.t('Или введите код, который написан под QR'), style: const TextStyle(color: K.muted, fontSize: 12)),
+        ],
+      ]),
+      if (_err != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: RedNote(_err!)),
+      FilledButton(onPressed: _busy ? null : _submit, style: FilledButton.styleFrom(textStyle: const TextStyle(fontFamily: kFont, fontSize: 15, fontWeight: FontWeight.w600)), child: Text(l.t('Подтвердить получение'))),
+    ]);
   }
 
   Widget _item(Lang l, J i) {
     final id = i['id'] as String;
-    final a = _accepted[id]!;
-    final max = i['qty'] as num;
-    final partial = a < max;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(children: [
-        Expanded(
+    Widget field(String label, TextEditingController c, bool accepted) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${i['name']}', style: const TextStyle(color: K.ink, fontSize: 15, height: 1.25)),
-            Text(
-              i['kind'] == 'BONUS' ? '${l.t('Заказано: {0}', [qty(max)])} ${i['unitLabel']} · ${l.t('Подарок, бесплатно')}' : '${l.t('Заказано: {0}', [qty(max)])} ${i['unitLabel']} · ${money(i['price'] as num)}',
-              style: TextStyle(color: partial ? K.redInk : K.muted, fontSize: 12),
+            Text(label, style: const TextStyle(color: K.ink, fontSize: 14, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: c,
+              keyboardType: TextInputType.numberWithOptions(decimal: i['fraction'] == true),
+              style: const TextStyle(color: K.ink, fontSize: 18, fontWeight: FontWeight.w600),
+              decoration: const InputDecoration(fillColor: K.surface, contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+              onChanged: (t) => _edit(i, accepted: accepted, text: t),
             ),
           ]),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          height: 44,
-          decoration: BoxDecoration(color: partial ? K.redSoft : K.surface2, borderRadius: BorderRadius.circular(99)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _btn(Icons.remove_rounded, a > 0 ? () => _set(i, a - 1 < 0 ? 0 : a - 1) : null, l.t('Меньше')),
-            InkWell(
-              onTap: () => _type(i),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 40),
-                child: Text(qty(a), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: K.ink)),
-              ),
-            ),
-            _btn(Icons.add_rounded, a < max ? () => _set(i, a + 1) : null, l.t('Больше')),
-          ]),
-        ),
+        );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: K.surface2, borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${i['name']}', style: const TextStyle(color: K.ink, fontSize: 16, fontWeight: FontWeight.w500, height: 1.25)),
+        Text('${l.t('заказано {0}', ['${qty(i['qty'] as num)} ${i['unitLabel']}'])}${i['kind'] == 'BONUS' ? ' · ${l.t('Подарок, бесплатно')}' : ''}', style: const TextStyle(color: K.muted, fontSize: 14)),
+        const SizedBox(height: 8),
+        Row(children: [field(l.t('Доставлено'), _cd[id]!, false), const SizedBox(width: 8), field(l.t('Принято'), _ca[id]!, true)]),
       ]),
     );
   }
-
-  Widget _btn(IconData icon, VoidCallback? f, String label) => IconButton(
-        onPressed: f == null
-            ? null
-            : () {
-                HapticFeedback.selectionClick();
-                f();
-              },
-        tooltip: label,
-        icon: Icon(icon, size: 22, color: f == null ? K.line : K.yellow),
-      );
 }

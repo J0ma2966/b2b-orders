@@ -1,13 +1,15 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/connection.dart';
 import '../core/phone.dart';
 import '../i18n.dart';
-import '../theme.dart';
 import '../ui/format.dart';
 import 'accept_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'courier_data.dart';
+import 'courier_shell.dart';
 import 'deliveries_screen.dart';
 import 'problem_sheet.dart';
 import 'ui.dart';
@@ -29,7 +31,7 @@ class DeliveryScreen extends StatelessWidget {
           const Spacer(),
           const Icon(Icons.task_alt_rounded, size: 56, color: K.green),
           const SizedBox(height: 12),
-          Text(l.t('Доставка завершена'), style: const TextStyle(fontFamily: display, fontSize: 18, fontWeight: FontWeight.w600, color: K.ink)),
+          Text(l.t('Доставка завершена'), style: const TextStyle(fontFamily: kFont, fontSize: 18, fontWeight: FontWeight.w600, color: K.ink)),
           const SizedBox(height: 6),
           Text(l.t('Она теперь в разделе «История»'), style: const TextStyle(color: K.muted)),
           const Spacer(flex: 2),
@@ -45,12 +47,37 @@ class DeliveryScreen extends StatelessWidget {
     final lng = (d['deliveryLng'] ?? v.shop['lng']) as num?;
     final address = '${d['deliveryAddress'] ?? v.shop['address'] ?? ''}';
 
+    Widget link(String t, String url) => GestureDetector(
+          onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+          child: Padding(padding: const EdgeInsets.only(right: 16), child: Text(t, style: const TextStyle(color: K.yellow, fontSize: 14))),
+        );
     return CourierPage(
-      bottom: _Actions(v: v),
       child: Column(children: [
-        KHeader(l.t('Доставка № {0}', [d['number']]), trailing: KStatus(v.status, statusText(l, v))),
+        const CourierHeader(),
         Expanded(
-          child: ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 16), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('← ${l.t('Все доставки')}', style: const TextStyle(color: K.muted, fontSize: 14))),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(child: Text(l.t('Доставка №{0}', [d['number']]), style: const TextStyle(color: K.muted, fontSize: 14, fontWeight: FontWeight.w600))),
+              KStatus(v.status, statusText(l, v)),
+            ]),
+            const SizedBox(height: 4),
+            Text('${v.shop['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 24, color: K.ink, height: 1.25)),
+            const SizedBox(height: 4),
+            Text(address, style: const TextStyle(color: K.ink, fontSize: 18, height: 1.35)),
+            if ('${d['contactName'] ?? ''}'.isNotEmpty || phone.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(['${d['contactName'] ?? ''}', if (phone.isNotEmpty) formatPhone(phone)].where((s) => s.isNotEmpty).join(', '), style: const TextStyle(color: K.muted, fontSize: 14)),
+              ),
+            const SizedBox(height: 12),
             if (v.step == LocalStep.confirmed)
               _gap(WaitingNote(l.t('Приёмка сохранена на телефоне. Отправим, когда появится связь')))
             else if (v.waiting)
@@ -58,76 +85,80 @@ class DeliveryScreen extends StatelessWidget {
             if (v.error != null) _gap(RedNote(v.error!)),
             if (d['cancelRequestReason'] != null) _gap(RedNote(l.t('Магазин просит отменить заказ: {0}. Дождитесь решения поставщика.', [d['cancelRequestReason']]))),
             if (v.step == LocalStep.none && d['status'] == 'DELIVERY_PROBLEM') _gap(RedNote(l.t('Вы сообщили о проблеме. Ждём решения поставщика.'))),
-            KCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${v.shop['name']}', style: const TextStyle(fontFamily: display, fontWeight: FontWeight.w600, fontSize: 19, color: K.ink, height: 1.25)),
-                const SizedBox(height: 8),
-                _line(Icons.place_rounded, address),
-                if ('${d['contactName'] ?? ''}'.isNotEmpty || phone.isNotEmpty) _line(Icons.person_rounded, ['${d['contactName'] ?? ''}', if (phone.isNotEmpty) formatPhone(phone)].where((s) => s.isNotEmpty).join(' · ')),
-                if (d['deliveryDate'] != null) _line(Icons.event_rounded, '${l.t('Доставка')}: ${dayMonth('${d['deliveryDate']}', l.code)}'),
-                if ('${d['comment'] ?? ''}'.isNotEmpty) _line(Icons.chat_bubble_outline_rounded, '${d['comment']}'),
-                const SizedBox(height: 12),
-                Row(children: [
-                  RoundAction(Icons.call_rounded, l.t('Позвонить'), phone.isEmpty ? null : () => callPhone(phone)),
-                  const SizedBox(width: 8),
-                  RoundAction(Icons.navigation_rounded, l.t('На карте'), () => openMap(lat: lat, lng: lng, address: address)),
-                  const SizedBox(width: 8),
-                  RoundAction(Icons.support_agent_rounded, l.t('Поставщик'), supplier?['phone'] == null ? null : () => callPhone('${supplier!['phone']}')),
+            if ('${d['comment'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 14), child: ShopComment('${d['comment']}')),
+            Row(children: [
+              RoundAction(LucideIcons.phone, l.t('Позвонить'), phone.isEmpty ? null : () => callPhone(phone)),
+              const SizedBox(width: 8),
+              RoundAction(LucideIcons.navigation, l.t('Маршрут'), () => openMap(lat: lat, lng: lng, address: address)),
+            ]),
+            if (lat != null && lng != null) ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                link('Google Maps', 'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng'),
+                link(l.t('Навигатор'), 'yandexnavi://build_route_on_map?lat_to=$lat&lon_to=$lng'),
+                if (supplier?['phone'] != null)
+                  GestureDetector(onTap: () => callPhone('${supplier!['phone']}'), child: Text(l.t('Позвонить поставщику'), style: const TextStyle(color: K.yellow, fontSize: 14))),
+              ]),
+              const SizedBox(height: 4),
+              Text('${l.t('Координаты')}: ${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}', style: const TextStyle(color: K.muted, fontSize: 14)),
+            ],
+            const SizedBox(height: 16),
+            if (v.canStart)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(textStyle: const TextStyle(fontFamily: kFont, fontSize: 15, fontWeight: FontWeight.w600)),
+                  onPressed: () async {
+                    final online = context.read<ConnectionMonitor>().online;
+                    final messenger = ScaffoldMessenger.of(context);
+                    await data.start(v.id, label: l.t('Выехал: заказ № {0}', [d['number']]));
+                    if (!online) messenger.showSnackBar(SnackBar(content: Text(l.t('Нет связи. Отметка сохранена и уйдёт, когда появится связь'))));
+                  },
+                  child: Text('🚚 ${l.t('Выехал к магазину')}'),
+                ),
+              ),
+            if (v.canConfirm)
+              AcceptForm(key: ValueKey('accept-${v.id}'), id: v.id)
+            else
+              KCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text(l.t('Что везти'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: K.ink))),
+                    Text('${money(v.total)} ${l.t('сум')}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: K.ink)),
+                  ]),
+                  const SizedBox(height: 4),
+                  for (final (n, i) in v.items.indexed)
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(border: n == 0 ? null : const Border(top: BorderSide(color: Color(0x66414C59)))),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${i['name']}', style: const TextStyle(color: K.ink, fontSize: 16, height: 1.25)),
+                            if (i['kind'] == 'BONUS') Text(l.t('Подарок, бесплатно'), style: const TextStyle(color: K.green, fontSize: 12)),
+                            if (i['kind'] == 'FORCED') Text(l.t('добавил поставщик'), style: const TextStyle(color: K.muted, fontSize: 12)),
+                          ]),
+                        ),
+                        const SizedBox(width: 10),
+                        Text.rich(TextSpan(children: [
+                          TextSpan(text: qty(i['qty'] as num), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: K.ink)),
+                          TextSpan(text: ' ${i['unitLabel']}', style: const TextStyle(fontSize: 14, color: K.muted)),
+                        ])),
+                      ]),
+                    ),
                 ]),
-              ]),
-            ),
-            const SizedBox(height: 10),
-            KCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.t('К оплате'), style: const TextStyle(color: K.muted, fontSize: 13)),
-                const SizedBox(height: 2),
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(money(v.total), style: const TextStyle(fontFamily: display, fontWeight: FontWeight.w700, fontSize: 28, color: K.yellow, height: 1.1)),
-                  Padding(padding: const EdgeInsets.only(left: 6, bottom: 3), child: Text(l.t('сум'), style: const TextStyle(color: K.yellow, fontWeight: FontWeight.w600))),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(color: K.surface2, borderRadius: BorderRadius.circular(99)),
-                    child: Text(payText(l, d['paymentMethod']), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: K.ink)),
-                  ),
-                ]),
-                if (acc != null) ...[
-                  const Divider(height: 24, color: K.line),
-                  _kv(balance > 0 ? l.t('Прежний долг магазина') : (balance < 0 ? l.t('Переплата магазина') : l.t('Долгов нет')), balance == 0 ? '' : '${money(balance.abs())} ${l.t('сум')}',
-                      color: balance > 0 ? K.redInk : K.green),
-                  const SizedBox(height: 6),
-                  _kv(
-                    l.t('Оставить в долг'),
-                    acc['creditAllowed'] != true || acc['overdue'] == true
-                        ? l.t('нельзя')
-                        : (acc['creditLimit'] == null ? l.t('можно') : l.t('можно, лимит {0}', [money(acc['creditLimit'] as num)])),
-                    color: acc['creditAllowed'] != true || acc['overdue'] == true ? K.redInk : K.ink,
-                  ),
-                ],
-              ]),
-            ),
-            const SizedBox(height: 10),
-            KCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.t('Что везти'), style: const TextStyle(fontFamily: display, fontWeight: FontWeight.w600, fontSize: 16, color: K.ink)),
-                const SizedBox(height: 6),
-                for (final i in v.items)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${i['name']}', style: const TextStyle(color: K.ink, fontSize: 15, height: 1.25)),
-                          if (i['kind'] == 'BONUS') Text(l.t('Подарок, бесплатно'), style: const TextStyle(color: K.green, fontSize: 12)),
-                          if (i['kind'] == 'FORCED') Text(l.t('добавил поставщик'), style: const TextStyle(color: K.muted, fontSize: 12)),
-                        ]),
-                      ),
-                      const SizedBox(width: 10),
-                      Text('${qty(i['qty'] as num)} ${i['unitLabel']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: K.ink)),
-                    ]),
-                  ),
-              ]),
-            ),
+              ),
+            if (acc != null && !v.canConfirm && balance > 0)
+              Padding(padding: const EdgeInsets.only(top: 12), child: Text('${l.t('Прежний долг магазина')}: ${money(balance)} ${l.t('сум')}', style: const TextStyle(color: K.muted, fontSize: 14))),
+            if (v.canProblem || v.canNotDelivered)
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(foregroundColor: K.red, side: const BorderSide(color: Color(0x80F0575D))),
+                  onPressed: () => showProblemSheet(context, v),
+                  child: Text(l.t('Проблема с доставкой')),
+                ),
+              ),
           ]),
         ),
       ]),
@@ -135,71 +166,4 @@ class DeliveryScreen extends StatelessWidget {
   }
 
   Widget _gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: w);
-
-  Widget _line(IconData i, String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(top: 1), child: Icon(i, size: 18, color: K.muted)),
-          const SizedBox(width: 8),
-          Expanded(child: Text(t, style: const TextStyle(color: K.ink, fontSize: 15, height: 1.3))),
-        ]),
-      );
-
-  Widget _kv(String k, String v, {Color color = K.ink}) => Row(children: [
-        Expanded(child: Text(k, style: const TextStyle(color: K.muted, fontSize: 14))),
-        Text(v, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 14)),
-      ]);
-}
-
-class _Actions extends StatelessWidget {
-  const _Actions({required this.v});
-  final DeliveryView v;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.watch<Lang>();
-    final data = context.read<CourierData>();
-    final number = v.d['number'];
-    final buttons = <Widget>[
-      if (v.canStart)
-        FilledButton.icon(
-          onPressed: () async {
-            final online = context.read<ConnectionMonitor>().online;
-            final messenger = ScaffoldMessenger.of(context);
-            await data.start(v.id, label: l.t('Выехал: заказ № {0}', [number]));
-            if (!online) messenger.showSnackBar(SnackBar(content: Text(l.t('Нет связи. Отметка сохранена и уйдёт, когда появится связь'))));
-          },
-          icon: const Icon(Icons.local_shipping_rounded),
-          label: Text(l.t('Выехал')),
-        ),
-      if (v.canConfirm)
-        FilledButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AcceptScreen(id: v.id))),
-          icon: const Icon(Icons.qr_code_scanner_rounded),
-          label: Text(l.t('Приёмка')),
-        ),
-      if (v.canProblem || v.canNotDelivered)
-        OutlinedButton.icon(
-          onPressed: () => showProblemSheet(context, v),
-          icon: const Icon(Icons.report_problem_outlined, size: 20),
-          label: Text(v.canProblem ? l.t('Проблема или не доставлен') : l.t('Не доставлен')),
-        ),
-    ];
-    if (buttons.isEmpty) return const SizedBox.shrink();
-    return Theme(
-      data: courierTheme(),
-      child: Container(
-        color: K.surface,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 0; i < buttons.length; i++) ...[if (i > 0) const SizedBox(height: 8), buttons[i]],
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
 }
