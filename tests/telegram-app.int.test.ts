@@ -74,11 +74,20 @@ describe.skipIf(!enabled)("сайт в Telegram: бот и уведомлени�
   const note = (userId: string, extra: object = {}) =>
     db.notification.create({ data: { userId, type: "order.new", title: "Новый заказ", body: "Заказ №15 на 250 000 сум", link: "/supplier/orders/abc", ...extra } });
 
-  it("«Старт» без подключённого номера — просят номер; с подключённым — кнопка, открывающая сайт", async () => {
+  it("кнопка, открывающая сайт, приходит всем: без номера, с незарегистрированным и с подключённым", async () => {
     const chat = `8${tag}1`;
     await handleTelegramUpdate(msg(chat, { text: "/start" }));
+    // Сайт открывается и без подключённого номера; просьба поделиться номером — последней
+    expect(messages(chat)).toHaveLength(2);
+    expect(buttonUrl(messages(chat)[0])).toBe("https://optolink.uz/");
     expect(messages(chat).at(-1)?.body.reply_markup?.keyboard).toBeTruthy();
-    expect(buttonUrl(messages(chat).at(-1))).toBeUndefined();
+
+    // Номер не зарегистрирован — после отказа всё равно кнопка сайта (там можно зарегистрироваться)
+    sent = [];
+    await handleTelegramUpdate(msg(chat, { contact: { phone_number: "998951112233", user_id: Number(chat) } }));
+    expect(messages(chat)[0].body.text).toContain("не зарегистрирован");
+    expect(buttonUrl(messages(chat).at(-1))).toBe("https://optolink.uz/");
+    expect(messages(chat).at(-1)?.body.text).toContain("зарегистрироваться");
 
     const u = await user({ locale: "uz" });
     await handleTelegramUpdate(msg(chat, { contact: { phone_number: u.phone.replace(/\D/g, ""), user_id: Number(chat) } }));

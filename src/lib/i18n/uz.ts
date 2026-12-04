@@ -2003,6 +2003,7 @@ const uz: Record<string, string> = {
   "📦 Открыть OptoLink": "📦 OptoLinkni ochish",
   "Откройте OptoLink кнопкой ниже — сайт откроется прямо в Telegram. Сюда же будут приходить уведомления о заказах и оплатах.": "OptoLinkni quyidagi tugma bilan oching — sayt toʻgʻridan-toʻgʻri Telegramʼda ochiladi. Buyurtmalar va toʻlovlar haqidagi bildirishnomalar ham shu yerga keladi.",
   "Коды для входа и уведомления о заказах будут приходить от нашего бота в Telegram. Кнопка в боте открывает OptoLink прямо в Telegram — удобно на iPhone.": "Kirish kodlari va buyurtmalar haqidagi bildirishnomalar Telegramʼdagi botimizdan keladi. Botdagi tugma OptoLinkni toʻgʻridan-toʻgʻri Telegramʼda ochadi — iPhoneʼda qulay.",
+  "Откройте OptoLink кнопкой ниже — сайт откроется прямо в Telegram. Там можно войти или зарегистрироваться.": "OptoLinkni quyidagi tugma bilan oching — sayt toʻgʻridan-toʻgʻri Telegramʼda ochiladi. U yerda kirish yoki roʻyxatdan oʻtish mumkin.",
   "Присылать уведомления в Telegram": "Bildirishnomalarni Telegramʼga yuborish",
   "Telegram: коды и уведомления": "Telegram: kodlar va bildirishnomalar",
   "Вы открыли OptoLink в Telegram: уведомления приходят сообщениями от нашего бота. Включить или выключить их можно в разделе «Telegram» ниже.": "Siz OptoLinkni Telegramʼda ochdingiz: bildirishnomalar botimizdan xabar boʻlib keladi. Ularni quyidagi «Telegram» boʻlimida yoqish yoki oʻchirish mumkin.",
