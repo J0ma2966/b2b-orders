@@ -319,7 +319,7 @@ describe.skipIf(!enabled)("SMS через DevSMS", () => {
     expect(otp()).toMatchObject({ template_type: 4, service_name: "OptoLink" });
     expect(headersOf["https://devsms.uz/api/v1/sms"].authorization).toBe("Bearer dev-token");
     // Ключ повтора — запись кода: повтор запроса не отправит второе SMS
-    expect(headersOf["https://devsms.uz/api/v1/sms"]["idempotency-key"]).toMatch(/\w{10,}/);
+    expect(headersOf["https://devsms.uz/api/v1/sms"]["idempotency-key"]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect((await verifyLoginCode(u.phone, otp().code))?.id).toBe(u.id);
     await flush();
     expect(warns.join("\n")).toMatch(/\[sms-alert\] low_balance: .*5000 сум/);
