@@ -1,12 +1,17 @@
 import 'dart:async';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/api.dart';
 import '../core/connection.dart';
+import '../core/phone.dart';
 import '../i18n.dart';
 import '../ui/format.dart';
+import '../ui/widgets.dart';
+import 'orders_tab.dart';
 import 'supplier_data.dart';
 import 'ui.dart';
 
@@ -56,101 +61,233 @@ class _SupplierShopScreenState extends State<SupplierShopScreen> {
       'prepay' => l.t('Деньги спишутся со следующего заказа.'),
       _ => l.t('Долгов нет'),
     };
+    final base = context.read<ApiClient>().baseUrl;
+    void site() => launchUrl(Uri.parse('$base/supplier/shops/${widget.id}'), mode: LaunchMode.externalApplication);
+    void call() => launchUrl(Uri.parse('tel:${s['phone']}'));
+    void pay() => showPaymentSheet(context, widget.id, '${s['name']}', balance);
+    final orders = ((full?['orders'] as List?) ?? []).cast<Map>();
+    num turnover = 0;
+    for (final e in entries) {
+      if (e['type'] == 'ORDER_CHARGE') turnover += (e['amount'] as num?) ?? 0;
+    }
+    final done = row?['completedOrders'] ?? orders.where((o) => const {'COMPLETED', 'PARTIALLY_ACCEPTED'}.contains(o['status'])).length;
+    String short(num v) => v >= 1000000 ? '${(v / 1000000).toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '')} ${l.t('млн сум')}' : '${money(v)} ${l.t('сум')}';
+    const label = TextStyle(color: G.g500, fontSize: 13, height: 1.5);
+    const value = TextStyle(color: G.g900, fontSize: 14, height: 1.5);
+    Widget def(String k, Widget val, {bool last = false}) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: G.g100))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(k, style: label), val]),
+        );
+    Widget square(IconData i, VoidCallback f, String tip) => Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: G.g200)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(onTap: f, child: Semantics(button: true, label: tip, child: SizedBox(width: 40, height: 40, child: Icon(i, size: 18, color: G.g700)))),
+        );
+    Widget action(IconData i, String t, VoidCallback f, {bool primary = false}) => Expanded(
+          child: VCard(
+            onTap: f,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+            child: Column(children: [
+              Container(width: 36, height: 36, decoration: BoxDecoration(color: primary ? V.violet : V.violetBg, borderRadius: BorderRadius.circular(12)), child: Icon(i, size: 18, color: primary ? Colors.white : V.violet)),
+              const SizedBox(height: 8),
+              Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: G.g900)),
+            ]),
+          ),
+        );
+    Widget stat(String v, String k) => Expanded(
+          child: VCard(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: G.g900))),
+              const SizedBox(height: 2),
+              Text(k, style: const TextStyle(fontSize: 10.5, color: G.g500, height: 1.25)),
+            ]),
+          ),
+        );
     return SupplierPage(
       child: Column(children: [
-        VHeader(
-          '${s['name']}',
-          trailing: '${s['phone'] ?? ''}'.isEmpty
-              ? null
-              : IconButton.filledTonal(
-                  style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: V.violet),
-                  onPressed: () => launchUrl(Uri.parse('tel:${s['phone']}')),
-                  tooltip: l.t('Позвонить'),
-                  icon: const Icon(Icons.call_rounded, size: 20),
-                ),
-        ),
+        const SupplierHeader(),
         Expanded(
           child: RefreshIndicator(
             color: V.violet,
             onRefresh: () => data.shop(widget.id),
-            child: ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 24), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              Row(children: [
+                square(LucideIcons.chevronLeft, () => Navigator.pop(context), l.t('Назад')),
+                const SizedBox(width: 12),
+                Expanded(child: Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: G.g900))),
+                if ('${s['phone'] ?? ''}'.isNotEmpty) square(LucideIcons.phone, call, l.t('Позвонить')),
+              ]),
+              const SizedBox(height: 14),
               Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(22)),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [BoxShadow(color: colors[0].withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 8))],
+                ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(balance < 0 ? l.t('Переплата · на счёту магазина') : l.t('Долг магазина'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                  const SizedBox(height: 2),
+                  Row(children: [
+                    Icon(tone == 'overdue' ? LucideIcons.triangleAlert : (tone == 'prepay' ? LucideIcons.wallet : LucideIcons.clock), size: 15, color: Colors.white.withValues(alpha: 0.9)),
+                    const SizedBox(width: 6),
+                    Text(balance < 0 ? l.t('Переплата') : (balance > 0 ? l.t('Задолженность') : l.t('Долгов нет')), style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13)),
+                  ]),
+                  const SizedBox(height: 6),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text.rich(TextSpan(children: [
-                      TextSpan(text: money(balance.abs()), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-                      TextSpan(text: ' ${l.t('сум')}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      TextSpan(text: money(balance.abs()), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
+                      TextSpan(text: ' ${l.t('сум')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                     ]), style: const TextStyle(color: Colors.white)),
                   ),
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
-                    child: Text(hint, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-                  ),
+                  if (tone != 'none') ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
+                      child: Text(
+                        tone == 'overdue' ? l.t('Просрочено {0} сум на {1} дн. Новые заказы магазин получает только с полной оплатой.', [money(((acc['overdueAmount'] as num?) ?? balance)), overdueDays]) : hint,
+                        style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.4),
+                      ),
+                    ),
+                  ],
                 ]),
               ),
               if (pending > 0) Padding(padding: const EdgeInsets.only(top: 8), child: Note.waiting(l.t('Оплата {0} сум ждёт отправки. Отправим, когда появится связь', [money(pending)]))),
-              const SizedBox(height: 10),
-              FilledButton.icon(onPressed: () => showPaymentSheet(context, widget.id, '${s['name']}', balance), icon: const Icon(Icons.payments_outlined), label: Text(l.t('Принять оплату'))),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              Row(children: [
+                action(LucideIcons.banknote, l.t('Принять оплату'), pay, primary: true),
+                const SizedBox(width: 8),
+                action(LucideIcons.phone, l.t('Позвонить'), call),
+                const SizedBox(width: 8),
+                action(LucideIcons.pencilLine, l.t('Корректировка'), site),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                stat('$done', l.t('Получено заказов')),
+                const SizedBox(width: 8),
+                stat(short(turnover), l.t('Оборот')),
+                const SizedBox(width: 8),
+                stat(acc['paymentTermDays'] == null ? '—' : l.t('{0} дн.', [acc['paymentTermDays']]), l.t('Срок оплаты')),
+              ]),
+              const SizedBox(height: 12),
               VCard(
+                onTap: site,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Expanded(child: Text(l.t('Работа в долг'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
-                    Text(acc['creditAllowed'] != true ? l.t('не разрешена') : (limit == null ? l.t('без лимита') : l.t('Лимит {0} сум', [money(limit)])), style: const TextStyle(color: V.muted, fontSize: 13)),
+                    Expanded(child: Text(l.t('Работа в долг'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: G.g900))),
+                    Text(acc['creditAllowed'] != true ? l.t('не разрешена') : (limit == null ? l.t('без лимита') : l.t('Лимит {0} сум', [money(limit)])), style: const TextStyle(color: G.g500, fontSize: 12)),
                   ]),
                   if (acc['creditAllowed'] == true && limit != null && limit > 0) ...[
                     const SizedBox(height: 10),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(value: (balance / limit).clamp(0, 1).toDouble(), minHeight: 7, backgroundColor: V.line, color: toneColors(tone == 'none' ? 'prepay' : tone).$1),
+                      child: LinearProgressIndicator(value: (balance / limit).clamp(0.02, 1).toDouble(), minHeight: 6, backgroundColor: G.g100, color: tone == 'overdue' ? const Color(0xFFDC2626) : (tone == 'due' ? const Color(0xFFF59E0B) : V.violet2)),
                     ),
-                    const SizedBox(height: 6),
-                    Text(l.t('Использовано {0}%', [(balance / limit * 100).clamp(0, 999).round()]), style: const TextStyle(color: V.muted, fontSize: 12.5)),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: Text(l.t('Использовано {0}%', [(balance / limit * 100).clamp(0, 999).round()]), style: const TextStyle(color: G.g500, fontSize: 12))),
+                      Text(l.t('Осталось {0} сум', [money((limit - balance).clamp(0, limit))]), style: const TextStyle(color: G.g500, fontSize: 12)),
+                    ]),
                   ],
-                  if (acc['paymentTermDays'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(l.t('Срок оплаты: {0} дн.', [acc['paymentTermDays']]), style: const TextStyle(color: V.muted, fontSize: 12.5))),
                 ]),
               ),
-              SectionLabel(l.t('История расчётов')),
+              Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 10), child: Text(l.t('История задолженности'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: G.g900))),
               if (full == null)
                 Note(l.t('История загрузится, когда появится связь'))
               else if (entries.isEmpty)
-                VCard(child: Text(l.t('Операций пока нет'), style: const TextStyle(color: V.muted)))
+                VCard(child: Text(l.t('Операций пока нет'), style: const TextStyle(color: G.g500)))
               else
                 VCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  padding: EdgeInsets.zero,
                   child: Column(children: [
-                    for (final e in entries.take(40))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(children: [
-                          Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(color: ((e['amount'] as num?) ?? 0) < 0 ? V.greenSoft : V.violetSoft, borderRadius: BorderRadius.circular(10)),
-                            child: Icon(((e['amount'] as num?) ?? 0) < 0 ? Icons.south_west_rounded : Icons.inventory_2_outlined, size: 17, color: ((e['amount'] as num?) ?? 0) < 0 ? V.green : V.violet),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(_entryTitle(l, e), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                              Text(date(e['occurredAt'] as String?), style: const TextStyle(color: V.muted, fontSize: 12)),
+                    for (final (idx, e) in entries.take(40).indexed)
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        decoration: BoxDecoration(border: idx == 0 ? null : const Border(top: BorderSide(color: G.g100))),
+                        child: Builder(builder: (_) {
+                          final amount = (e['amount'] as num?) ?? 0;
+                          final minus = amount < 0;
+                          return Row(children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(color: minus ? const Color(0xFFECFDF5) : V.violetBg, borderRadius: BorderRadius.circular(12)),
+                              child: Icon(minus ? LucideIcons.arrowDownLeft : LucideIcons.package, size: 16, color: minus ? const Color(0xFF059669) : V.violet),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(_entryTitle(l, e), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: G.g900)),
+                                Text(
+                                  [dateTime(e['occurredAt'] as String?).replaceFirst(' ', ', '), if (e['paymentMethod'] != null) l.t(const {'CASH': 'Наличные', 'CARD': 'Карта', 'TRANSFER': 'Безналичный расчёт'}['${e['paymentMethod']}'] ?? ''), if ('${e['comment'] ?? ''}'.isNotEmpty && e['type'] == 'ORDER_CHARGE') '${e['comment']}'].join(' · '),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: G.g500, fontSize: 11.5, height: 1.4),
+                                ),
+                              ]),
+                            ),
+                            const SizedBox(width: 8),
+                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              Text('${amount > 0 ? '+' : '−'}${money(amount.abs())} ${l.t('сум')}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: minus ? const Color(0xFF059669) : G.g900)),
+                              if (e['balanceAfter'] != null) Text(l.t('долг {0} сум', [money(e['balanceAfter'] as num)]), style: const TextStyle(color: G.g400, fontSize: 10.5)),
                             ]),
-                          ),
-                          Text('${((e['amount'] as num?) ?? 0) > 0 ? '+' : ''}${money((e['amount'] as num?) ?? 0)}',
-                              style: TextStyle(fontWeight: FontWeight.w800, color: ((e['amount'] as num?) ?? 0) < 0 ? V.green : V.ink)),
-                        ]),
+                          ]);
+                        }),
                       ),
                   ]),
                 ),
+              if (orders.isNotEmpty) ...[
+                Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 10), child: Text(l.t('Заказы магазина'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: G.g900))),
+                VCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(children: [
+                    for (final (idx, o) in orders.take(20).indexed)
+                      InkWell(
+                        onTap: () => openSupplierOrder(context, o['id'] as String),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                          decoration: BoxDecoration(border: idx == 0 ? null : const Border(top: BorderSide(color: G.g100))),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('№${o['number']} · ${s['name']}', style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: G.g900)),
+                                Text('${dateTime(o['placedAt'] as String?).replaceFirst(' ', ', ')} · ${money((o['total'] as num?) ?? 0)} ${l.t('сум')}', style: const TextStyle(color: G.g500, fontSize: 12, height: 1.5)),
+                              ]),
+                            ),
+                            const SizedBox(width: 8),
+                            StatusChip('${o['status']}', l.t('${o['statusText']}'), badge: true),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                ),
+              ],
+              const SizedBox(height: 16),
+              VCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  def(
+                    l.t('Статус'),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: s['status'] == 'VERIFIED' ? const Color(0xFFDCFCE7) : G.g100, borderRadius: BorderRadius.circular(99)),
+                        child: Text(s['status'] == 'VERIFIED' ? l.t('Проверенный') : l.t('Новый'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: s['status'] == 'VERIFIED' ? const Color(0xFF166534) : G.g700)),
+                      ),
+                    ),
+                  ),
+                  def(l.t('Телефон'), InkWell(onTap: call, child: Text(formatPhone('${s['phone'] ?? ''}'), style: value.copyWith(color: V.violet)))),
+                  if ('${s['contactName'] ?? ''}'.isNotEmpty) def(l.t('Контакт'), Text('${s['contactName']}', style: value)),
+                  def(l.t('Адрес'), Text('${s['address'] ?? ''}', style: value), last: '${s['inn'] ?? ''}'.isEmpty),
+                  if ('${s['inn'] ?? ''}'.isNotEmpty) def(l.t('ИНН'), Text('${s['inn']}', style: value), last: true),
+                ]),
+              ),
             ]),
           ),
         ),

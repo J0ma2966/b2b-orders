@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/phone.dart';
 import '../i18n.dart';
+import '../theme.dart';
 import '../ui/format.dart';
 import '../ui/widgets.dart';
 import 'orders_tab.dart';
@@ -134,48 +136,106 @@ class _SupplierOrderScreenState extends State<SupplierOrderScreen> {
     final events = ((full?['events'] as List?) ?? []).cast<Map>();
     final pay = full?['payment'] as Map?;
     final receipt = full?['receipt'] as Map?;
-    final note = v.closed ? null : debtNote(l, {...o, if (pay != null && o['shopDebt'] == null) 'shopDebt': {'balance': pay['balance'], 'overdueDays': pay['overdueDays']}, if (pay != null) 'overLimit': pay['overLimit']});
     final phone = '${full?['contactPhone'] ?? v.shop['phone'] ?? ''}';
     final n = o['number'];
 
+    final shopDebt = o['shopDebt'] as Map?;
+    final balance = ((pay?['balance'] ?? shopDebt?['balance']) as num?) ?? 0;
+    final overdueDays = ((pay?['overdueDays'] ?? shopDebt?['overdueDays']) as num?) ?? 0;
+    final overdueAmount = ((pay?['overdueAmount'] ?? shopDebt?['overdueAmount']) as num?) ?? balance;
+    final required = (pay?['required'] as num?) ?? 0;
+    final overLimit = ((pay?['overLimit'] ?? o['overLimit']) as num?) ?? 0;
+    const label = TextStyle(color: G.g500, fontSize: 13, height: 1.5);
+    const value = TextStyle(color: G.g900, fontSize: 14, height: 1.5);
+    Widget small(String text, VoidCallback onTap, {bool primary = false}) => primary
+        ? FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), textStyle: const TextStyle(fontFamily: sans, fontSize: 14, fontWeight: FontWeight.w500)),
+            onPressed: onTap,
+            child: Text(text))
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 16), side: const BorderSide(color: G.g300), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), textStyle: const TextStyle(fontFamily: sans, fontSize: 14, fontWeight: FontWeight.w500)),
+            onPressed: onTap,
+            child: Text(text));
+    Widget danger(String text, VoidCallback onTap) => InkWell(
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(text, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 14, decoration: TextDecoration.underline, decorationColor: Color(0xFFDC2626)))),
+        );
+
     final actions = <Widget>[
-      if (v.canAccept)
-        Row(children: [
-          Expanded(
-            flex: 4,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
-              onPressed: () => _status(v, 'reject', needReason: true, title: l.t('Отклонить заказ')),
-              child: Text(l.t('Отклонить'), maxLines: 1, softWrap: false),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(flex: 7, child: FilledButton.icon(onPressed: () => _status(v, 'accept'), icon: const Icon(Icons.check_rounded), label: Text(l.t('Принять заказ')))),
-        ]),
-      if (v.canReady)
-        Row(children: [
-          if (v.canAssemble && !v.skipAssembly) ...[
-            Expanded(child: OutlinedButton(onPressed: () => _status(v, 'assemble'), child: Text(l.t('Начать сборку')))),
-            const SizedBox(width: 8),
-          ],
-          Expanded(child: FilledButton(onPressed: () => _status(v, 'ready'), child: Text(l.t('Готов')))),
-        ]),
-      if (v.canReady) OutlinedButton.icon(onPressed: () => _pickCourier(v, makeReady: true), icon: const Icon(Icons.local_shipping_outlined, size: 18), label: Text(l.t('Готов и назначить доставщика'))),
-      if (v.canAssign && v.courier == null) FilledButton.icon(onPressed: () => _pickCourier(v), icon: const Icon(Icons.local_shipping_outlined), label: Text(l.t('Назначить доставщика'))),
+      if (v.canAccept) small(l.t('Принять заказ'), () => _status(v, 'accept'), primary: true),
+      if (v.canAssemble && !v.skipAssembly) small(l.t('Начать сборку'), () => _status(v, 'assemble'), primary: !v.canReady),
+      if (v.canReady) small(l.t('Готов к доставке'), () => _status(v, 'ready'), primary: true),
+      if (v.canReady) small(l.t('Готов и назначить доставщика'), () => _pickCourier(v, makeReady: true)),
+      if (v.canAssign) small(v.courier == null ? l.t('Назначить доставщика') : l.t('Сменить доставщика'), () => _pickCourier(v), primary: v.courier == null),
     ];
+    final dangers = <Widget>[
+      if (v.canAccept) danger(l.t('Отклонить'), () => _status(v, 'reject', needReason: true, title: l.t('Отклонить заказ'))),
+      if (v.canCancel) danger(l.t('Отменить заказ'), () => _status(v, 'cancel', needReason: true, title: l.t('Отменить заказ'))),
+    ];
+    Widget def(String k, Widget val, {bool last = false}) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: G.g100))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(k, style: label), val]),
+        );
+    final shopStatus = '${v.shop['status'] ?? ''}';
 
     return SupplierPage(
-      bottom: BottomActions(children: actions),
       child: Column(children: [
-        VHeader(l.t('Заказ № {0}', [n]), trailing: VStatus(v.status, orderStatusText(l, v))),
+        const SupplierHeader(),
         Expanded(
           child: RefreshIndicator(
             color: V.violet,
             onRefresh: () => data.order(widget.id),
-            child: ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 20), children: [
-              if (!v.closed || const {'COMPLETED', 'PARTIALLY_ACCEPTED'}.contains(v.status)) _gap(_Steps(status: v.status)),
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Text(l.t('Заказ №{0}', [n]), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: G.g900, height: 1.25))),
+                Padding(padding: const EdgeInsets.only(top: 4), child: VLink('← ${l.t('Все заказы')}', () => Navigator.pop(context))),
+              ]),
+              const SizedBox(height: 6),
+              Row(children: [
+                StatusChip(v.status, orderStatusText(l, v), badge: true),
+                const SizedBox(width: 12),
+                Text(dateTime(o['placedAt'] as String?).replaceFirst(' ', ', '), style: const TextStyle(color: G.g500, fontSize: 14)),
+              ]),
+              const SizedBox(height: 16),
               if (v.waiting) _gap(Note.waiting(l.t('Ждёт отправки. Отправим, когда появится связь'))),
               if (v.error != null) _gap(Note.error(v.error!)),
+              if ('${full?['comment'] ?? ''}'.isNotEmpty)
+                _gap(Container(
+                  decoration: BoxDecoration(color: const Color(0xFFFEFCE8), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFEF08A))),
+                  clipBehavior: Clip.antiAlias,
+                  child: IntrinsicHeight(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Container(width: 4, color: const Color(0xFFFACC15)),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const Padding(padding: EdgeInsets.only(top: 2), child: Icon(LucideIcons.messageSquareText, size: 20, color: Color(0xFFA16207))),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(l.t('Комментарий магазина').toUpperCase(), style: const TextStyle(color: Color(0xFFA16207), fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
+                                Text('${full!['comment']}', style: const TextStyle(color: G.g900, fontSize: 15, fontWeight: FontWeight.w500, height: 1.4)),
+                              ]),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    ]),
+                  ),
+                )),
+              if (!v.closed && overdueDays > 0)
+                _gap(_Alert(
+                  required > 0
+                      ? l.t('У магазина просрочен долг {0} сум ({1} дн.). Заказ нужно получить полностью: {2} сум.', [money(overdueAmount), overdueDays, money(required)])
+                      : l.t('У магазина просрочен долг {0} сум ({1} дн.).', [money(overdueAmount), overdueDays]),
+                ))
+              else if (!v.closed && overLimit > 0)
+                _gap(_Alert(l.t('Выше кредита: получить при доставке {0} сум', [money(overLimit)])))
+              else if (!v.closed && balance < 0)
+                _gap(_Alert(l.t('На счёту {0} сум · спишется с заказа', [money(-balance)]), ok: true)),
               if (v.canDecideCancel)
                 _gap(_Decision(
                   color: V.red,
@@ -197,124 +257,115 @@ class _SupplierOrderScreenState extends State<SupplierOrderScreen> {
                     (l.t('Отменить заказ'), false, () => data.resolveProblem(v.id, 'cancel', label: l.t('Отменить заказ № {0}', [n]))),
                   ],
                 )),
-              VCard(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SupplierShopScreen(id: v.shop['id'] as String))),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    VInitials(Initials.letters('${v.shop['name']}')),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${v.shop['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                        Text('${full?['deliveryAddress'] ?? v.shop['address'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: V.muted, fontSize: 13)),
-                      ]),
-                    ),
-                    if (phone.isNotEmpty)
-                      IconButton.filledTonal(
-                        style: IconButton.styleFrom(backgroundColor: V.violetSoft, foregroundColor: V.violet),
-                        onPressed: () => launchUrl(Uri.parse('tel:$phone')),
-                        tooltip: l.t('Позвонить'),
-                        icon: const Icon(Icons.call_rounded, size: 20),
-                      ),
+              if (actions.isNotEmpty || dangers.isNotEmpty || v.courier != null)
+                _gap(VCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (v.courier != null) Padding(padding: EdgeInsets.only(bottom: actions.isEmpty && dangers.isEmpty ? 0 : 12), child: Text('${l.t('Доставщик')}: ${v.courier!['name']}', style: value)),
+                    if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
+                    if (actions.isNotEmpty && dangers.isNotEmpty) const SizedBox(height: 6),
+                    if (dangers.isNotEmpty) Wrap(spacing: 16, children: dangers),
                   ]),
-                  if ('${full?['contactName'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${full!['contactName']} · ${formatPhone(phone)}', style: const TextStyle(color: V.muted, fontSize: 13))),
-                  if ('${full?['comment'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('«${full!['comment']}»', style: const TextStyle(fontSize: 14, fontStyle: FontStyle.italic))),
-                  if (o['deliveryDate'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${l.t('Доставка')}: ${dayMonth('${o['deliveryDate']}', l.code)}', style: const TextStyle(color: V.muted, fontSize: 13))),
-                ]),
-              ),
-              if (note != null) Padding(padding: const EdgeInsets.only(top: 8), child: note),
-              if (v.courier != null || v.canAssign)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: VCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    child: Row(children: [
-                      const Icon(Icons.local_shipping_outlined, color: V.violet),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(l.t('Доставщик'), style: const TextStyle(color: V.muted, fontSize: 12)),
-                          Text(v.courier == null ? l.t('Не назначен') : '${v.courier!['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                        ]),
-                      ),
-                      if (v.canAssign) TextButton(onPressed: () => _pickCourier(v), child: Text(v.courier == null ? l.t('Назначить') : l.t('Сменить'))),
-                    ]),
-                  ),
-                ),
-              SectionLabel(l.t('Товары'), trailing: Text(l.t('Позиций: {0}', [o['itemsCount'] ?? items.length]), style: const TextStyle(color: V.muted, fontSize: 13))),
-              VCard(
+                )),
+              _gap(VCard(
+                padding: EdgeInsets.zero,
                 child: Column(children: [
                   if (full == null)
-                    Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(l.t('Товары заказа загрузятся, когда появится связь'), style: const TextStyle(color: V.muted)))
+                    Padding(padding: const EdgeInsets.all(16), child: Text(l.t('Товары заказа загрузятся, когда появится связь'), style: const TextStyle(color: G.g500)))
                   else
                     for (final i in items)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: G.g100))),
                         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('${i['name']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, height: 1.25)),
+                              Text('${i['name']}', style: const TextStyle(fontSize: 14, height: 1.4, color: G.g900)),
                               Text(
                                 [
-                                  i['kind'] == 'BONUS' ? '${qty(i['qty'] as num)} ${i['unitLabel']}' : '${qty(i['qty'] as num)} ${i['unitLabel']} × ${money(i['price'] as num)}',
+                                  i['kind'] == 'BONUS' ? '${qty(i['qty'] as num)} ${i['unitLabel']}' : '${qty(i['qty'] as num)} ${i['unitLabel']} × ${money(i['price'] as num)} ${l.t('сум')}',
                                   if (i['kind'] == 'BONUS') l.t('подарок'),
                                   if (i['kind'] == 'FORCED') l.t('добавил поставщик'),
                                   if (i['acceptedQty'] != null && i['acceptedQty'] != i['qty']) l.t('принято {0}', [qty(i['acceptedQty'] as num)]),
                                 ].join(' · '),
-                                style: const TextStyle(color: V.muted, fontSize: 12.5),
+                                style: const TextStyle(color: G.g500, fontSize: 12, height: 1.5),
                               ),
                             ]),
                           ),
-                          const SizedBox(width: 8),
-                          Text(money((i['lineTotal'] as num?) ?? 0), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          const SizedBox(width: 12),
+                          Text('${money((i['lineTotal'] as num?) ?? 0)} ${l.t('сум')}', style: const TextStyle(fontSize: 14, color: G.g900)),
                         ]),
                       ),
-                  const Divider(height: 20, color: V.line),
-                  Row(children: [
-                    Expanded(child: Text(l.t('Итого'), style: const TextStyle(color: V.muted))),
-                    Text('${money(v.total)} ${l.t('сум')}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-                  ]),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Row(children: [
+                      Expanded(child: Text(l.t('Итого'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: G.g900))),
+                      Text('${money(v.total)} ${l.t('сум')}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: G.g900)),
+                    ]),
+                  ),
                   if (receipt != null && receipt['receivedAmount'] != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                       child: Row(children: [
-                        Expanded(child: Text(l.t('Получено'), style: const TextStyle(color: V.muted))),
-                        Text('${money(receipt['receivedAmount'] as num)} ${l.t('сум')}', style: const TextStyle(fontWeight: FontWeight.w700, color: V.green)),
+                        Expanded(child: Text(l.t('Получено'), style: const TextStyle(color: G.g500, fontSize: 14))),
+                        Text('${money(receipt['receivedAmount'] as num)} ${l.t('сум')}', style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF047857))),
                       ]),
                     ),
                 ]),
-              ),
-              if (events.isNotEmpty) ...[
-                SectionLabel(l.t('История')),
-                VCard(
-                  child: Column(children: [
-                    for (final e in events.reversed.take(12))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Container(margin: const EdgeInsets.only(top: 6), width: 7, height: 7, decoration: const BoxDecoration(color: V.violet, shape: BoxShape.circle)),
-                          const SizedBox(width: 10),
-                          Expanded(
+              )),
+              if (events.isNotEmpty)
+                _gap(VCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(l.t('История'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: G.g900)),
+                    const SizedBox(height: 12),
+                    Container(
+                      decoration: const BoxDecoration(border: Border(left: BorderSide(color: G.g200, width: 2))),
+                      padding: const EdgeInsets.only(left: 12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (final (idx, e) in events.take(12).indexed)
+                          Padding(
+                            padding: EdgeInsets.only(top: idx == 0 ? 0 : 12),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('${e['text']}', style: const TextStyle(fontSize: 14, height: 1.3)),
-                              if ('${e['comment'] ?? ''}'.isNotEmpty) Text('${e['comment']}', style: const TextStyle(color: V.muted, fontSize: 13)),
-                              Text([dateTime(e['at'] as String?), if (e['userName'] != null) '${e['userName']}'].join(' · '), style: const TextStyle(color: V.muted, fontSize: 12)),
+                              Text('${e['text']}', style: const TextStyle(fontSize: 14, height: 1.3, color: G.g900)),
+                              if ('${e['comment'] ?? ''}'.isNotEmpty) Text('${e['comment']}', style: const TextStyle(color: G.g600, fontSize: 13)),
+                              Text(
+                                '${dateTime(e['at'] as String?).replaceFirst(' ', ', ')}${e['userName'] != null ? ' · ${e['userName']}' : ''}${e['actor'] != null ? ' (${l.t('${e['actor']}')})' : ''}',
+                                style: const TextStyle(color: G.g500, fontSize: 12, height: 1.5),
+                              ),
                             ]),
                           ),
-                        ]),
-                      ),
+                      ]),
+                    ),
                   ]),
-                ),
-              ],
-              if (v.canCancel)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: TextButton(
-                    style: TextButton.styleFrom(foregroundColor: V.red),
-                    onPressed: () => _status(v, 'cancel', needReason: true, title: l.t('Отменить заказ')),
-                    child: Text(l.t('Отменить заказ')),
+                )),
+              VCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    InkWell(
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SupplierShopScreen(id: v.shop['id'] as String))),
+                      child: Text('${v.shop['name']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: G.g900)),
+                    ),
+                    if (shopStatus == 'VERIFIED') _Pill(l.t('Проверенный'), const Color(0xFF166534), const Color(0xFFDCFCE7)),
+                    if (overdueDays > 0) _Pill(l.t('просрочено {0} дн.', [overdueDays]), const Color(0xFFB91C1C), const Color(0xFFFEF2F2), border: const Color(0xFFFECACA)),
+                  ]),
+                  const SizedBox(height: 6),
+                  def(l.t('Адрес'), Text('${full?['deliveryAddress'] ?? v.shop['address'] ?? ''}', style: value)),
+                  def(
+                    l.t('Контакт'),
+                    Text.rich(TextSpan(children: [
+                      if ('${full?['contactName'] ?? ''}'.isNotEmpty) TextSpan(text: '${full!['contactName']}, '),
+                      WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: InkWell(onTap: phone.isEmpty ? null : () => launchUrl(Uri.parse('tel:$phone')), child: Text(formatPhone(phone), style: value.copyWith(color: V.violet)))),
+                    ]), style: value),
                   ),
-                ),
+                  if (o['deliveryDate'] != null) def(l.t('Дата доставки'), Text(dateShort('${o['deliveryDate']}', l.code), style: value)),
+                  if (pay != null && !v.closed) def(l.t('К оплате при получении'), Text('${money(required)} ${l.t('сум')}', style: value)),
+                  def(l.t('Оплата'), Text(l.t(_payRu['${o['paymentMethod']}'] ?? '${o['paymentMethod'] ?? ''}'), style: value), last: full?['deliveryLat'] == null),
+                  if (full?['deliveryLat'] != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: VLink('${l.t('Открыть на карте')} →', () => launchUrl(Uri.parse('https://www.openstreetmap.org/?mlat=${full!['deliveryLat']}&mlon=${full['deliveryLng']}#map=17/${full['deliveryLat']}/${full['deliveryLng']}'), mode: LaunchMode.externalApplication)),
+                    ),
+                ]),
+              ),
             ]),
           ),
         ),
@@ -322,50 +373,38 @@ class _SupplierOrderScreenState extends State<SupplierOrderScreen> {
     );
   }
 
-  Widget _gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: w);
+  Widget _gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 16), child: w);
 }
 
 const _problemRu = {'CLOSED': 'Магазин закрыт / нет на месте', 'NO_MONEY': 'Нет денег', 'REFUSED': 'Отказ от заказа', 'ADDRESS': 'Не нашёл адрес', 'OTHER': 'Другое'};
 
-/// Этапы заказа точками: Новый → Принят → Сборка → В пути → Получен.
-class _Steps extends StatelessWidget {
-  const _Steps({required this.status});
-  final String status;
+const _payRu = {'CASH': 'Наличные', 'TRANSFER': 'Безналичный расчёт', 'CARD': 'Карта', 'CREDIT': 'В долг'};
+
+class _Pill extends StatelessWidget {
+  const _Pill(this.text, this.fg, this.bg, {this.border});
+  final String text;
+  final Color fg, bg;
+  final Color? border;
   @override
-  Widget build(BuildContext context) {
-    final l = context.watch<Lang>();
-    final at = switch (status) {
-      'PLACED' => 0,
-      'ACCEPTED' => 1,
-      'ASSEMBLING' || 'READY' => 2,
-      'ASSIGNED' || 'IN_TRANSIT' || 'DELIVERY_PROBLEM' || 'NEEDS_CONFIRMATION' => 3,
-      _ => 4,
-    };
-    final names = [l.t('Новый'), l.t('Принят'), l.t('Сборка'), l.t('В пути'), l.t('Получен')];
-    return VCard(
-      padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        for (var i = 0; i < 5; i++)
-          Expanded(
-            child: Column(children: [
-              Row(children: [
-                Expanded(child: Container(height: 2, color: i == 0 ? Colors.transparent : (i <= at ? V.violet : V.line))),
-                Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: i <= at ? V.violet : Colors.white, shape: BoxShape.circle, border: Border.all(color: i <= at ? V.violet : V.line, width: 1.5)),
-                  child: i < at ? const Icon(Icons.check_rounded, size: 15, color: Colors.white) : Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: i <= at ? Colors.white : V.muted)),
-                ),
-                Expanded(child: Container(height: 2, color: i == 4 ? Colors.transparent : (i < at ? V.violet : V.line))),
-              ]),
-              const SizedBox(height: 6),
-              Text(names[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: i == at ? FontWeight.w700 : FontWeight.w500, color: i == at ? V.ink : V.muted)),
-            ]),
-          ),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99), border: border == null ? null : Border.all(color: border!)),
+        child: Text(text, style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w600)),
+      );
+}
+
+/// Красная (или зелёная) рамка с предупреждением о деньгах магазина.
+class _Alert extends StatelessWidget {
+  const _Alert(this.text, {this.ok = false});
+  final String text;
+  final bool ok;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(color: ok ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(16), border: Border.all(color: ok ? const Color(0xFFA7F3D0) : const Color(0xFFFECACA))),
+        child: Text(text, style: TextStyle(color: ok ? const Color(0xFF047857) : const Color(0xFFB91C1C), fontSize: 14, height: 1.45)),
+      );
 }
 
 /// Карточка, где поставщик должен принять решение (запрос отмены, проблема доставки).
