@@ -13,6 +13,7 @@ import { nativePushConfigured } from "@/lib/native-push";
 import { canResetWithoutCurrent } from "@/lib/auth/session";
 import { codeChannels } from "@/lib/login-code";
 import { TelegramLinkCard } from "./telegram-link";
+import { telegramNotifyConfigured } from "@/lib/telegram-notify";
 
 export default async function AccountPage() {
   const [auth, t] = await Promise.all([requireAuth(), getT()]);
@@ -72,8 +73,8 @@ export default async function AccountPage() {
         )}
         {!auth.isImpersonating && codeChannels().telegram === "bot" && (
           <Card>
-            <h2 className="mb-3 font-semibold">{t("Telegram для кодов входа")}</h2>
-            <TelegramLinkCard linked={!!auth.realUser.telegramChatId} />
+            <h2 className="mb-3 font-semibold">{t(telegramNotifyConfigured() ? "Telegram: коды и уведомления" : "Telegram для кодов входа")}</h2>
+            <TelegramLinkCard linked={!!auth.realUser.telegramChatId} notify={auth.realUser.telegramNotify} notifyAvailable={telegramNotifyConfigured()} />
           </Card>
         )}
         <Card>

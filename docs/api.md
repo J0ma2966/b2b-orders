@@ -24,7 +24,7 @@ Swagger UI и Postman, по нему же можно сгенерировать 
 
 | Статус | code | Что делать приложению |
 | --- | --- | --- |
-| 400 | `validation_error`, `bad_json`, `bad_form`, `upload_rejected`, `invalid_device_token`, `channel_unavailable` | показать ошибки у полей или `message` |
+| 400 | `validation_error`, `bad_json`, `bad_form`, `upload_rejected`, `invalid_device_token`, `channel_unavailable`, `test_phone` (тестовый номер +998 00 …: коды не отправляются, вход по паролю) | показать ошибки у полей или `message` |
 | 401 | `unauthorized` | токен недействителен — на экран входа |
 | 401 | `invalid_credentials`, `invalid_code` | показать текст |
 | 403 | `password_change_required` | открыть экран смены пароля |

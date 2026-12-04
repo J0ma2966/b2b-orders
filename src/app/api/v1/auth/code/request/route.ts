@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizePhone } from "@/lib/phone";
-import { codeChannels, requestLoginCode } from "@/lib/login-code";
+import { codeChannels, requestLoginCode, TEST_PHONE_ERROR } from "@/lib/login-code";
 import { ApiError, api, json, readBody, requestMetaOf } from "@/lib/api/http";
 
 const schema = z.object({
@@ -26,6 +26,7 @@ export const POST = api(async (req) => {
   if (!r.ok) {
     if (r.retryInSec) throw new ApiError(429, "retry_later", r.error, { n: r.retryInSec });
     if (r.error === "Этот способ получения кода не настроен") throw new ApiError(400, "channel_unavailable", r.error);
+    if (r.error === TEST_PHONE_ERROR) throw new ApiError(400, "test_phone", r.error);
     if (r.error === "Слишком много запросов кода. Попробуйте через час.") throw new ApiError(429, "too_many_requests", r.error);
     throw new ApiError(503, "send_failed", r.error);
   }

@@ -12,6 +12,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "seed:test": "tsx scripts/seed-demo/seed.ts",
     "postinstall": "prisma generate",
     "push:setup": "node scripts/push-setup.mjs",
     "telegram:login": "node scripts/telegram-login.mjs",

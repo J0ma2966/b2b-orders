@@ -1886,6 +1886,7 @@ const uz: Record<string, string> = {
   "Код подтверждения": "Tasdiqlash kodi",
   "Никому его не сообщайте. Код действует 5 минут.": "Uni hech kimga aytmang. Kod 5 daqiqa amal qiladi.",
   "Этот способ получения кода не настроен": "Kod olishning bu usuli sozlanmagan",
+  "Это тестовый номер: коды на него не отправляются. Войдите по паролю.": "Bu test raqami: unga kod yuborilmaydi. Parol bilan kiring.",
   "Новый код можно запросить через {n} сек.": "Yangi kodni {n} soniyadan keyin soʻrash mumkin.",
   "Слишком много запросов кода. Попробуйте через час.": "Kod soʻrovlari juda koʻp. Bir soatdan keyin urinib koʻring.",
   "Не удалось отправить код. Попробуйте позже или выберите другой способ.": "Kodni yuborib boʻlmadi. Keyinroq urinib koʻring yoki boshqa usulni tanlang.",
@@ -1998,6 +1999,13 @@ const uz: Record<string, string> = {
   "Поиск и since вместе не работают": "Qidiruv va since birga ishlamaydi",
   "Не больше 8 файлов": "Koʻpi bilan 8 ta fayl",
   "Акция не найдена": "Aksiya topilmadi",
+  // Telegram: сайт внутри бота и уведомления
+  "📦 Открыть OptoLink": "📦 OptoLinkni ochish",
+  "Откройте OptoLink кнопкой ниже — сайт откроется прямо в Telegram. Сюда же будут приходить уведомления о заказах и оплатах.": "OptoLinkni quyidagi tugma bilan oching — sayt toʻgʻridan-toʻgʻri Telegramʼda ochiladi. Buyurtmalar va toʻlovlar haqidagi bildirishnomalar ham shu yerga keladi.",
+  "Коды для входа и уведомления о заказах будут приходить от нашего бота в Telegram. Кнопка в боте открывает OptoLink прямо в Telegram — удобно на iPhone.": "Kirish kodlari va buyurtmalar haqidagi bildirishnomalar Telegramʼdagi botimizdan keladi. Botdagi tugma OptoLinkni toʻgʻridan-toʻgʻri Telegramʼda ochadi — iPhoneʼda qulay.",
+  "Присылать уведомления в Telegram": "Bildirishnomalarni Telegramʼga yuborish",
+  "Telegram: коды и уведомления": "Telegram: kodlar va bildirishnomalar",
+  "Вы открыли OptoLink в Telegram: уведомления приходят сообщениями от нашего бота. Включить или выключить их можно в разделе «Telegram» ниже.": "Siz OptoLinkni Telegramʼda ochdingiz: bildirishnomalar botimizdan xabar boʻlib keladi. Ularni quyidagi «Telegram» boʻlimida yoqish yoki oʻchirish mumkin.",
 };
 
 export default uz;

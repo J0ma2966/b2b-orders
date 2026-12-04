@@ -24,3 +24,11 @@ export async function telegramUnlinkAction() {
   await db.user.update({ where: { id: auth.realUser.id }, data: { telegramChatId: null } });
   revalidatePath("/account");
 }
+
+// Уведомления о заказах и оплатах в чат бота (с кнопкой «Открыть»)
+export async function setTelegramNotifyAction(enabled: boolean) {
+  const auth = await requireAuth();
+  if (auth.isImpersonating) return;
+  await db.user.update({ where: { id: auth.realUser.id }, data: { telegramNotify: enabled } });
+  revalidatePath("/account");
+}

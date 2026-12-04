@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 vi.mock("@/lib/auth/current", () => ({ getAuth: async () => null }));
 
 import { db } from "@/lib/db";
-import { handleTelegramUpdate, requestLoginCode, verifyLoginCode, verifyRegisterCode } from "@/lib/login-code";
+import { handleTelegramUpdate, requestLoginCode, TEST_PHONE_ERROR, verifyLoginCode, verifyRegisterCode } from "@/lib/login-code";
 import { cleanCode, codeMatches, generateCode, hashCode, parseTgUpdate, type TgUpdate } from "@/lib/login-code-core";
 
 // Вход по одноразовому коду: бот Telegram (привязка номера кнопкой «Поделиться номером»),
@@ -297,6 +297,19 @@ describe.skipIf(!enabled)("SMS через DevSMS", () => {
   const smsCall = () => sent.find((s) => s.url === "https://devsms.uz/api/v1/sms")!;
   const otp = () => smsCall().body.otp as { template_type: number; service_name: string; code: string };
   const flush = () => new Promise((r) => setTimeout(r, 20));
+
+  it("тестовые номера +998 00 …: ни SMS, ни Telegram не отправляются, даже если учётка есть", async () => {
+    const phone = `+99800${tag}${String(n++).padStart(2, "0")}`;
+    await db.user.create({ data: { phone, passwordHash: "-", fullName: "Тест", phoneVerifiedAt: new Date() } });
+    process.env.TELEGRAM_GATEWAY_TOKEN = "gw";
+    for (const [channel, purpose] of [["SMS", "LOGIN"], ["TELEGRAM", "LOGIN"], ["SMS", "REGISTER"]] as const) {
+      const r = await requestLoginCode(phone, channel, null, purpose);
+      expect(r).toEqual({ ok: false, error: TEST_PHONE_ERROR });
+    }
+    await flush();
+    expect(sent).toEqual([]);
+    expect(await db.loginCode.count({ where: { phone } })).toBe(0);
+  });
 
   it("вход: шаблон входа, название OptoLink, код подходит; низкий баланс — предупреждение в журнал", async () => {
     devsmsBalance = "5000.00"; // ниже 10 000 по умолчанию

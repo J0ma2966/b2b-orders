@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { hashPassword } from "@/lib/auth/password";
 import { Prisma, type CodeChannel } from "@/generated/prisma/client";
 import { isTxTimeout } from "@/lib/auth/login-attempts";
-import { formatPhone } from "@/lib/phone";
+import { formatPhone, isTestPhone } from "@/lib/phone";
 import { parseLocale, translate, type Locale } from "@/lib/i18n/core";
 import {
   BOT_TEXT,
@@ -25,6 +25,7 @@ import {
   type TgUpdate,
 } from "@/lib/login-code-core";
 import { botSend, botUsername, gatewaySend, smsConfigured, smsSend, telegramMode } from "@/lib/code-senders";
+import { appBaseUrl, APP_TEXT, openButton } from "@/lib/telegram-app-core";
 
 export function codeChannels() {
   return { telegram: telegramMode(), sms: smsConfigured() };
@@ -35,6 +36,8 @@ export function phoneConfirmChannels() {
   const c = codeChannels();
   return c.telegram || c.sms ? c : null;
 }
+
+export const TEST_PHONE_ERROR = "Это тестовый номер: коды на него не отправляются. Войдите по паролю.";
 
 export type RequestResult =
   | { ok: true; botUrl: string | null }
@@ -56,6 +59,7 @@ export async function requestLoginCode(
 ): Promise<RequestResult> {
   const channels = codeChannels();
   if (channel === "TELEGRAM" ? !channels.telegram : !channels.sms) return { ok: false, error: "Этот способ получения кода не настроен" };
+  if (isTestPhone(phone)) return { ok: false, error: TEST_PHONE_ERROR };
 
   const now = Date.now();
   const since = new Date(now - LIMIT_WINDOW_MS);
@@ -207,6 +211,19 @@ const shareKeyboard = (lang: Locale) => ({
 });
 const noKeyboard = { remove_keyboard: true };
 
+// Сообщение с кнопкой «Открыть OptoLink»: сайт открывается внутри Telegram (Mini App)
+async function sendOpenHint(chatId: string, lang: Locale) {
+  const base = appBaseUrl();
+  if (!base) return;
+  await botSend(chatId, translate(lang, APP_TEXT.openHint), openButton(translate(lang, APP_TEXT.openButton), `${base}/`));
+}
+
+// Активный пользователь, к которому уже подключён этот чат
+async function linkedUser(chatId: string) {
+  const u = await db.user.findUnique({ where: { telegramChatId: chatId } });
+  return u?.status === "ACTIVE" ? u : null;
+}
+
 export async function handleTelegramUpdate(update: TgUpdate) {
   const msg = parseTgUpdate(update);
   if (!msg) return;
@@ -227,15 +244,24 @@ export async function handleTelegramUpdate(update: TgUpdate) {
         if (rec.purpose === "LOGIN") return sendCodeToChat(rec.id, msg.chatId, owner.locale);
         if (rec.purpose === "LINK") {
           await db.loginCode.update({ where: { id: rec.id }, data: { usedAt: new Date() } });
-          return botSend(msg.chatId, t(owner.locale as Locale, BOT_TEXT.linked, { phone: formatPhone(owner.phone) }), noKeyboard);
+          const lang = (parseLocale(owner.locale) ?? msg.lang) as Locale;
+          await botSend(msg.chatId, t(lang, BOT_TEXT.linked, { phone: formatPhone(owner.phone) }), noKeyboard);
+          return sendOpenHint(msg.chatId, lang);
         }
       }
       return botSend(msg.chatId, t(msg.lang, BOT_TEXT.askContact), shareKeyboard(msg.lang));
     }
+    // Просто «Старт»: номер уже подключён — сразу кнопка, открывающая сайт; иначе просим номер
+    const owner = await linkedUser(msg.chatId);
+    if (owner) return sendOpenHint(msg.chatId, (parseLocale(owner.locale) ?? msg.lang) as Locale);
     return botSend(msg.chatId, t(msg.lang, BOT_TEXT.welcome), shareKeyboard(msg.lang));
   }
 
-  if (msg.kind === "other") return botSend(msg.chatId, t(msg.lang, BOT_TEXT.askContact), shareKeyboard(msg.lang));
+  if (msg.kind === "other") {
+    const owner = await linkedUser(msg.chatId);
+    if (owner) return sendOpenHint(msg.chatId, (parseLocale(owner.locale) ?? msg.lang) as Locale);
+    return botSend(msg.chatId, t(msg.lang, BOT_TEXT.askContact), shareKeyboard(msg.lang));
+  }
 
   // Номер, которым поделились кнопкой
   if (!msg.own || !msg.phone) return botSend(msg.chatId, t(msg.lang, BOT_TEXT.notOwn), shareKeyboard(msg.lang));
@@ -269,6 +295,7 @@ export async function handleTelegramUpdate(update: TgUpdate) {
   const links = pending.filter((p) => p.purpose === "LINK" && p.phone === user.phone);
   if (links.length) await db.loginCode.updateMany({ where: { id: { in: links.map((p) => p.id) } }, data: { usedAt: new Date() } });
   await botSend(msg.chatId, t(lang, BOT_TEXT.linked, { phone: formatPhone(user.phone) }), noKeyboard);
+  await sendOpenHint(msg.chatId, lang);
   const login = pending.find((p) => p.purpose === "LOGIN" && p.phone === user.phone);
   if (login) return sendCodeToChat(login.id, msg.chatId, user.locale);
   if (mismatch) return botSend(msg.chatId, t(lang, BOT_TEXT.mismatch, { phone: formatPhone(user.phone) }));
