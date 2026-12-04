@@ -1,6 +1,8 @@
 import "server-only";
 import type { User } from "@/generated/prisma/client";
+import { db } from "@/lib/db";
 import { isDeliverer } from "@/lib/supplier-roles";
+import { fileUrl } from "@/lib/storage-url";
 import { memberships } from "./auth";
 
 // Какой раздел приложения открыть: та же логика, что у сайта (homePathFor), но с учётом
@@ -8,7 +10,10 @@ import { memberships } from "./auth";
 export type AppSection = "admin" | "supplier" | "courier" | "shop" | "none";
 
 export async function buildMe(auth: { user: User; session: { activeShopId: string | null; activeSupplierId: string | null } }) {
-  const m = await memberships(auth);
+  const [m, unreadNotifications] = await Promise.all([
+    memberships(auth),
+    db.notification.count({ where: { userId: auth.user.id, readAt: null } }),
+  ]);
   const u = auth.user;
   const section: AppSection = u.isSuperAdmin
     ? "admin"
@@ -30,18 +35,25 @@ export async function buildMe(auth: { user: User; session: { activeShopId: strin
       mustChangePassword: u.mustChangePassword,
       pushEnabled: u.pushEnabled,
       telegramLinked: !!u.telegramChatId,
+      // Дата регистрации — «Зарегистрирован» в профиле
+      createdAt: u.createdAt.toISOString(),
     },
     section,
+    // Непрочитанные уведомления — число на колокольчике
+    unreadNotifications,
     shops: m.shops.map((s) => ({
       id: s.shopId,
       name: s.shop.name,
       status: s.shop.status,
       role: s.role,
+      // Район или город магазина — подпись на главной
+      territory: { id: s.shop.territory.id, name: s.shop.territory.name },
       active: s.id === m.shop?.id,
     })),
     suppliers: m.suppliers.map((s) => ({
       id: s.supplierId,
       name: s.supplier.displayName,
+      logo: fileUrl(s.supplier.logoPath),
       status: s.supplier.status,
       role: s.role,
       delivers: s.delivers,

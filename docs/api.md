@@ -72,9 +72,12 @@ POST /api/v1/auth/login
   "passwordResetUntil": null,
   "me": {
     "user": { "id": "…", "phone": "+998901234567", "fullName": "…", "email": null, "locale": "uz",
-              "isSuperAdmin": false, "mustChangePassword": false, "pushEnabled": true, "telegramLinked": true },
+              "isSuperAdmin": false, "mustChangePassword": false, "pushEnabled": true, "telegramLinked": true,
+              "createdAt": "2026-11-20T09:15:00.000Z" },
     "section": "shop",
-    "shops": [{ "id": "…", "name": "…", "status": "VERIFIED", "role": "OWNER", "active": true }],
+    "unreadNotifications": 3,
+    "shops": [{ "id": "…", "name": "…", "status": "VERIFIED", "role": "OWNER",
+                "territory": { "id": "…", "name": "Чиланзарский район" }, "active": true }],
     "suppliers": []
   }
 }
@@ -423,3 +426,25 @@ Idempotency-Key: 6f1c…
 связь оборвалась на загрузке, повтор с тем же ключом не создаст вторую заявку. Решение поставщика
 приложение узнаёт через `GET /shop/replacements?since=` (заявки, изменившиеся с прошлого раза) и
 уведомления. Отмену можно повторять: для уже отменённой заявки ответ тот же.
+
+## Поля для приложения «как на сайте» (OpenAPI 1.6.0)
+
+В существующие ответы добавлены только новые поля, старые не менялись — прежние версии приложения
+работают как раньше.
+
+| Где | Поле | Что это |
+|---|---|---|
+| `GET /me` (и `me` в ответе входа) | `user.createdAt` | Дата регистрации («Зарегистрирован» в профиле) |
+| `GET /me` | `unreadNotifications` | Число непрочитанных уведомлений — значок на колокольчике |
+| `GET /me` | `shops[].territory` `{id, name}` | Район или город магазина — подпись на главной |
+| `GET /me` | `suppliers[].logo` | Логотип своего поставщика |
+| `Supplier` (`/shop/suppliers`, каталог) | `deliveryWeekdays` | Дни доставки в район магазина: 1 — пн … 7 — вс; `[]` — каждый день |
+| `Supplier` | `orderCutoffHour` | Приём заказов до этого часа (Ташкент), позже — доставка на день позже; `null` — без ограничения |
+| `Product` (каталог магазина, `/shop/products/{id}`) | `weightKg` | Вес, кг; `null` — не указан |
+| `Cart`, `OrderSummary`/`Order` магазина, `DebtAccount` | `supplierLogo` | Логотип поставщика |
+| `SupplierOrderSummary` (`/supplier/orders`) | `comment` | Комментарий магазина к заказу — теперь и в списке |
+| `SupplierOrder` (`/supplier/orders/{id}`) | `commissionRate` | Комиссия платформы, % на момент оформления; `null` — не начислялась |
+
+Права те же, что на сайте: комиссия есть только в кабинете поставщика (владелец и администратор),
+магазину и доставщику она не приходит. `unreadNotifications` считает уведомления того, кто вошёл;
+после `POST /notifications/read` число обновится при следующем `GET /me` (или берите `unreadCount` из ответа).
