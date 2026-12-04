@@ -26,6 +26,7 @@ class _CodeLoginScreenState extends State<CodeLoginScreen> {
   late final _phone = TextEditingController(text: formatLocal(widget.initialPhone));
   final _code = TextEditingController();
   String _channel = 'TELEGRAM';
+  bool _both = false;
   bool _sent = false;
   String? _botUrl;
   bool _busy = false;
@@ -40,7 +41,12 @@ class _CodeLoginScreenState extends State<CodeLoginScreen> {
     super.initState();
     // Если Telegram на сервере выключен, а SMS включены — код придёт в SMS
     context.read<Session>().codeChannels().then((c) {
-      if (mounted && c['telegram'] != true && c['sms'] == true) setState(() => _channel = 'SMS');
+      if (!mounted) return;
+      setState(() {
+        // Включены оба способа — человек выбирает сам, как на сайте
+        _both = c['telegram'] == true && c['sms'] == true;
+        if (c['telegram'] != true && c['sms'] == true) _channel = 'SMS';
+      });
     }).catchError((_) {});
   }
 
@@ -69,7 +75,7 @@ class _CodeLoginScreenState extends State<CodeLoginScreen> {
     if (phone == null) return;
     setState(() => _busy = true);
     try {
-      final r = await context.read<Session>().requestCode(phone, channel: _channel);
+      final r = await context.read<Session>().requestCode(phone, channel: _channel, reset: widget.reset);
       setState(() {
         _sent = true;
         _botUrl = r.botUrl;
@@ -142,6 +148,29 @@ class _CodeLoginScreenState extends State<CodeLoginScreen> {
           PhoneField(controller: _phone, errorText: _phoneError, autofocus: !_sent && _phone.text.isEmpty),
           const SizedBox(height: 14),
           if (!_sent) ...[
+            if (_both) ...[
+              Text(context.t('Куда прислать код'), style: const TextStyle(color: C.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Row(children: [
+                for (final c in const ['TELEGRAM', 'SMS']) ...[
+                  if (c == 'SMS') const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: _channel == c ? C.ink : Colors.white,
+                        foregroundColor: _channel == c ? C.lime : C.ink,
+                        side: BorderSide(color: _channel == c ? C.ink : C.line),
+                      ),
+                      onPressed: () => setState(() => _channel = c),
+                      icon: Icon(c == 'SMS' ? Icons.sms_outlined : Icons.send_rounded, size: 18),
+                      label: Text(c == 'SMS' ? 'SMS' : 'Telegram'),
+                    ),
+                  ),
+                ],
+              ]),
+              const SizedBox(height: 14),
+            ],
             if (_error != null) ...[ErrorNote(_error!), const SizedBox(height: 12)],
             BusyButton(label: context.t('Получить код'), busy: _busy, onPressed: _request),
           ] else ...[
@@ -168,6 +197,19 @@ class _CodeLoginScreenState extends State<CodeLoginScreen> {
               onPressed: _wait > 0 || _busy ? null : _request,
               child: Text(_wait > 0 ? context.t('Отправить код ещё раз через {0} с', [_wait]) : context.t('Отправить код ещё раз')),
             ),
+            if (_both)
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() {
+                          _sent = false;
+                          _botUrl = null;
+                          _error = null;
+                          _code.clear();
+                          _channel = tg ? 'SMS' : 'TELEGRAM';
+                        }),
+                child: Text(context.t(tg ? 'Получить код по SMS' : 'Получить код в Telegram')),
+              ),
           ],
         ]),
       ),

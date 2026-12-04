@@ -110,8 +110,8 @@ class Session extends ChangeNotifier {
   /// Какие способы получения кода включены: {telegram, sms}.
   Future<Map<String, dynamic>> codeChannels() => _api.get('/auth/code/request');
 
-  Future<CodeRequest> requestCode(String phone, {String channel = 'TELEGRAM'}) async {
-    final r = await _api.post('/auth/code/request', {'phone': phone, 'channel': channel});
+  Future<CodeRequest> requestCode(String phone, {String channel = 'TELEGRAM', bool reset = false}) async {
+    final r = await _api.post('/auth/code/request', {'phone': phone, 'channel': channel, if (reset) 'reset': true});
     return CodeRequest(r['botUrl'] as String?, (r['retryAfterSec'] as num?)?.toInt() ?? 60);
   }
 

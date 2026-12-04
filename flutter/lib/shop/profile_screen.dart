@@ -10,6 +10,7 @@ import '../i18n.dart';
 import '../theme.dart';
 import '../ui/common.dart';
 import '../ui/widgets.dart';
+import 'shop_data.dart';
 import 'shop_shell.dart';
 
 /// Профиль: магазин, язык, выход. Остальное (сотрудники, замены, уведомления) — следующими шагами.
@@ -23,44 +24,82 @@ class ProfileTab extends StatelessWidget {
     final me = s.me!;
     final shop = me.activeShop;
     final owner = shop?['role'] == 'OWNER';
+    final data = context.watch<ShopData>();
+    final top = MediaQuery.paddingOf(context).top;
+    void site(String path) => launchUrl(Uri.parse('${context.read<ApiClient>().baseUrl}$path'), mode: LaunchMode.externalApplication);
     return ListView(padding: EdgeInsets.only(bottom: navGap(context)), children: [
-      Container(
-        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-        decoration: BoxDecoration(color: C.lime, borderRadius: BorderRadius.circular(28)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Headline(lang.t('Профиль'), size: 26),
-          const SizedBox(height: 16),
-          Row(children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: C.night, borderRadius: BorderRadius.circular(18)),
-              child: Text(Initials.letters('${shop?['name'] ?? me.fullName}'),
-                  style: const TextStyle(color: C.lime, fontFamily: display, fontWeight: FontWeight.w700, fontSize: 18)),
+      // Шапка как на сайте: лаймовая, во всю ширину, скруглена снизу
+      ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+        child: Container(
+          color: C.lime,
+          child: Stack(children: [
+            Positioned(
+              top: -64,
+              right: -80,
+              child: Container(
+                width: 256,
+                height: 256,
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0x0A000000), width: 40)),
+              ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, top + 24, 16, 24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${shop?['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-                Text('${owner ? lang.t('Владелец') : lang.t('Сотрудник')} · ${formatPhone(me.phone)}', style: const TextStyle(fontSize: 13)),
+                Headline(lang.t('Профиль'), size: 32),
+                const SizedBox(height: 20),
+                Row(children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: C.night, borderRadius: BorderRadius.circular(24)),
+                    child: Text(Initials.letters('${shop?['name'] ?? me.fullName}'),
+                        style: const TextStyle(color: C.lime, fontFamily: display, fontWeight: FontWeight.w700, fontSize: 24)),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${shop?['name'] ?? ''}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: display, fontWeight: FontWeight.w700, fontSize: 20, height: 1.2)),
+                      const SizedBox(height: 4),
+                      Text('${owner ? lang.t('Владелец') : lang.t('Сотрудник')} · ${formatPhone(me.phone)}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    ]),
+                  ),
+                  if (owner) ...[
+                    const SizedBox(width: 8),
+                    Material(
+                      color: C.night,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => site('/shop/profile/edit'),
+                        child: const SizedBox(width: 56, height: 56, child: Icon(Icons.edit_outlined, color: C.lime, size: 22)),
+                      ),
+                    ),
+                  ],
+                ]),
               ]),
             ),
           ]),
-        ]),
+        ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         child: CardBox(
+          radius: 28,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(lang.t('Язык приложения'), style: const TextStyle(color: C.muted, fontSize: 13)),
-            const SizedBox(height: 8),
-            Row(children: [
-              _lang(context, lang, 'ru', 'Русский'),
-              const SizedBox(width: 6),
-              _lang(context, lang, 'uz', 'Oʻzbekcha'),
-            ]),
+            Text(lang.t('Язык приложения'), style: const TextStyle(color: C.muted, fontSize: 14, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(color: C.page, borderRadius: BorderRadius.circular(18)),
+              child: Row(children: [
+                _lang(context, lang, 'ru', 'Русский'),
+                _lang(context, lang, 'uz', 'Oʻzbekcha'),
+              ]),
+            ),
           ]),
         ),
       ),
@@ -83,24 +122,41 @@ class ProfileTab extends StatelessWidget {
           ),
         ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         child: CardBox(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          radius: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(children: [
-            _row(Icons.storefront_rounded, C.tileBlue, lang.t('Поставщики'), () => ShopShell.of(context).go(0)),
-            _row(Icons.public_rounded, C.tileMint, lang.t('Открыть сайт'),
-                () => launchUrl(Uri.parse('${context.read<ApiClient>().baseUrl}/shop'), mode: LaunchMode.externalApplication)),
-            _row(Icons.privacy_tip_outlined, C.tileViolet, lang.t('Политика конфиденциальности'),
-                () => launchUrl(Uri.parse('${context.read<ApiClient>().baseUrl}/privacy'), mode: LaunchMode.externalApplication)),
+            _row(Icons.location_on_outlined, C.tileYellow, me.shops.length > 1 ? lang.t('Мои точки ({0})', [me.shops.length]) : lang.t('Мои точки'), () => site('/shop/points')),
+            _line,
+            _row(Icons.local_shipping_outlined, C.tileBlue, lang.t('Мои поставщики'), () => ShopShell.of(context).go(0),
+                sub: data.suppliers.isEmpty ? null : lang.t('Работаете с {0}', [data.suppliers.length])),
+            _line,
+            _row(Icons.notifications_none_rounded, C.tilePink, lang.t('Уведомления'), () => site('/notifications')),
+            _line,
+            _row(Icons.repeat_rounded, C.tileMint, lang.t('Замены'), () => site('/shop/replacements')),
+            if (owner) ...[_line, _row(Icons.people_outline_rounded, C.tileViolet, lang.t('Сотрудники'), () => site('/shop/team'))],
+            _line,
+            _row(Icons.description_outlined, C.tilePeach, lang.t('Документы'), () => site('/shop/documents')),
+            _line,
+            _row(Icons.settings_outlined, C.page, lang.t('Настройки'), () => site('/account'),
+                sub: lang.t(owner ? 'Данные магазина, пароль, push' : 'Пароль, push-уведомления')),
           ]),
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
-        child: OutlinedButton.icon(
-          onPressed: () => s.signOut(),
-          icon: const Icon(Icons.logout_rounded, size: 20),
-          label: Text(lang.t('Выйти из аккаунта')),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Material(
+          color: C.coralSoft,
+          borderRadius: BorderRadius.circular(24),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => s.signOut(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 17),
+              child: Text(lang.t('Выйти'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Color(0xFF7F1D1D))),
+            ),
+          ),
         ),
       ),
       Padding(
@@ -110,22 +166,35 @@ class ProfileTab extends StatelessWidget {
     ]);
   }
 
+  static const _line = Divider(height: 1, thickness: 1, color: Color(0x0F000000));
+
   Widget _lang(BuildContext context, Lang lang, String code, String label) => Expanded(
         child: GestureDetector(
           onTap: () => lang.set(code),
           child: Container(
-            height: 44,
+            height: 50,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: lang.code == code ? C.night : C.page, borderRadius: BorderRadius.circular(12)),
-            child: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: lang.code == code ? Colors.white : C.ink)),
+            decoration: BoxDecoration(color: lang.code == code ? C.night : Colors.transparent, borderRadius: BorderRadius.circular(14)),
+            child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: lang.code == code ? C.lime : C.muted)),
           ),
         ),
       );
 
-  Widget _row(IconData i, Color c, String t, VoidCallback f) => ListTile(
+  Widget _row(IconData i, Color c, String t, VoidCallback f, {String? sub}) => InkWell(
         onTap: f,
-        leading: Container(width: 38, height: 38, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(12)), child: Icon(i, size: 20, color: C.night)),
-        title: Text(t, style: const TextStyle(fontWeight: FontWeight.w500)),
-        trailing: const Icon(Icons.chevron_right_rounded, color: C.muted),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(children: [
+            Container(width: 48, height: 48, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(16)), child: Icon(i, size: 22, color: C.night)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                if (sub != null) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: 14)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Color(0xFF9CA3AF)),
+          ]),
+        ),
       );
 }
