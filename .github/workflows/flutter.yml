@@ -89,22 +89,42 @@ jobs:
             echo "keyAlias=${KEY_ALIAS:-upload}"
             echo "keyPassword=$KEYSTORE_PASSWORD"
           } > android/keystore.properties
+      # Системные push: данные проекта Firebase берутся из того же секрета, что у прежнего приложения.
+      # Без секрета APK собирается как раньше, только без системных push.
+      - name: Данные Firebase для push
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > "$RUNNER_TEMP/gs.json"
+            node -e "
+              const j = require(process.argv[1]);
+              const c = j.client.find(c => c.client_info?.android_client_info?.package_name === 'uz.b2borders.app');
+              if (!c) { console.log('::warning::В GOOGLE_SERVICES_JSON нет приложения uz.b2borders.app — сборка без push'); process.exit(0); }
+              const d = { FCM_API_KEY: c.api_key[0].current_key, FCM_APP_ID: c.client_info.mobilesdk_app_id, FCM_SENDER_ID: j.project_info.project_number, FCM_PROJECT_ID: j.project_info.project_id };
+              require('fs').appendFileSync(process.env.GITHUB_ENV, 'FCM_DEFINES=' + Object.entries(d).map(([k, v]) => '--dart-define=' + k + '=' + v).join(' ') + '\\n');
+              console.log('Push включены, проект ' + d.FCM_PROJECT_ID);
+            " "$RUNNER_TEMP/gs.json"
+            rm -f "$RUNNER_TEMP/gs.json"
+          else
+            echo "::warning::Секрет GOOGLE_SERVICES_JSON не задан — в этой сборке нет системных push"
+          fi
       - name: APK для телефона
         run: |
           flutter build apk --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" \
-            --dart-define=API_URL="$API_URL" --dart-define=APP_VERSION="$VERSION_NAME"
+            --dart-define=API_URL="$API_URL" --dart-define=APP_VERSION="$VERSION_NAME" $FCM_DEFINES
           mkdir -p ../out && cp build/app/outputs/flutter-apk/app-release.apk "../out/optolink-$VERSION_NAME-$VERSION_CODE.apk"
       - name: APK для проверки по Wi‑Fi (адрес сервера вводится на телефоне)
         if: env.PUBLISH != 'true'
         run: |
           flutter build apk --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" \
-            --dart-define=API_URL="$API_URL" --dart-define=DEV_SETUP=true
+            --dart-define=API_URL="$API_URL" --dart-define=DEV_SETUP=true $FCM_DEFINES
           cp build/app/outputs/flutter-apk/app-release.apk "../out/optolink-wifi-test.apk"
       - name: AAB для Google Play
         if: env.PUBLISH == 'true'
         run: |
           flutter build appbundle --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" \
-            --dart-define=API_URL="$API_URL" --dart-define=APP_VERSION="$VERSION_NAME"
+            --dart-define=API_URL="$API_URL" --dart-define=APP_VERSION="$VERSION_NAME" $FCM_DEFINES
           cp build/app/outputs/bundle/release/app-release.aab "../out/optolink-$VERSION_NAME-$VERSION_CODE.aab"
       - name: Удалить ключ с машины сборки
         if: always()

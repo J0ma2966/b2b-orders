@@ -77,6 +77,7 @@ const uz = <String, String>{
   'Данные магазина, пароль, push': 'Doʻkon maʼlumotlari, parol, push',
   'Пароль, push-уведомления': 'Parol, push-bildirishnomalar',
   'Выйти': 'Chiqish',
+  'Открыть': 'Ochish',
   'Куда прислать код': 'Kod qayerga yuborilsin',
   'Получить код по SMS': 'Kodni SMS orqali olish',
   'Получить код в Telegram': 'Kodni Telegramda olish',

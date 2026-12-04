@@ -10,6 +10,7 @@ import 'core/api.dart';
 import 'core/connection.dart';
 import 'core/local_store.dart';
 import 'core/outbox.dart';
+import 'core/push.dart';
 import 'core/session.dart';
 import 'courier/courier_data.dart';
 import 'i18n.dart';
@@ -31,15 +32,44 @@ Future<void> main() async {
   final conn = ConnectionMonitor(api);
   final outbox = Outbox(store, api);
   session = Session(api, SecureTokenStore(), store, locale: () => lang.code);
+  final push = Push(api);
   // Связь вернулась — отправить очередь и обновить профиль
   conn.onRestored(() {
     unawaited(outbox.flush());
-    if (session.state == SessionState.signedIn) unawaited(session.refreshMe().catchError((_) {}));
+    if (session.state == SessionState.signedIn) {
+      unawaited(session.refreshMe().catchError((_) {}));
+      unawaited(push.register());
+    }
   });
   final shop = ShopData(api, store, outbox);
   final courier = CourierData(api, store, outbox);
   final supplier = SupplierData(api, store, outbox);
+  void syncRole() {
+    switch (session.me?.section) {
+      case 'shop':
+        unawaited(shop.syncAll());
+      case 'courier':
+        unawaited(courier.sync());
+      case 'supplier':
+        unawaited(supplier.sync());
+    }
+  }
+
+  // Пришёл push при открытом приложении — показать плашку и подтянуть свежие данные
+  push.onMessage = (title, body, url) {
+    syncRole();
+    showPushBanner(title, body, url);
+  };
+  push.onOpen = (url) {
+    syncRole();
+    openPushLink(url);
+  };
+  var wasIn = false;
   session.addListener(() {
+    final isIn = session.state == SessionState.signedIn;
+    if (isIn && !wasIn) unawaited(push.register());
+    if (!isIn && wasIn) push.forget();
+    wasIn = isIn;
     if (session.state == SessionState.signedOut) {
       unawaited(outbox.clear());
       unawaited(shop.clear());
