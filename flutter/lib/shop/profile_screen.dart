@@ -10,6 +10,7 @@ import '../i18n.dart';
 import '../theme.dart';
 import '../ui/common.dart';
 import '../ui/widgets.dart';
+import 'more_screens.dart';
 import 'notifications_screen.dart';
 import 'shop_data.dart';
 import 'shop_shell.dart';
@@ -128,19 +129,19 @@ class ProfileTab extends StatelessWidget {
           radius: 28,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(children: [
-            _row(Icons.location_on_outlined, C.tileYellow, me.shops.length > 1 ? lang.t('Мои точки ({0})', [me.shops.length]) : lang.t('Мои точки'), () => site('/shop/points')),
+            _row(Icons.location_on_outlined, C.tileYellow, me.shops.length > 1 ? lang.t('Мои точки ({0})', [me.shops.length]) : lang.t('Мои точки'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PointsScreen()))),
             _line,
             _row(Icons.local_shipping_outlined, C.tileBlue, lang.t('Мои поставщики'), () => ShopShell.of(context).go(0),
                 sub: data.suppliers.isEmpty ? null : lang.t('Работаете с {0}', [data.suppliers.length])),
             _line,
             _row(Icons.notifications_none_rounded, C.tilePink, lang.t('Уведомления'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()))),
             _line,
-            _row(Icons.repeat_rounded, C.tileMint, lang.t('Замены'), () => site('/shop/replacements')),
-            if (owner) ...[_line, _row(Icons.people_outline_rounded, C.tileViolet, lang.t('Сотрудники'), () => site('/shop/team'))],
+            _row(Icons.repeat_rounded, C.tileMint, lang.t('Замены'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReplacementsScreen()))),
+            if (owner) ...[_line, _row(Icons.people_outline_rounded, C.tileViolet, lang.t('Сотрудники'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TeamScreen())))],
             _line,
-            _row(Icons.description_outlined, C.tilePeach, lang.t('Документы'), () => site('/shop/documents')),
+            _row(Icons.description_outlined, C.tilePeach, lang.t('Документы'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DocumentsScreen()))),
             _line,
-            _row(Icons.settings_outlined, C.page, lang.t('Настройки'), () => site('/account'),
+            _row(Icons.settings_outlined, C.page, lang.t('Настройки'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen())),
                 sub: lang.t(owner ? 'Данные магазина, пароль, push' : 'Пароль, push-уведомления')),
           ]),
         ),
