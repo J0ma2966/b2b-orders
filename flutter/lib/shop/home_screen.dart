@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -55,18 +56,21 @@ class _HomeTabState extends State<HomeTab> {
 
     // Категории и лента — из каталогов всех поставщиков
     final catNames = <String>[];
-    final catCount = <String, int>{};
+    final catOrder = <String, num>{};
     final all = <(J, J)>[]; // (товар, поставщик)
     for (final s in data.suppliers) {
       final c = data.catalogs[s['id']];
       if (c == null) continue;
       final byId = {for (final x in c.categories) x['id']: '${x['name']}'};
-      for (final n in byId.values) {
+      for (final x in c.categories) {
+        final n = '${x['name']}';
+        final has = c.products.values.any((pr) => pr['categoryId'] == x['id']);
+        if (!has) continue;
         if (!catNames.contains(n)) catNames.add(n);
+        final o = (x['sortOrder'] as num?) ?? 0;
+        if (!catOrder.containsKey(n) || o < catOrder[n]!) catOrder[n] = o;
       }
       for (final pr in c.products.values) {
-        final cn = byId[pr['categoryId']];
-        if (cn != null) catCount[cn] = (catCount[cn] ?? 0) + 1;
         if (_supplier != null && s['id'] != _supplier) continue;
         if (_category != null && byId[pr['categoryId']] != _category) continue;
         if (_filter == 'fav' && !c.favoriteIds.contains(pr['id'])) continue;
@@ -74,10 +78,10 @@ class _HomeTabState extends State<HomeTab> {
         all.add((pr, s));
       }
     }
-    // Как на сайте: сначала категории, где больше товаров
+    // Как на сайте: по порядку, заданному поставщиком, затем по названию
     catNames.sort((a, b) {
-      final d = (catCount[b] ?? 0) - (catCount[a] ?? 0);
-      return d != 0 ? d : a.toLowerCase().compareTo(b.toLowerCase());
+      final d = (catOrder[a] ?? 0).compareTo(catOrder[b] ?? 0);
+      return d != 0 ? d : a.compareTo(b);
     });
     if (_sort == 'name') {
       all.sort((a, b) => '${a.$1['name']}'.toLowerCase().compareTo('${b.$1['name']}'.toLowerCase()));
@@ -117,7 +121,7 @@ class _HomeTabState extends State<HomeTab> {
                   Text(me.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 14)),
                 ]),
               ),
-              const LangSwitch(dark: true),
+              const LangSwitch(dark: true, accent: Colors.white),
               const SizedBox(width: 8),
               Material(
                 color: C.night2,
@@ -316,23 +320,22 @@ class _FeedPill extends StatelessWidget {
 const _tiles = [C.tileYellow, C.tileBlue, C.tilePink, C.tileMint, C.tileViolet, C.tilePeach];
 
 IconData categoryIcon(String name) {
-  final n = name.toLowerCase();
-  bool has(String re) => RegExp(re).hasMatch(n);
-  if (has('хлеб|выпеч|non|patir|somsa|сомса|самса|лепёш|лепеш')) return Icons.bakery_dining_outlined;
-  if (has('напит|вода|сок|ichimlik|suv|газир')) return Icons.local_drink_outlined;
-  if (has('молоч|молоко|сыр|sut|pishloq')) return Icons.water_drop_outlined;
-  if (has('слад|конфет|шокол|печен|shirin')) return Icons.cookie_outlined;
-  if (has('замор|морож|muzlat')) return Icons.ac_unit_rounded;
-  if (has('бакал|круп|мука|рис|un |guruch|yorma')) return Icons.grass_rounded;
-  if (has('мяс|колбас|go.sht|kolbasa')) return Icons.kebab_dining_outlined;
-  if (has('рыб|baliq')) return Icons.set_meal_outlined;
-  if (has('яйц|tuxum')) return Icons.egg_outlined;
-  if (has('фрукт|овощ|meva|sabzavot')) return Icons.eco_outlined;
-  if (has('чай|кофе|choy|qahva')) return Icons.coffee_outlined;
-  if (has('быт|хими|мою|чист|gigiyena|maishiy')) return Icons.cleaning_services_outlined;
-  if (has('дет|bolalar')) return Icons.child_friendly_outlined;
-  if (has('снек|фаст|tez')) return Icons.fastfood_outlined;
-  return Icons.inventory_2_outlined;
+  bool has(String re) => RegExp(re, caseSensitive: false).hasMatch(name);
+  if (has('хлеб|выпеч|non|patir|somsa|сомса|самса|лепёш|лепеш')) return LucideIcons.croissant;
+  if (has('напит|вода|сок|ichimlik|suv|газир')) return LucideIcons.cupSoda;
+  if (has('молоч|молоко|сыр|sut|pishloq')) return LucideIcons.milk;
+  if (has('слад|конфет|шокол|печен|shirin')) return LucideIcons.candy;
+  if (has('замор|морож|muzlat')) return LucideIcons.snowflake;
+  if (has('бакал|круп|мука|рис|un |guruch|yorma')) return LucideIcons.wheat;
+  if (has('мяс|колбас|go.sht|kolbasa')) return LucideIcons.beef;
+  if (has('рыб|baliq')) return LucideIcons.fish;
+  if (has('яйц|tuxum')) return LucideIcons.egg;
+  if (has('фрукт|овощ|meva|sabzavot')) return LucideIcons.apple;
+  if (has('чай|кофе|choy|qahva')) return LucideIcons.coffee;
+  if (has('быт|хими|мою|чист|gigiyena|maishiy')) return LucideIcons.sprayCan;
+  if (has('дет|bolalar')) return LucideIcons.baby;
+  if (has('снек|фаст|tez')) return LucideIcons.sandwich;
+  return LucideIcons.package;
 }
 
 /// Плитки категорий: первая высокая, остальные сеткой 2×2.
@@ -345,7 +348,8 @@ class _CategoryTiles extends StatelessWidget {
     Widget tile(int i, {bool big = false}) => GestureDetector(
           onTap: () => onTap(names[i]),
           child: Container(
-            height: big ? 224 : 107,
+            width: double.infinity,
+            height: big ? 224 : 108,
             padding: EdgeInsets.all(big ? 16 : 14),
             decoration: BoxDecoration(color: _tiles[(big ? 0 : i + 1) % _tiles.length], borderRadius: BorderRadius.circular(24)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [

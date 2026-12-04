@@ -165,7 +165,7 @@ class CourierHeader extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 6),
-        const LangSwitch(dark: true, accent: K.yellow),
+        const LangSwitch(dark: true, accent: K.yellow, words: true),
         btn(LucideIcons.bell, l.t('Уведомления'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()))),
         btn(LucideIcons.logOut, l.t('Выйти'), () => context.read<Session>().signOut(), color: K.muted),
       ]),
