@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -26,7 +27,7 @@ class SupplierShellState extends State<SupplierShell> with WidgetsBindingObserve
   int tab = 0;
 
   /// Какой раздел списка заказов открыть (0 — новые).
-  final ordersSegment = ValueNotifier<int>(0);
+  final ordersSegment = ValueNotifier<int>(1);
   late final ConnectionMonitor _conn = context.read<ConnectionMonitor>();
   void _restored() => unawaited(context.read<SupplierData>().sync());
 
@@ -61,16 +62,18 @@ class SupplierShellState extends State<SupplierShell> with WidgetsBindingObserve
   @override
   Widget build(BuildContext context) {
     final data = context.watch<SupplierData>();
-    final overdue = ((data.shopsSummary['overdue'] as Map?)?['shops'] as num?)?.toInt() ?? 0;
     final items = [
-      (Icons.home_outlined, Icons.home_rounded, context.t('Главная'), 0),
-      (Icons.receipt_long_outlined, Icons.receipt_long_rounded, context.t('Заказы'), data.newCount + data.attentionCount),
-      (Icons.storefront_outlined, Icons.storefront_rounded, context.t('Магазины'), overdue),
-      (Icons.warehouse_outlined, Icons.warehouse_rounded, context.t('Склад'), data.lowStock.length),
-      (Icons.menu_rounded, Icons.menu_rounded, context.t('Ещё'), 0),
+      (LucideIcons.layoutDashboard, LucideIcons.layoutDashboard, context.t('Главная'), 0),
+      (LucideIcons.clipboardList, LucideIcons.clipboardList, context.t('Заказы'), data.newCount + data.attentionCount),
+      (LucideIcons.store, LucideIcons.store, context.t('Магазины'), 0),
+      (LucideIcons.boxes, LucideIcons.boxes, context.t('Склад'), 0),
+      (LucideIcons.menu, LucideIcons.menu, context.t('Ещё'), 0),
     ];
     return SupplierPage(
-      child: Stack(children: [
+      child: Column(children: [
+        const SupplierHeader(),
+        Expanded(
+          child: Stack(children: [
         Positioned.fill(child: IndexedStack(index: tab, children: const [HomeTab(), OrdersTab(), ShopsTab(), StockTab(), MoreTab()])),
         Positioned(
           left: 12,
@@ -97,11 +100,11 @@ class SupplierShellState extends State<SupplierShell> with WidgetsBindingObserve
                       behavior: HitTestBehavior.opaque,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
-                        decoration: BoxDecoration(color: i == tab ? V.violetBg : Colors.transparent, borderRadius: BorderRadius.circular(16)),
+                        decoration: BoxDecoration(color: i == tab ? V.violetSoft : Colors.transparent, borderRadius: BorderRadius.circular(16)),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Badge(
                             isLabelVisible: items[i].$4 > 0,
-                            backgroundColor: V.red,
+                            backgroundColor: V.violet,
                             label: Text('${items[i].$4}'),
                             child: Icon(i == tab ? items[i].$2 : items[i].$1, size: 23, color: i == tab ? V.violet : V.muted),
                           ),
@@ -114,6 +117,8 @@ class SupplierShellState extends State<SupplierShell> with WidgetsBindingObserve
                 ),
             ]),
           ),
+        ),
+          ]),
         ),
       ]),
     );

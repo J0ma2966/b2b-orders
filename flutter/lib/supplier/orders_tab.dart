@@ -1,8 +1,13 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/api.dart';
 import '../i18n.dart';
 import '../ui/format.dart';
+import '../ui/widgets.dart';
 import 'order_screen.dart';
 import 'supplier_data.dart';
 import 'supplier_shell.dart';
@@ -26,12 +31,12 @@ const _statusRu = {
 };
 
 /// Короткий статус для плашки (с учётом решений, которые ещё не отправлены).
-String orderStatusText(Lang l, OrderView v) => _statusRu.containsKey(v.status) ? l.t(_statusRu[v.status]!) : '${v.o['statusText']}';
+String orderStatusText(Lang l, OrderView v) => v.localStatus == null && v.o['statusText'] != null ? l.t('${v.o['statusText']}') : (_statusRu.containsKey(v.status) ? l.t(_statusRu[v.status]!) : '${v.o['statusText']}');
 
 void openSupplierOrder(BuildContext context, String id) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SupplierOrderScreen(id: id)));
 
-/// Заказы поставщика по этапам. Список хранится на телефоне.
+/// Заказы поставщика, как на сайте: «Новые · В работе · Готовы · Все». Список хранится на телефоне.
 class OrdersTab extends StatefulWidget {
   const OrdersTab({super.key});
   @override
@@ -46,40 +51,45 @@ class _OrdersTabState extends State<OrdersTab> {
     final data = context.watch<SupplierData>();
     final l = context.watch<Lang>();
     final seg = SupplierShell.of(context).ordersSegment;
+    final base = context.read<ApiClient>().baseUrl;
+    void site(String path) => launchUrl(Uri.parse('$base$path'), mode: LaunchMode.externalApplication);
     return ValueListenableBuilder<int>(
       valueListenable: seg,
       builder: (context, index, _) {
         final fresh = data.byStatus(const {'PLACED'});
-        final work = data.byStatus(const {'ACCEPTED', 'ASSEMBLING', 'NEEDS_CONFIRMATION', 'DELIVERY_PROBLEM'});
-        final ready = data.byStatus(const {'READY', 'ASSIGNED', 'IN_TRANSIT'});
-        final history = data.closed.map(data.view).toList();
-        var list = [fresh, work, ready, history][index];
+        final ready = data.byStatus(const {'READY'});
+        final all = [...data.active, ...data.closed.map(data.view)];
+        var list = [fresh, data.active, ready, all][index];
         final q = _q.text.trim().toLowerCase().replaceFirst('№', '');
         if (q.isNotEmpty) list = list.where((v) => '${v.o['number']}'.contains(q) || '${v.shop['name']}'.toLowerCase().contains(q)).toList();
         return RefreshIndicator(
           color: V.violet,
           onRefresh: data.sync,
           child: ListView(padding: EdgeInsets.only(bottom: supplierNavGap(context)), children: [
-            VTitle(l.t('Заказы')),
+            VTitle(
+              l.t('Заказы'),
+              trailing: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  VLink(l.t('Лист сборки'), () => site('/documents/supplier/picking')),
+                  const SizedBox(width: 12),
+                  VLink(l.t('Скачать в Excel'), () => site('/api/export/supplier/orders?status=${const ['PLACED', 'active', 'READY', ''][index]}'), icon: LucideIcons.download),
+                ]),
+              ),
+            ),
             Segments(
               index: index,
               onTap: (i) => seg.value = i,
-              items: [(l.t('Новые'), fresh.length), (l.t('В работе'), work.length), (l.t('Готовы'), ready.length), (l.t('История'), 0)],
+              items: [(l.t('Новые'), fresh.length), (l.t('В работе'), 0), (l.t('Готовы'), 0), (l.t('Все'), 0)],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-              child: TextField(
-                controller: _q,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(hintText: l.t('Номер или магазин'), prefixIcon: const Icon(Icons.search_rounded, color: V.muted), isDense: true),
-              ),
-            ),
+            VSearch(controller: _q, hint: l.t('Номер или магазин'), onChanged: (_) => setState(() {})),
             if (list.isEmpty)
-              EmptyNote(
-                Icons.inbox_outlined,
-                [l.t('Новых заказов нет'), l.t('В работе заказов нет'), l.t('Готовых заказов нет'), l.t('Завершённых заказов пока нет')][index],
-              ),
-            for (final v in list) Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 0), child: OrderCard(v: v)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: VCard(padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16), child: Center(child: Text(l.t('Заказов не найдено'), style: const TextStyle(color: G.g500, fontSize: 14)))),
+              )
+            else
+              VList(children: [for (final v in list) OrderRow(v: v)]),
           ]),
         );
       },
@@ -101,8 +111,32 @@ Widget? debtNote(Lang l, J o) {
   return null;
 }
 
-class OrderCard extends StatelessWidget {
-  const OrderCard({super.key, required this.v});
+/// Красная или жёлтая рамка с долгом магазина, как DebtFlag на сайте.
+class DebtFlag extends StatelessWidget {
+  const DebtFlag(this.text, {super.key, this.tone = 'overdue'});
+  final String text, tone;
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg, br) = switch (tone) {
+      'overdue' => (const Color(0xFFB91C1C), const Color(0xFFFEF2F2), const Color(0xFFFECACA)),
+      'prepay' => (const Color(0xFF047857), const Color(0xFFECFDF5), const Color(0xFFA7F3D0)),
+      _ => (const Color(0xFFB45309), const Color(0xFFFFFBEB), const Color(0xFFFDE68A)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: br)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(tone == 'overdue' ? LucideIcons.triangleAlert : (tone == 'prepay' ? LucideIcons.wallet : LucideIcons.clock), size: 14, color: fg),
+        const SizedBox(width: 6),
+        Flexible(child: Text(text, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600, height: 1.35))),
+      ]),
+    );
+  }
+}
+
+/// Строка заказа в общем списке, как на сайте.
+class OrderRow extends StatelessWidget {
+  const OrderRow({super.key, required this.v});
   final OrderView v;
 
   @override
@@ -110,40 +144,41 @@ class OrderCard extends StatelessWidget {
     final l = context.watch<Lang>();
     final o = v.o;
     final d = o['shopDebt'] as Map?;
-    final tone = d == null ? 'none' : toneOf((d['balance'] as num?) ?? 0, overdue: ((d['overdueDays'] as num?) ?? 0) > 0);
-    final note = v.closed ? null : debtNote(l, o);
-    return VCard(
+    final over = (o['overLimit'] as num?) ?? 0;
+    final balance = (d?['balance'] as num?) ?? 0;
+    final overdueDays = (d?['overdueDays'] as num?) ?? 0;
+    const sub = TextStyle(color: G.g500, fontSize: 12, height: 1.5);
+    Widget? flag;
+    if (v.status == 'PLACED' && d != null) {
+      if (overdueDays > 0) {
+        flag = DebtFlag(l.t('Долг {0} сум просрочен на {1} дн. · только с оплатой', [money((d['overdueAmount'] as num?) ?? balance), overdueDays]));
+      } else if (balance > 0) {
+        flag = DebtFlag(l.t('Долг магазина {0} сум', [money(balance)]), tone: 'due');
+      } else if (balance < 0) {
+        flag = DebtFlag(l.t('На счёту {0} сум · спишется с заказа', [money(-balance)]), tone: 'prepay');
+      }
+    }
+    return InkWell(
       onTap: () => openSupplierOrder(context, v.id),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text('№ ${o['number']} · ${dateTime(o['placedAt'] as String?)}', style: const TextStyle(color: V.muted, fontSize: 12.5))),
-          VStatus(v.status, orderStatusText(l, v)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text('№${o['number']} · ${v.shop['name']}', style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15, height: 1.5, color: G.g900))),
+            const SizedBox(width: 8),
+            Padding(padding: const EdgeInsets.only(top: 2), child: StatusChip(v.status, orderStatusText(l, v), badge: true)),
+          ]),
+          Text('${dateTime(o['placedAt'] as String?).replaceFirst(' ', ', ')} · ${money(v.total)} ${l.t('сум')}', style: sub),
+          Wrap(spacing: 12, children: [
+            if (o['deliveryDate'] != null) Text(l.t('доставка {0}', [dateShort(o['deliveryDate'] as String?, l.code)]), style: sub),
+            if (v.courier != null) Text('${v.courier!['name']}', style: sub),
+            if (over > 0 && !v.closed) Text(l.t('выше лимита на {0} сум', [money(over)]), style: sub.copyWith(color: const Color(0xFFDC2626), fontWeight: FontWeight.w500)),
+          ]),
+          if (flag != null) Padding(padding: const EdgeInsets.only(top: 6), child: flag),
+          if (v.waiting) Padding(padding: const EdgeInsets.only(top: 8), child: Note.waiting(l.t('Ждёт отправки. Отправим, когда появится связь'))),
+          if (v.error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Note.error(v.error!)),
         ]),
-        const SizedBox(height: 6),
-        Row(children: [
-          if (tone != 'none') ...[Container(width: 8, height: 8, decoration: BoxDecoration(color: toneColors(tone).$1, shape: BoxShape.circle)), const SizedBox(width: 8)],
-          Expanded(child: Text('${v.shop['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: Text('${money(v.total)} ${l.t('сум')}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
-          const Icon(Icons.inventory_2_outlined, size: 15, color: V.muted),
-          const SizedBox(width: 4),
-          Text(l.t('Позиций: {0}', [o['itemsCount'] ?? 0]), style: const TextStyle(color: V.muted, fontSize: 13)),
-        ]),
-        if (v.courier != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Row(children: [
-              const Icon(Icons.local_shipping_outlined, size: 15, color: V.muted),
-              const SizedBox(width: 6),
-              Expanded(child: Text('${v.courier!['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: V.muted, fontSize: 13))),
-            ]),
-          ),
-        if (v.waiting) Padding(padding: const EdgeInsets.only(top: 10), child: Note.waiting(l.t('Ждёт отправки. Отправим, когда появится связь'))),
-        if (v.error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Note.error(v.error!)),
-        if (note != null && !v.waiting && v.error == null) Padding(padding: const EdgeInsets.only(top: 10), child: note),
-      ]),
+      ),
     );
   }
 }

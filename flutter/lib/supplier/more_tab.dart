@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -11,6 +12,7 @@ import '../courier/courier_data.dart' show CourierData;
 import '../courier/deliveries_screen.dart';
 import '../courier/ui.dart' show CourierPage, KHeader;
 import '../i18n.dart';
+import '../shop/notifications_screen.dart';
 import '../ui/common.dart';
 import '../ui/format.dart';
 import '../ui/widgets.dart';
@@ -33,82 +35,41 @@ class MoreTab extends StatelessWidget {
     final sup = me.activeSupplier;
     final base = context.read<ApiClient>().baseUrl;
     void site(String path) => launchUrl(Uri.parse('$base$path'), mode: LaunchMode.externalApplication);
+    final delivers = sup?['delivers'] == true || sup?['isDeliverer'] == true;
+    void cash() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashOfficeScreen()));
+    void deliveries() {
+      context.read<CourierData>().sync();
+      Navigator.of(context).push(MaterialPageRoute<void>(settings: const RouteSettings(name: 'my-deliveries'), builder: (_) => const _MyDeliveries()));
+    }
+
     return ListView(padding: EdgeInsets.only(bottom: supplierNavGap(context)), children: [
-      VTitle(l.t('Ещё'), sub: '${sup?['name'] ?? ''}'),
+      VTitle(l.t('Ещё')),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: VCard(
           child: Row(children: [
-            VInitials(Initials.letters(me.fullName), size: 48),
+            Container(width: 44, height: 44, decoration: BoxDecoration(color: V.violet, borderRadius: BorderRadius.circular(12)), child: const Icon(LucideIcons.building, size: 20, color: Colors.white)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(me.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                Text('${sup?['role'] == 'OWNER' ? l.t('Владелец') : l.t('Администратор')} · ${formatPhone(me.phone)}', style: const TextStyle(color: V.muted, fontSize: 13)),
+                Text('${sup?['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: G.g900)),
+                Text('${me.fullName} · ${sup?['role'] == 'OWNER' ? l.t('Владелец') : l.t('Администратор')} · ${formatPhone(me.phone)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: G.g500, fontSize: 14)),
               ]),
             ),
           ]),
         ),
       ),
-      _group(l.t('Деньги')),
-      _menu([
-        _item(Icons.payments_outlined, l.t('Касса доставщиков'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashOfficeScreen())),
-            trailing: data.cash == null ? null : '${money((data.cash!['totalOnHand'] as num?) ?? 0)} ${l.t('сум')}'),
-      ]),
-      if (sup?['isDeliverer'] == true) ...[
-        _group(l.t('Доставка')),
-        _menu([
-          _item(Icons.local_shipping_outlined, l.t('Мои доставки'), () {
-            context.read<CourierData>().sync();
-            Navigator.of(context).push(MaterialPageRoute<void>(settings: const RouteSettings(name: 'my-deliveries'), builder: (_) => const _MyDeliveries()));
-          }),
-        ]),
-      ],
-      _group(l.t('На сайте')),
-      _menu([
-        _item(Icons.add_box_outlined, l.t('Новый товар и фото'), () => site('/supplier/products'), external: true),
-        _item(Icons.card_giftcard_rounded, l.t('Акции и бонусы'), () => site('/supplier/promotions'), external: true),
-        _item(Icons.groups_outlined, l.t('Команда'), () => site('/supplier/team'), external: true),
-        _item(Icons.bar_chart_rounded, l.t('Отчёты'), () => site('/supplier/reports'), external: true),
-      ]),
-      _group(l.t('Приложение')),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: VCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l.t('Язык приложения'), style: const TextStyle(color: V.muted, fontSize: 13)),
-            const SizedBox(height: 8),
-            Row(children: [
-              for (final (code, label) in const [('ru', 'Русский'), ('uz', 'Oʻzbekcha')])
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: GestureDetector(
-                      onTap: () => l.set(code),
-                      child: Container(
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: l.code == code ? V.violet : V.page, borderRadius: BorderRadius.circular(12)),
-                        child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: l.code == code ? Colors.white : V.ink)),
-                      ),
-                    ),
-                  ),
-                ),
-            ]),
-          ]),
-        ),
-      ),
       if (me.suppliers.length > 1)
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: VCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.t('Мои поставщики'), style: const TextStyle(color: V.muted, fontSize: 13)),
+              Text(l.t('Мои поставщики'), style: const TextStyle(color: G.g500, fontSize: 13)),
               for (final sp in me.suppliers)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text('${sp['name']}'),
-                  trailing: sp['id'] == sup?['id'] ? const Icon(Icons.check_circle_rounded, color: V.violet) : null,
+                  trailing: sp['id'] == sup?['id'] ? const Icon(LucideIcons.circleCheck, color: V.violet) : null,
                   onTap: () async {
                     try {
                       await s.setContext(supplierId: sp['id'] as String);
@@ -123,28 +84,79 @@ class MoreTab extends StatelessWidget {
           ),
         ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
-        child: OutlinedButton.icon(onPressed: () => s.signOut(), icon: const Icon(Icons.logout_rounded, size: 20), label: Text(l.t('Выйти из аккаунта'))),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: VCard(
+          color: delivers ? V.violet : Colors.white,
+          onTap: delivers ? deliveries : () => site('/supplier/delivery'),
+          child: Row(children: [
+            const Text('🚚', style: TextStyle(fontSize: 24)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(delivers ? l.t('Режим доставки') : l.t('Сам развожу заказы'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: delivers ? Colors.white : G.g900)),
+                Text(
+                  delivers ? l.t('Маршрут, приёмка по QR, оплата, работа без сети') : l.t('Включите, чтобы доставлять заказы из этого же приложения'),
+                  style: TextStyle(fontSize: 14, height: 1.4, color: delivers ? Colors.white.withValues(alpha: 0.85) : G.g500),
+                ),
+              ]),
+            ),
+            if (!delivers) const Text('›', style: TextStyle(color: G.g400, fontSize: 16)),
+          ]),
+        ),
       ),
-      Padding(padding: const EdgeInsets.all(16), child: Text('OptoLink $appVersion', textAlign: TextAlign.center, style: const TextStyle(color: V.muted, fontSize: 12))),
+      _group(l.t('Товары')),
+      _menu([
+        _item(LucideIcons.package, l.t('Каталог'), () => site('/supplier/catalog')),
+        _item(LucideIcons.gift, l.t('Бонусы'), () => site('/supplier/bonuses')),
+        _item(LucideIcons.repeat2, l.t('Замены'), () => site('/supplier/replacements')),
+        _item(LucideIcons.undo2, l.t('Возвращённые товары'), () => site('/supplier/returned')),
+      ]),
+      _group(l.t('Деньги')),
+      _menu([
+        _item(LucideIcons.banknote, l.t('Касса доставщиков'), cash),
+        _item(LucideIcons.chartLine, l.t('Отчёты'), () => site('/supplier/reports')),
+        _item(LucideIcons.percent, l.t('Комиссия платформы'), () => site('/supplier/commission')),
+      ]),
+      _group(l.t('Компания')),
+      _menu([
+        _item(LucideIcons.building, l.t('Профиль'), () => site('/supplier/profile')),
+        _item(LucideIcons.users, l.t('Сотрудники и доставщики'), () => site('/supplier/team')),
+        _item(LucideIcons.map, l.t('Территория доставки'), () => site('/supplier/territory')),
+        _item(LucideIcons.map, l.t('Карта'), () => site('/supplier/map')),
+        _item(LucideIcons.receiptText, l.t('Журнал действий'), () => site('/supplier/audit')),
+      ]),
+      _group(l.t('Мой профиль')),
+      _menu([
+        _item(LucideIcons.userRound, l.t('Профиль, пароль, уведомления'), () => site('/account'), thin: true),
+        _item(LucideIcons.bell, l.t('Уведомления'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen())), thin: true),
+        _item(LucideIcons.lock, l.t('Политика конфиденциальности'), () => site('/privacy'), thin: true),
+        _item(LucideIcons.logOut, l.t('Выйти'), () => s.signOut(), danger: true),
+      ]),
+      Padding(padding: const EdgeInsets.all(16), child: Text('OptoLink $appVersion', textAlign: TextAlign.center, style: const TextStyle(color: G.g400, fontSize: 12))),
     ]);
   }
 
   Widget _group(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-        child: Text(t.toUpperCase(), style: const TextStyle(color: V.muted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+        child: Text(t.toUpperCase(), style: const TextStyle(color: G.g500, fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.3)),
       );
 
-  Widget _menu(List<Widget> rows) => Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: VCard(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: rows)));
+  Widget _menu(List<Widget> rows) => VList(children: rows);
 
-  Widget _item(IconData icon, String title, VoidCallback onTap, {String? trailing, bool external = false}) => ListTile(
+  Widget _item(IconData icon, String title, VoidCallback onTap, {bool thin = false, bool danger = false}) => InkWell(
         onTap: onTap,
-        leading: Container(width: 38, height: 38, decoration: BoxDecoration(color: V.violetBg, borderRadius: BorderRadius.circular(10)), child: Icon(icon, size: 20, color: V.violet)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (trailing != null) Text(trailing, style: const TextStyle(fontWeight: FontWeight.w700, color: V.ink)),
-          Icon(external ? Icons.open_in_new_rounded : Icons.chevron_right_rounded, color: V.muted, size: external ? 18 : 24),
-        ]),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(children: [
+              Container(width: 36, height: 36, decoration: BoxDecoration(color: V.violetBg, borderRadius: BorderRadius.circular(12)), child: Icon(icon, size: 18, color: V.violet)),
+              const SizedBox(width: 12),
+              Expanded(child: Text(title, style: TextStyle(fontSize: 15, color: danger ? const Color(0xFFDC2626) : G.g900))),
+              if (!danger) thin ? const Text('›', style: TextStyle(color: G.g400, fontSize: 16)) : const Icon(LucideIcons.chevronRight, size: 16, color: G.g300),
+            ]),
+          ),
+        ),
       );
 }
 
