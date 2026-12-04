@@ -75,7 +75,7 @@ class _OrdersTabState extends State<OrdersTab> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   VLink(l.t('Лист сборки'), () => site('/documents/supplier/picking')),
                   const SizedBox(width: 12),
-                  VLink(l.t('Скачать в Excel'), () => site('/api/export/supplier/orders?status=${const ['PLACED', 'active', 'active', ''][index]}'), icon: LucideIcons.download),
+                  VLink('Excel', () => site('/api/export/supplier/orders?status=${const ['PLACED', 'active', 'active', ''][index]}'), icon: LucideIcons.download),
                 ]),
               ),
             ),
