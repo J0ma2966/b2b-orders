@@ -105,8 +105,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${n['title']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, height: 1.3)),
-                          if ('${n['body'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text('${n['body']}', style: const TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF4B5563)))),
+                          Text(lang.srv(n['title']), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, height: 1.3)),
+                          if ('${n['body'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(lang.srv(n['body']), style: const TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF4B5563)))),
                           Padding(padding: const EdgeInsets.only(top: 6), child: Text(dateTime(n['createdAt'] as String?), style: const TextStyle(fontSize: 12, color: C.muted))),
                         ]),
                       ),

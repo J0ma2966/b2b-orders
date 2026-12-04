@@ -148,7 +148,7 @@ class _OrderScreenState extends State<OrderScreen> {
                   Text(l.t('Заказ №{0}', [o['number']]), style: const TextStyle(fontFamily: display, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: C.night)),
                   const SizedBox(height: 6),
                   Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    StatusChip(status, '${o['statusText']}', badge: true),
+                    StatusChip(status, l.srv(o['statusText']), badge: true),
                     GestureDetector(
                       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SupplierScreen(supplierId: '${o['supplierId']}'))),
                       child: Text('${o['supplierName']}', style: const TextStyle(color: C.limeDark, fontWeight: FontWeight.w600, fontSize: 15)),
@@ -276,8 +276,8 @@ class _OrderScreenState extends State<OrderScreen> {
                         Padding(
                           padding: EdgeInsets.only(top: n == 0 ? 0 : 12),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('${e['text']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                            Text(['${dateTime(e['at'] as String?)} · ${e['actor']}', if ('${e['comment'] ?? ''}'.isNotEmpty) '${e['comment']}'].join('\n'), style: const TextStyle(color: C.muted, fontSize: 12)),
+                            Text(l.srv(e['text']), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                            Text(['${dateTime(e['at'] as String?)} · ${l.srv(e['actor'])}', if ('${e['comment'] ?? ''}'.isNotEmpty) l.srv(e['comment'])].join('\n'), style: const TextStyle(color: C.muted, fontSize: 12)),
                           ]),
                         ),
                     ]),

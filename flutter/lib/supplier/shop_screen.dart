@@ -225,7 +225,7 @@ class _SupplierShopScreenState extends State<SupplierShopScreen> {
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(_entryTitle(l, e), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: G.g900)),
                                 Text(
-                                  [dateTime(e['occurredAt'] as String?).replaceFirst(' ', ', '), if (e['paymentMethod'] != null) l.t(const {'CASH': 'Наличные', 'CARD': 'Карта', 'TRANSFER': 'Безналичный расчёт'}['${e['paymentMethod']}'] ?? ''), if ('${e['comment'] ?? ''}'.isNotEmpty && e['type'] == 'ORDER_CHARGE') '${e['comment']}'].join(' · '),
+                                  [dateTime(e['occurredAt'] as String?).replaceFirst(' ', ', '), if (e['paymentMethod'] != null) (e['paymentMethod'] == 'CARD' ? l.tc('Карта', 'pay') : l.t(const {'CASH': 'Наличные', 'TRANSFER': 'Безналичный расчёт'}['${e['paymentMethod']}'] ?? '')), if ('${e['comment'] ?? ''}'.isNotEmpty && e['type'] == 'ORDER_CHARGE') l.srv(e['comment'])].join(' · '),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: G.g500, fontSize: 11.5, height: 1.4),
@@ -261,7 +261,7 @@ class _SupplierShopScreenState extends State<SupplierShopScreen> {
                               ]),
                             ),
                             const SizedBox(width: 8),
-                            StatusChip('${o['status']}', l.t('${o['statusText']}'), badge: true),
+                            StatusChip('${o['status']}', l.srv(o['statusText']), badge: true),
                           ]),
                         ),
                       ),
@@ -299,7 +299,7 @@ class _SupplierShopScreenState extends State<SupplierShopScreen> {
         'ORDER_CHARGE' => l.t('Заказ № {0} получен', [e['orderNumber'] ?? '']),
         'ORDER_PAYMENT' => l.t('Оплата заказа № {0}', [e['orderNumber'] ?? '']),
         'DEBT_PAYMENT' => l.t('Погашение долга'),
-        _ => '${e['comment'] ?? l.t('Корректировка')}',
+        _ => e['comment'] != null ? l.srv(e['comment']) : l.t('Корректировка'),
       };
 }
 
@@ -375,7 +375,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           ],
           const SizedBox(height: 12),
           Row(children: [
-            for (final (m, icon, label) in [('CASH', Icons.payments_outlined, l.t('Наличные')), ('CARD', Icons.credit_card_rounded, l.t('Карта')), ('TRANSFER', Icons.swap_horiz_rounded, l.t('Перечисление'))])
+            for (final (m, icon, label) in [('CASH', Icons.payments_outlined, l.t('Наличные')), ('CARD', Icons.credit_card_rounded, l.tc('Карта', 'pay')), ('TRANSFER', Icons.swap_horiz_rounded, l.t('Перечисление'))])
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),

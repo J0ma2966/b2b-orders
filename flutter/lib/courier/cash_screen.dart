@@ -86,7 +86,7 @@ class CashScreen extends StatelessWidget {
               if (handovers.isNotEmpty) ...[
                 section(l.t('Сдано поставщику')),
                 for (final h in handovers)
-                  row(dateTime(h['at'] as String?), '${h['comment'] ?? ''}', (h['amount'] as num?) ?? 0,
+                  row(dateTime(h['at'] as String?), l.srv(h['comment']), (h['amount'] as num?) ?? 0,
                       note: ((h['diff'] as num?) ?? 0) == 0 ? null : ((h['diff'] as num) > 0 ? l.t('не хватало {0} сум', [money(h['diff'] as num)]) : l.t('лишние {0} сум', [money(-(h['diff'] as num))])),
                       noteColor: K.red),
               ],

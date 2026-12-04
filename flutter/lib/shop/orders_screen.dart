@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/outbox.dart';
 import '../i18n.dart';
@@ -11,13 +10,6 @@ import '../ui/widgets.dart';
 import 'order_screen.dart';
 import 'shop_data.dart';
 import 'shop_shell.dart';
-
-int _stepOf(String s) => switch (s) {
-      'PLACED' => 0,
-      'ACCEPTED' || 'ASSEMBLING' || 'READY' || 'ASSIGNED' => 1,
-      'IN_TRANSIT' || 'DELIVERY_PROBLEM' || 'NEEDS_CONFIRMATION' => 2,
-      _ => 3,
-    };
 
 /// Заказы: активные и история. Неотправленные заказы видны сверху с пометкой «ждёт отправки».
 class OrdersTab extends StatefulWidget {
@@ -40,8 +32,8 @@ class _OrdersTabState extends State<OrdersTab> {
       final d = order.indexOf('${a['status']}') - order.indexOf('${b['status']}');
       return d != 0 ? d : '${b['placedAt']}'.compareTo('${a['placedAt']}');
     });
-    final hero = _history || active.isEmpty ? null : (active.where((o) => o['status'] == 'IN_TRANSIT').firstOrNull ?? active.first);
-    final list = _history ? closed : active.where((o) => !identical(o, hero)).toList();
+    // Все заказы — одинаковыми белыми карточками (просьба пользователя 2026-12-04)
+    final list = _history ? closed : active;
     final pending = data.pendingOrders;
     return RefreshIndicator(
       color: C.night,
@@ -61,8 +53,7 @@ class _OrdersTabState extends State<OrdersTab> {
         ),
         if (!_history)
           for (final p in pending) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: _PendingCard(p)),
-        if (hero != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: _HeroOrder(hero)),
-        if (list.isEmpty && hero == null && (_history || pending.isEmpty))
+        if (list.isEmpty && (_history || pending.isEmpty))
           EmptyState(
             icon: Icons.inventory_2_outlined,
             title: _history ? context.t('История пуста') : context.t('Активных заказов нет'),
@@ -126,108 +117,6 @@ class _PendingCard extends StatelessWidget {
   }
 }
 
-/// Заказ в работе крупно, как на сайте: статус, дата доставки, ход доставки, «Позвонить» и «Открыть».
-class _HeroOrder extends StatelessWidget {
-  const _HeroOrder(this.o);
-  final Map<String, dynamic> o;
-  @override
-  Widget build(BuildContext context) {
-    final l = context.watch<Lang>();
-    final data = context.watch<ShopData>();
-    final st = '${o['status']}';
-    final step = _stepOf(st);
-    final trouble = const {'DELIVERY_PROBLEM', 'NOT_DELIVERED', 'NEEDS_CONFIRMATION'}.contains(st);
-    final phone = data.suppliers.where((s) => s['id'] == o['supplierId']).firstOrNull?['phone'] as String?;
-    void open() => openOrder(context, o['id'] as String);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(32),
-      child: Container(
-        color: C.night,
-        child: Stack(children: [
-          Positioned(top: -64, right: -64, child: Container(width: 192, height: 192, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x0DFFFFFF)))),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: open,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('№ ${o['number']} · ${o['supplierName']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 14)),
-                      const SizedBox(height: 2),
-                      Text('${l.t('{0} позиций', [o['itemsCount']])} · ${money(o['total'] as num)} ${l.t('сум')}',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
-                    ]),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: trouble ? C.coral : C.lime, borderRadius: BorderRadius.circular(99)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.local_shipping_outlined, size: 16, color: trouble ? Colors.white : C.night),
-                    const SizedBox(width: 6),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
-                      child: Text('${o['statusText']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: trouble ? Colors.white : C.night)),
-                    ),
-                  ]),
-                ),
-              ]),
-              const SizedBox(height: 16),
-              Text(l.t(o['deliveryDate'] != null ? 'Дата доставки' : 'Оформлен'), style: const TextStyle(color: Colors.white60, fontSize: 14)),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(dayMonth('${o['deliveryDate'] ?? o['placedAt']}', l.code),
-                    style: const TextStyle(fontFamily: display, fontSize: 38, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: C.lime)),
-              ),
-              const SizedBox(height: 20),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (final (i, name) in [l.t('Оформлен'), l.t('Принят'), l.t('В пути'), l.t('Получен')].indexed) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Container(height: 8, decoration: BoxDecoration(color: i <= step ? (trouble && i == step ? C.coral : C.lime) : const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(9))),
-                      const SizedBox(height: 8),
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: i == step ? FontWeight.w700 : FontWeight.w400, color: i == step ? Colors.white : const Color(0x8CFFFFFF))),
-                    ]),
-                  ),
-                ],
-              ]),
-              const SizedBox(height: 20),
-              Row(children: [
-                Expanded(
-                  child: _heroBtn(Icons.phone_outlined, l.t('Позвонить'), filled: true, onTap: phone == null || phone.isEmpty ? null : () => launchUrl(Uri.parse('tel:$phone'))),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: _heroBtn(Icons.description_outlined, l.t('Открыть'), filled: false, onTap: open)),
-              ]),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _heroBtn(IconData icon, String label, {required bool filled, VoidCallback? onTap}) => Material(
-        color: filled ? C.lime : Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: filled ? BorderSide.none : const BorderSide(color: Color(0x40FFFFFF))),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: SizedBox(
-            height: 56,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: 20, color: filled ? C.night : Colors.white),
-              const SizedBox(width: 8),
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: filled ? C.night : Colors.white))),
-            ]),
-          ),
-        ),
-      );
-}
-
 class _OrderCard extends StatelessWidget {
   const _OrderCard(this.o);
   final Map<String, dynamic> o;
@@ -254,7 +143,7 @@ class _OrderCard extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 8),
-        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 128), child: StatusChip('${o['status']}', '${o['statusText']}')),
+        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 128), child: StatusChip('${o['status']}', l.srv(o['statusText']))),
       ]),
     );
   }

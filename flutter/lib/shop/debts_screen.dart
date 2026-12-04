@@ -208,7 +208,7 @@ class DebtsTab extends StatelessWidget {
                 ]),
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, height: 1.35),
               ),
-              Text(['${a['supplierName']}', dateShort(e['occurredAt'] as String?, l.code), if ('${e['comment'] ?? ''}'.isNotEmpty) '${e['comment']}'].join(' · '),
+              Text(['${a['supplierName']}', dateShort(e['occurredAt'] as String?, l.code), if ('${e['comment'] ?? ''}'.isNotEmpty) l.srv(e['comment'])].join(' · '),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: 14)),
             ]),
           ),

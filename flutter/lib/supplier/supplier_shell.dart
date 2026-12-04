@@ -27,7 +27,7 @@ class SupplierShellState extends State<SupplierShell> with WidgetsBindingObserve
   int tab = 0;
 
   /// Какой раздел списка заказов открыть (0 — новые).
-  final ordersSegment = ValueNotifier<int>(1);
+  final ordersSegment = ValueNotifier<int>(0);
   late final ConnectionMonitor _conn = context.read<ConnectionMonitor>();
   void _restored() => unawaited(context.read<SupplierData>().sync());
 

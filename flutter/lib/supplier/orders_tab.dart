@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
 import '../i18n.dart';
+import '../theme.dart';
 import '../ui/format.dart';
 import '../ui/widgets.dart';
 import 'order_screen.dart';
@@ -31,7 +32,7 @@ const _statusRu = {
 };
 
 /// Короткий статус для плашки (с учётом решений, которые ещё не отправлены).
-String orderStatusText(Lang l, OrderView v) => v.localStatus == null && v.o['statusText'] != null ? l.t('${v.o['statusText']}') : (_statusRu.containsKey(v.status) ? l.t(_statusRu[v.status]!) : '${v.o['statusText']}');
+String orderStatusText(Lang l, OrderView v) => v.localStatus == null && v.o['statusText'] != null ? l.srv(v.o['statusText']) : (_statusRu.containsKey(v.status) ? l.t(_statusRu[v.status]!) : '${v.o['statusText']}');
 
 void openSupplierOrder(BuildContext context, String id) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SupplierOrderScreen(id: id)));
@@ -57,9 +58,10 @@ class _OrdersTabState extends State<OrdersTab> {
       valueListenable: seg,
       builder: (context, index, _) {
         final fresh = data.byStatus(const {'PLACED'});
-        final ready = data.byStatus(const {'READY'});
+        final work = data.byStatus(const {'ACCEPTED', 'ASSEMBLING', 'READY'});
+        final road = data.byStatus(const {'ASSIGNED', 'IN_TRANSIT', 'DELIVERY_PROBLEM', 'NEEDS_CONFIRMATION'});
         final all = [...data.active, ...data.closed.map(data.view)];
-        var list = [fresh, data.active, ready, all][index];
+        var list = [fresh, work, road, all][index];
         final q = _q.text.trim().toLowerCase().replaceFirst('№', '');
         if (q.isNotEmpty) list = list.where((v) => '${v.o['number']}'.contains(q) || '${v.shop['name']}'.toLowerCase().contains(q)).toList();
         return RefreshIndicator(
@@ -73,14 +75,14 @@ class _OrdersTabState extends State<OrdersTab> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   VLink(l.t('Лист сборки'), () => site('/documents/supplier/picking')),
                   const SizedBox(width: 12),
-                  VLink(l.t('Скачать в Excel'), () => site('/api/export/supplier/orders?status=${const ['PLACED', 'active', 'READY', ''][index]}'), icon: LucideIcons.download),
+                  VLink(l.t('Скачать в Excel'), () => site('/api/export/supplier/orders?status=${const ['PLACED', 'active', 'active', ''][index]}'), icon: LucideIcons.download),
                 ]),
               ),
             ),
             Segments(
               index: index,
               onTap: (i) => seg.value = i,
-              items: [(l.t('Новые'), fresh.length), (l.t('В работе'), 0), (l.t('Готовы'), 0), (l.t('Все'), 0)],
+              items: [(l.t('Новые'), fresh.length), (l.t('Собрать'), work.length), (l.t('В пути'), road.length), (l.t('Все'), 0)],
             ),
             VSearch(controller: _q, hint: l.t('Номер или магазин'), onChanged: (_) => setState(() {})),
             if (list.isEmpty)
@@ -89,7 +91,7 @@ class _OrdersTabState extends State<OrdersTab> {
                 child: VCard(padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16), child: Center(child: Text(l.t('Заказов не найдено'), style: const TextStyle(color: G.g500, fontSize: 14)))),
               )
             else
-              VList(children: [for (final v in list) OrderRow(v: v)]),
+              for (final v in list) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: VCard(padding: EdgeInsets.zero, child: OrderRow(v: v))),
           ]),
         );
       },
@@ -158,6 +160,17 @@ class OrderRow extends StatelessWidget {
         flag = DebtFlag(l.t('На счёту {0} сум · спишется с заказа', [money(-balance)]), tone: 'prepay');
       }
     }
+    final data = context.read<SupplierData>();
+    // Главное действие прямо в списке: принять или отметить собранным в одно касание
+    final (String, IconData, VoidCallback, bool)? quick = v.canAccept
+        ? (l.t('Принять заказ'), LucideIcons.check, () => data.setStatus(v.id, 'accept', label: l.t('Принять заказ № {0}', [o['number']])), true)
+        : v.canReady
+            ? (l.t('Заказ собран'), LucideIcons.packageCheck, () => data.setStatus(v.id, 'ready', label: l.t('Готов: заказ № {0}', [o['number']])), true)
+            : (v.canAssign && v.courier == null)
+                ? (l.t('Выбрать доставщика'), LucideIcons.truck, () => openSupplierOrder(context, v.id), true)
+                : (v.canResolveProblem || v.canDecideCancel)
+                    ? (l.t('Открыть и решить'), LucideIcons.triangleAlert, () => openSupplierOrder(context, v.id), false)
+                    : null;
     return InkWell(
       onTap: () => openSupplierOrder(context, v.id),
       child: Padding(
@@ -190,6 +203,21 @@ class OrderRow extends StatelessWidget {
             ),
           if (v.waiting) Padding(padding: const EdgeInsets.only(top: 8), child: Note.waiting(l.t('Ждёт отправки. Отправим, когда появится связь'))),
           if (v.error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Note.error(v.error!)),
+          if (quick != null && !v.waiting)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: quick.$4 ? V.violet : V.violetBg,
+                  foregroundColor: quick.$4 ? Colors.white : V.violet,
+                  minimumSize: const Size.fromHeight(46),
+                  textStyle: const TextStyle(fontFamily: sans, fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                onPressed: quick.$3,
+                icon: Icon(quick.$2, size: 18),
+                label: Text(quick.$1),
+              ),
+            ),
         ]),
       ),
     );

@@ -43,7 +43,7 @@ class _HistoryTabState extends State<HistoryTab> {
                   date: (o['completedAt'] ?? o['updatedAt']) as String?,
                   total: (o['total'] as num?) ?? 0,
                   status: '${o['status']}',
-                  statusLabel: '${o['statusText']}',
+                  statusLabel: l.srv(o['statusText']),
                 ),
                 if (o['receivedAmount'] != null)
                   Padding(

@@ -271,7 +271,7 @@ class _CashCardState extends State<_CashCard> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(dateTime(h['at'] as String?).replaceFirst(' ', ', '), style: const TextStyle(fontSize: 14, color: G.g900)),
-                        if ('${h['comment'] ?? ''}'.isNotEmpty) Text('${h['comment']}', style: const TextStyle(fontSize: 12, color: G.g500)),
+                        if ('${h['comment'] ?? ''}'.isNotEmpty) Text(l.srv(h['comment']), style: const TextStyle(fontSize: 12, color: G.g500)),
                       ]),
                     ),
                     Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

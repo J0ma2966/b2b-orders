@@ -13,7 +13,7 @@ import 'courier_shell.dart';
 import 'delivery_screen.dart';
 import 'ui.dart';
 
-String payText(Lang l, Object? m) => switch ('$m') { 'CARD' => l.t('Карта'), 'TRANSFER' => l.t('Перечисление'), _ => l.t('Наличные') };
+String payText(Lang l, Object? m) => switch ('$m') { 'CARD' => l.tc('Карта', 'pay'), 'TRANSFER' => l.t('Перечисление'), _ => l.t('Наличные') };
 
 /// Текст статуса с учётом того, что сделано на телефоне и ещё не отправлено.
 String statusText(Lang l, DeliveryView v) => switch (v.step) {
@@ -21,7 +21,7 @@ String statusText(Lang l, DeliveryView v) => switch (v.step) {
       LocalStep.problem => l.t('Проблема при доставке'),
       LocalStep.notDelivered => l.t('Не доставлен'),
       LocalStep.confirmed => l.t('Принят магазином'),
-      LocalStep.none => '${v.d['statusText']}',
+      LocalStep.none => l.srv(v.d['statusText']),
     };
 
 void openDelivery(BuildContext context, String id) =>

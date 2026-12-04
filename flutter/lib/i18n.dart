@@ -1,17 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'i18n_site.dart';
+
 /// Языки приложения: русский и узбекский (латиница). Ключ — русская фраза, как на сайте
 /// (src/lib/i18n/uz.ts); переводы совпадают с сайтом, чтобы человек видел одни и те же слова.
 class Lang extends ChangeNotifier {
-  Lang([this._code = 'ru']);
+  Lang([this._code = 'uz']);
   String _code;
   String get code => _code;
 
   static Future<Lang> load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      return Lang(p.getString('lang') ?? 'ru');
+      return Lang(p.getString('lang') ?? 'uz');
     } catch (_) {
       return Lang();
     }
@@ -26,9 +28,87 @@ class Lang extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Перевод слова, у которого в узбекском разные значения: ключ «слово|контекст».
+  /// Пример: tc('Карта', 'pay') — банковская карта (karta), а t('Карта') — карта местности (xarita).
+  String tc(String ru, String ctx) => _code == 'uz' ? (uz['$ru|$ctx'] ?? t(ru)) : ru;
+
+  /// Перевод текста, который пришёл с сервера на русском (комментарии, события, причины).
+  /// Работает как на сайте (src/lib/i18n/core.ts): точное совпадение, затем шаблоны
+  /// вида «{0}: принятые товары», затем по строкам и по частям через « · ».
+  String srv(Object? text) {
+    final str = text == null ? '' : '$text';
+    if (_code != 'uz' || str.isEmpty) return str;
+    return _srv(str, 0);
+  }
+
+  static final _memo = <String, String>{};
+  static List<(RegExp, List<String>, String)>? _tpls;
+  static final _cyr = RegExp('[А-Яа-яЁё]');
+  static final _money = RegExp(r'^(-?[\d\s\u00a0\u202f.,]+) сум$');
+
+  static List<(RegExp, List<String>, String)> _templates() {
+    if (_tpls != null) return _tpls!;
+    final list = <(RegExp, List<String>, String, int)>[];
+    final ph = RegExp(r'\{(\w+)\}');
+    for (final m in [siteUz, uz]) {
+      for (final e in m.entries) {
+        if (!ph.hasMatch(e.key)) continue;
+        final literal = e.key.replaceAll(ph, '');
+        if (literal.replaceAll(RegExp('[^А-Яа-яЁё]'), '').length < 2) continue;
+        final names = <String>[];
+        final re = StringBuffer('^');
+        var last = 0;
+        for (final x in ph.allMatches(e.key)) {
+          re.write(RegExp.escape(e.key.substring(last, x.start)));
+          re.write('(.+?)');
+          names.add(x.group(1)!);
+          last = x.end;
+        }
+        re.write(RegExp.escape(e.key.substring(last)));
+        re.write(r'$');
+        list.add((RegExp(re.toString(), dotAll: true), names, e.value, literal.length));
+      }
+    }
+    list.sort((a, b) => b.$4.compareTo(a.$4));
+    return _tpls = [for (final t in list) (t.$1, t.$2, t.$3)];
+  }
+
+  String _srv(String text, int depth) {
+    final hit = uz[text] ?? siteUz[text];
+    if (hit != null) return hit;
+    if (!_cyr.hasMatch(text)) return text;
+    final money = _money.firstMatch(text);
+    if (money != null) return '${money.group(1)} soʻm';
+    if (depth > 3) return text;
+    final memo = _memo[text];
+    if (memo != null) return memo;
+    var out = text;
+    for (final (re, names, target) in _templates()) {
+      final m = re.firstMatch(text);
+      if (m == null) continue;
+      var r = target;
+      for (var i = 0; i < names.length; i++) {
+        r = r.replaceAll('{${names[i]}}', _srv(m.group(i + 1)!, depth + 1));
+      }
+      out = r;
+      break;
+    }
+    if (out == text && text.contains('\n')) {
+      out = text.split('\n').map((l) => _srv(l, depth + 1)).join('\n');
+    } else if (out == text && text.contains(' · ')) {
+      out = text.split(' · ').map((l) => _srv(l, depth + 1)).join(' · ');
+    } else if (out == text && RegExp('^[а-яё]').hasMatch(text)) {
+      final cap = uz[text[0].toUpperCase() + text.substring(1)] ?? siteUz[text[0].toUpperCase() + text.substring(1)];
+      if (cap != null) out = cap[0].toLowerCase() + cap.substring(1);
+    }
+    if (_memo.length > 3000) _memo.clear();
+    _memo[text] = out;
+    return out;
+  }
+
   /// Перевод с подстановкой {0}, {1}…
   String t(String ru, [List<Object?> args = const []]) {
-    var s = _code == 'uz' ? (uz[ru] ?? ru) : ru;
+    var s = _code == 'uz' ? (uz[ru] ?? siteUz[ru] ?? ru) : ru;
     for (var i = 0; i < args.length; i++) {
       s = s.replaceAll('{$i}', '${args[i]}');
     }
@@ -311,6 +391,37 @@ const uz = <String, String>{
   'Снят с продажи': 'Sotuvdan olingan',
   'арт.': 'art.',
   'доступно {0}': 'mavjud {0}',
+  '{0} заказов': '{0} ta buyurtma',
+  'Всё сделано. Новых заказов и задач нет.': "Hammasi bajarildi. Yangi buyurtma va vazifalar yo'q.",
+  'Выбрать доставщика': 'Yetkazuvchini tanlash',
+  'Выбрать, кто повезёт': 'Kim olib borishini tanlang',
+  'Выручка': 'Tushum',
+  'Доставщик везёт заказ': 'Yetkazuvchi buyurtmani olib ketmoqda',
+  'Ждёт доставщика': 'Yetkazuvchini kutmoqda',
+  'Заказ доставлен, делать ничего не нужно.': 'Buyurtma yetkazildi, hech narsa qilish shart emas.',
+  'Заказ собран': "Buyurtma yig'ildi",
+  'Заказ собран, нужен доставщик': "Buyurtma yig'ildi, yetkazuvchi kerak",
+  'Когда всё собрано, нажмите «Заказ собран» внизу.': "Hammasi yig'ilgach, pastdagi «Buyurtma yig'ildi» tugmasini bosing.",
+  'Нажмите «Выбрать доставщика» внизу.': 'Pastdagi «Yetkazuvchini tanlash» tugmasini bosing.',
+  'Новый заказ': 'Yangi buyurtma',
+  'Нужен доставщик': 'Yetkazuvchi kerak',
+  'Открыть и решить': 'Ochish va hal qilish',
+  'Передан доставщику': 'Yetkazuvchiga berildi',
+  'Пополнить склад': "Omborni to'ldirish",
+  'Посмотрите товары и нажмите «Принять заказ» внизу.': "Tovarlarni ko'rib chiqing va pastdagi «Buyurtmani qabul qilish» tugmasini bosing.",
+  'Принять': 'Qabul qilish',
+  'Принять или отклонить': 'Qabul qilish yoki rad etish',
+  'Проблемы с заказами': 'Buyurtmalardagi muammolar',
+  'Просроченные долги': "Muddati o'tgan qarzlar",
+  'Решите ниже, что делать с заказом.': 'Quyida buyurtma bilan nima qilishni hal qiling.',
+  'Решите ниже: отменить или нет.': "Quyida hal qiling: bekor qilish yoki yo'q.",
+  'Сейчас в пути': "Hozir yo'lda",
+  'Соберите заказ': "Buyurtmani yig'ing",
+  'Собрать': "Yig'ish",
+  'Собрать заказы': "Buyurtmalarni yig'ish",
+  'Собрать и отметить «Заказ собран»': "Yig'ib, «Buyurtma yig'ildi» deb belgilang",
+  'Товары заканчиваются': 'Tovarlar tugayapti',
+  'Что сделать сейчас': 'Hozir nima qilish kerak',
   'Куда прислать код': 'Kod qayerga yuborilsin',
   'Получить код по SMS': 'Kodni SMS orqali olish',
   'Получить код в Telegram': 'Kodni Telegramda olish',
@@ -375,7 +486,8 @@ const uz = <String, String>{
   'История': 'Tarix',
   'Итого': 'Jami',
   'Каждый день': 'Har kuni',
-  'Карта': 'Karta',
+  'Карта': 'Xarita',
+  'Карта|pay': 'Karta',
   'Категория': 'Kategoriya',
   'Комментарий': 'Izoh',
   'Контактное лицо': 'Masʼul shaxs',
