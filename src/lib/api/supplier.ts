@@ -60,6 +60,8 @@ function orderSummary(o: OrderRow, t: T, skipAssembly: boolean) {
     total: num(o.total),
     itemsCount: o._count.items,
     paymentMethod: o.paymentMethod,
+    // Комментарий магазина к заказу — виден и в списке, как на сайте
+    comment: o.comment,
     deliveryDate: day(o.deliveryDate),
     placedAt: iso(o.placedAt),
     updatedAt: iso(o.updatedAt),
@@ -148,7 +150,8 @@ export async function orderView(ctx: SupplierAuth, orderId: string, t: T) {
   ]);
   return {
     ...orderSummary(order, t, ctx.supplier.skipAssembly),
-    comment: order.comment,
+    // Ставка комиссии платформы на момент оформления, %; null — не начислялась
+    commissionRate: numOrNull(order.commissionRate),
     deliveryAddress: order.deliveryAddress,
     deliveryLat: order.deliveryLat,
     deliveryLng: order.deliveryLng,

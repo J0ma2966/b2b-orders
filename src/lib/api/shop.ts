@@ -59,6 +59,10 @@ async function supplierDto(s: Supplier, shopTerritoryId: string) {
     minOrderTotal: terms.minOrderTotal,
     // Если поставщик ограничил дни доставки или час приёма — дату выбирают из этого списка
     deliveryDates: terms.restrictsDates ? terms.dates().map((d) => day(d)!) : null,
+    // Дни доставки в район магазина: 1 — понедельник … 7 — воскресенье; пусто — каждый день
+    deliveryWeekdays: terms.weekdays,
+    // Заказы до этого часа (по Ташкенту) — доставка на следующий день; null — без ограничения
+    orderCutoffHour: terms.cutoffHour,
     updatedAt: iso(s.updatedAt),
   };
 }
@@ -100,6 +104,7 @@ function productDto(p: CatalogProduct, t: T) {
     brand: p.brand,
     description: p.description,
     sku: p.sku,
+    weightKg: numOrNull(p.weightKg),
     attributes: Array.isArray(p.attributes) ? (p.attributes as { name: string; value: string }[]) : [],
     photos: photos(p.photoPaths),
     allowReplacement: p.allowReplacement,
@@ -251,6 +256,7 @@ export async function cartView(ctx: ShopAuth, t: T, onlySupplierId?: string) {
       return {
         supplierId: cart.supplierId,
         supplierName: cart.supplier.displayName,
+        supplierLogo: fileUrl(cart.supplier.logoPath),
         updatedAt: iso(cart.updatedAt),
         items,
         total,
@@ -289,6 +295,7 @@ function orderSummary(o: OrderRow, t: T, mark: "changed" | "updated" | null) {
     closed: CLOSED.includes(o.status),
     supplierId: o.supplierId,
     supplierName: o.supplier.displayName,
+    supplierLogo: fileUrl(o.supplier.logoPath),
     total: num(o.total),
     itemsCount: o._count.items,
     paymentMethod: o.paymentMethod,
@@ -426,6 +433,7 @@ export async function debtsView(ctx: ShopAuth, entriesPerAccount: number) {
       return {
         supplierId: a.supplierId,
         supplierName: a.supplier.displayName,
+        supplierLogo: fileUrl(a.supplier.logoPath),
         balance: num(a.balance),
         creditAllowed: a.creditAllowed,
         creditLimit: a.creditAllowed ? numOrNull(a.creditLimit) : null,
