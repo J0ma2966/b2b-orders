@@ -358,7 +358,8 @@ class _SupplierOrderScreenState extends State<SupplierOrderScreen> {
                   ),
                   if (o['deliveryDate'] != null) def(l.t('Дата доставки'), Text(dateShort('${o['deliveryDate']}', l.code), style: value)),
                   if (pay != null && !v.closed) def(l.t('К оплате при получении'), Text('${money(required)} ${l.t('сум')}', style: value)),
-                  def(l.t('Оплата'), Text(l.t(_payRu['${o['paymentMethod']}'] ?? '${o['paymentMethod'] ?? ''}'), style: value), last: full?['deliveryLat'] == null),
+                  def(l.t('Оплата'), Text(l.t(_payRu['${o['paymentMethod']}'] ?? '${o['paymentMethod'] ?? ''}'), style: value), last: full?['deliveryLat'] == null && full?['commissionRate'] == null),
+                  if (full?['commissionRate'] != null) def(l.t('Комиссия платформы'), Text('${qty(full!['commissionRate'] as num)}%', style: value), last: full['deliveryLat'] == null),
                   if (full?['deliveryLat'] != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),

@@ -175,6 +175,19 @@ class OrderRow extends StatelessWidget {
             if (over > 0 && !v.closed) Text(l.t('выше лимита на {0} сум', [money(over)]), style: sub.copyWith(color: const Color(0xFFDC2626), fontWeight: FontWeight.w500)),
           ]),
           if (flag != null) Padding(padding: const EdgeInsets.only(top: 6), child: flag),
+          if ('${o['comment'] ?? ''}'.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: const Color(0xFFFEFCE8), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0xFFFDE047))),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(LucideIcons.messageSquareText, size: 13, color: Color(0xFF854D0E)),
+                  const SizedBox(width: 5),
+                  Flexible(child: Text('${o['comment']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF854D0E)))),
+                ]),
+              ),
+            ),
           if (v.waiting) Padding(padding: const EdgeInsets.only(top: 8), child: Note.waiting(l.t('Ждёт отправки. Отправим, когда появится связь'))),
           if (v.error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Note.error(v.error!)),
         ]),

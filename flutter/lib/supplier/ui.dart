@@ -360,7 +360,20 @@ class SupplierHeader extends StatelessWidget {
         Expanded(child: Text(l.t('Кабинет поставщика'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: V.violet))),
         const LangSwitch(accent: V.violet, words: true, onAccent: Colors.white),
         const SizedBox(width: 4),
-        btn(LucideIcons.bell, l.t('Уведомления'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()))),
+        Builder(builder: (context) {
+          final session = context.watch<Session>();
+          final unread = ((session.me?.json['unreadNotifications'] as num?) ?? 0).toInt();
+          return Badge(
+            isLabelVisible: unread > 0,
+            backgroundColor: const Color(0xFFDC2626),
+            offset: const Offset(-4, 4),
+            label: Text(unread > 99 ? '99+' : '$unread'),
+            child: btn(LucideIcons.bell, l.t('Уведомления'), () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()));
+              session.refreshMe().ignore();
+            }),
+          );
+        }),
         btn(LucideIcons.logOut, l.t('Выйти'), () => context.read<Session>().signOut()),
       ]),
     );
