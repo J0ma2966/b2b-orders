@@ -10,6 +10,7 @@ import '../i18n.dart';
 import '../theme.dart';
 import '../ui/common.dart';
 import '../ui/widgets.dart';
+import 'notifications_screen.dart';
 import 'shop_data.dart';
 import 'shop_shell.dart';
 
@@ -132,7 +133,7 @@ class ProfileTab extends StatelessWidget {
             _row(Icons.local_shipping_outlined, C.tileBlue, lang.t('Мои поставщики'), () => ShopShell.of(context).go(0),
                 sub: data.suppliers.isEmpty ? null : lang.t('Работаете с {0}', [data.suppliers.length])),
             _line,
-            _row(Icons.notifications_none_rounded, C.tilePink, lang.t('Уведомления'), () => site('/notifications')),
+            _row(Icons.notifications_none_rounded, C.tilePink, lang.t('Уведомления'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()))),
             _line,
             _row(Icons.repeat_rounded, C.tileMint, lang.t('Замены'), () => site('/shop/replacements')),
             if (owner) ...[_line, _row(Icons.people_outline_rounded, C.tileViolet, lang.t('Сотрудники'), () => site('/shop/team'))],

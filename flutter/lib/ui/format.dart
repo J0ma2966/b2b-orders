@@ -9,7 +9,7 @@ String money(num v) {
   final s = whole.toString();
   final b = StringBuffer();
   for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) b.write(' ');
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(' ');
     b.write(s[i]);
   }
   return '${neg ? '−' : ''}$b${frac > 0 ? ',${frac.toString().padLeft(2, '0')}' : ''}';
@@ -32,3 +32,12 @@ String dayMonth(String? iso, String lang) {
 
 String dateTime(String? iso) => iso == null ? '' : DateFormat('dd.MM.yyyy HH:mm').format(DateTime.parse(iso).toLocal());
 String date(String? iso) => iso == null ? '' : DateFormat('dd.MM.yyyy').format(DateTime.parse(iso).toLocal());
+
+/// «3 дек. 2026 г.» — короткая дата, как на сайте.
+String dateShort(String? iso, String lang) {
+  if (iso == null) return '';
+  final d = DateTime.parse(iso).toLocal();
+  const ru = ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
+  const uz = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
+  return lang == 'uz' ? '${d.day}-${uz[d.month - 1]}, ${d.year}' : '${d.day} ${ru[d.month - 1]} ${d.year} г.';
+}

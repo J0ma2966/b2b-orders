@@ -50,7 +50,16 @@ class Initials extends StatelessWidget {
   final String name;
   final double size;
   final bool dark;
-  static const _colors = [C.tileBlue, C.tileMint, C.tilePink, C.tileYellow, C.tileViolet, C.tilePeach];
+  static const _colors = [C.tileYellow, C.tileBlue, C.tilePink, C.tileMint, C.tileViolet, C.tilePeach];
+
+  /// Цвет плитки по названию — тот же расчёт, что на сайте: один поставщик всегда одного цвета.
+  static Color colorOf(String seed) {
+    var h = 0;
+    for (final c in seed.codeUnits) {
+      h = (h * 31 + c) & 0xFFFFFFFF;
+    }
+    return _colors[h % _colors.length];
+  }
 
   static String letters(String name) {
     final words = name.replaceAll(RegExp(r'[«»"()]|ООО|ИП|MChJ|XK', caseSensitive: false), ' ').trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
@@ -64,7 +73,7 @@ class Initials extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: dark ? C.lime : _colors[name.hashCode.abs() % _colors.length],
+          color: dark ? C.lime : colorOf(name),
           borderRadius: BorderRadius.circular(size * 0.3),
         ),
         child: Text(letters(name), style: TextStyle(fontFamily: display, fontWeight: FontWeight.w700, fontSize: size * 0.32, color: C.night)),
@@ -169,23 +178,35 @@ class Chip2 extends StatelessWidget {
 
 /// Статус заказа цветной плашкой.
 class StatusChip extends StatelessWidget {
-  const StatusChip(this.status, this.text, {super.key});
+  const StatusChip(this.status, this.text, {super.key, this.badge = false});
   final String status, text;
+
+  /// Маленькая плашка, как на страницах заказа на сайте (жёлтая, синяя, зелёная, красная).
+  final bool badge;
+  static (Color, Color) badgeColors(String s) {
+    final (bg, _) = colors(s);
+    if (bg == C.coralSoft) return (const Color(0xFFFEF9C3), const Color(0xFF854D0E));
+    if (bg == const Color(0x80B1CFFD)) return (const Color(0xFFDBEAFE), const Color(0xFF1E40AF));
+    if (bg == const Color(0xFFF0F7E0)) return (const Color(0xFFDCFCE7), const Color(0xFF166534));
+    if (bg == const Color(0xFFFEE2E2)) return (const Color(0xFFFEE2E2), const Color(0xFF991B1B));
+    return (const Color(0xFFF3F4F6), const Color(0xFF374151));
+  }
+
+  // Цвета как на сайте (ORDER_STATUS_COLOR): синий, жёлтый, зелёный, красный, серый
   static (Color, Color) colors(String s) => switch (s) {
-        'PLACED' => (C.tileBlue, C.night),
-        'ACCEPTED' || 'ASSEMBLING' || 'READY' => (C.tileYellow, C.night),
-        'ASSIGNED' || 'IN_TRANSIT' => (C.lime, C.night),
-        'DELIVERED' || 'COMPLETED' || 'PARTIALLY_ACCEPTED' => (C.tileMint, C.night),
-        'DELIVERY_PROBLEM' || 'NEEDS_CONFIRMATION' => (C.coralSoft, const Color(0xFF7A2410)),
-        _ => (const Color(0xFFE7E7E1), C.muted),
+        'PLACED' || 'ACCEPTED' => (const Color(0x80B1CFFD), C.night),
+        'ASSEMBLING' || 'READY' || 'ASSIGNED' || 'IN_TRANSIT' || 'PARTIALLY_ACCEPTED' || 'NEEDS_CONFIRMATION' => (C.coralSoft, const Color(0xFF7F1D1D)),
+        'DELIVERED' || 'COMPLETED' => (const Color(0xFFF0F7E0), C.limeDark),
+        'CANCELLED_BY_SHOP' || 'CANCELLED_BY_SUPPLIER' || 'REJECTED' || 'NOT_DELIVERED' || 'DELIVERY_PROBLEM' => (const Color(0xFFFEE2E2), const Color(0xFF991B1B)),
+        _ => (C.page, const Color(0xFF4B5563)),
       };
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = colors(status);
+    final (bg, fg) = badge ? badgeColors(status) : colors(status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: badge ? const EdgeInsets.symmetric(horizontal: 10, vertical: 2) : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-      child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg), maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: Text(text, style: TextStyle(fontSize: 12, fontWeight: badge ? FontWeight.w500 : FontWeight.w700, color: fg), maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
 }
@@ -244,9 +265,9 @@ class PageTitle extends StatelessWidget {
   final Widget? trailing;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
         child: Row(children: [
-          Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Headline(title, size: 26))),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Headline(title, size: 32))),
           if (badge != null && badge! > 0) ...[
             const SizedBox(width: 8),
             Container(
@@ -255,8 +276,7 @@ class PageTitle extends StatelessWidget {
               child: Text('$badge', style: const TextStyle(color: C.lime, fontWeight: FontWeight.w700, fontSize: 13)),
             ),
           ],
-          const Spacer(),
-          ?trailing,
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ]),
       );
 }

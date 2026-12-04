@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../core/connection.dart';
@@ -75,11 +76,11 @@ class ShopShellState extends State<ShopShell> with WidgetsBindingObserver {
             onTap: go,
             cartCount: data.cartCount,
             items: [
-              (Icons.home_outlined, context.t('Главная')),
-              (Icons.shopping_cart_outlined, context.t('Корзина')),
-              (Icons.inventory_2_outlined, context.t('Заказы')),
-              (Icons.account_balance_wallet_outlined, context.t('Долги')),
-              (Icons.person_outline_rounded, context.t('Профиль')),
+              (LucideIcons.house, context.t('Главная')),
+              (LucideIcons.shoppingCart, context.t('Корзина')),
+              (LucideIcons.package, context.t('Заказы')),
+              (LucideIcons.wallet, context.t('Долги')),
+              (LucideIcons.userRound, context.t('Профиль')),
             ],
           ),
         ),
