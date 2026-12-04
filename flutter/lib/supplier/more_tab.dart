@@ -12,6 +12,7 @@ import '../courier/courier_data.dart' show CourierData;
 import '../courier/deliveries_screen.dart';
 import '../courier/ui.dart' show CourierPage, KHeader;
 import '../i18n.dart';
+import '../theme.dart';
 import '../shop/notifications_screen.dart';
 import '../ui/common.dart';
 import '../ui/format.dart';
@@ -106,7 +107,7 @@ class MoreTab extends StatelessWidget {
       ),
       _group(l.t('Товары')),
       _menu([
-        _item(LucideIcons.package, l.t('Каталог'), () => site('/supplier/catalog')),
+        _item(LucideIcons.package, l.t('Каталог'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CatalogScreen()))),
         _item(LucideIcons.gift, l.t('Бонусы'), () => site('/supplier/bonuses')),
         _item(LucideIcons.repeat2, l.t('Замены'), () => site('/supplier/replacements')),
         _item(LucideIcons.undo2, l.t('Возвращённые товары'), () => site('/supplier/returned')),
@@ -167,7 +168,7 @@ class _MyDeliveries extends StatelessWidget {
   Widget build(BuildContext context) => CourierPage(child: Column(children: [KHeader(context.t('Мои доставки')), const Expanded(child: DeliveriesTab(embedded: true))]));
 }
 
-/// Касса: сколько наличных у каждого доставщика и приём денег.
+/// «Касса доставщиков», как на сайте: по карточке на доставщика с формой приёма наличных.
 class CashOfficeScreen extends StatelessWidget {
   const CashOfficeScreen({super.key});
 
@@ -176,116 +177,215 @@ class CashOfficeScreen extends StatelessWidget {
     final data = context.watch<SupplierData>();
     final l = context.watch<Lang>();
     final couriers = ((data.cash?['couriers'] as List?) ?? []).cast<Map>().map((c) => c.cast<String, dynamic>()).toList();
-    num pendAll = 0;
-    for (final c in couriers) {
-      pendAll += data.pendingHandover(c['courierId'] as String);
-    }
     return SupplierPage(
       child: Column(children: [
-        VHeader(l.t('Касса доставщиков')),
+        const SupplierHeader(),
         Expanded(
           child: RefreshIndicator(
             color: V.violet,
             onRefresh: data.sync,
-            child: ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 24), children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF5B21B6), Color(0xFF7C3AED)]), borderRadius: BorderRadius.circular(22)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(l.t('Наличные у доставщиков'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: money(((data.cash?['totalOnHand'] as num?) ?? 0) - pendAll), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-                    TextSpan(text: ' ${l.t('сум')}', style: const TextStyle(fontSize: 15)),
-                  ]), style: const TextStyle(color: Colors.white)),
-                ]),
-              ),
-              if (data.cash == null) Padding(padding: const EdgeInsets.only(top: 10), child: Note(l.t('Касса загрузится, когда появится связь'))),
-              for (final c in couriers)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Builder(builder: (context) {
-                    final pend = data.pendingHandover(c['courierId'] as String);
-                    final onHand = ((c['onHand'] as num?) ?? 0) - pend;
-                    return VCard(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          VInitials(Initials.letters('${c['name']}')),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                              Text(l.t('Сегодня: {0} сум, заказов {1}', [money((c['today'] as num?) ?? 0), c['todayOrders'] ?? 0]), style: const TextStyle(color: V.muted, fontSize: 12.5)),
-                            ]),
-                          ),
-                          Text(money(onHand), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: onHand > 0 ? V.violet : V.muted)),
-                        ]),
-                        if (pend > 0) Padding(padding: const EdgeInsets.only(top: 10), child: Note.waiting(l.t('Приём {0} сум ждёт отправки', [money(pend)]))),
-                        if (onHand > 0)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(foregroundColor: V.violet, minimumSize: const Size.fromHeight(46)),
-                              onPressed: () => _accept(context, c, onHand),
-                              child: Text(l.t('Принять наличные')),
-                            ),
-                          ),
-                      ]),
-                    );
-                  }),
-                ),
+            child: ListView(padding: const EdgeInsets.only(bottom: 28), children: [
+              VBackTitle(l.t('Касса доставщиков'), sub: l.t('Наличные, полученные при доставке, минус принятые от доставщика')),
+              if (data.cash == null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Note(l.t('Касса загрузится, когда появится связь'))),
+              if (data.cash != null && couriers.isEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: VCard(child: Text(l.t('Доставщиков нет'), style: const TextStyle(color: G.g500)))),
+              for (final c in couriers) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: _CashCard(c: c)),
             ]),
           ),
         ),
       ]),
     );
   }
+}
 
-  void _accept(BuildContext context, J c, num onHand) {
-    final l = context.read<Lang>();
-    final data = context.read<SupplierData>();
-    final amount = TextEditingController(text: money(onHand));
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: Colors.white,
-      builder: (ctx) => Theme(
-        data: supplierTheme(),
-        child: StatefulBuilder(builder: (ctx, set) {
-          final a = _num(amount.text);
-          final diff = a == null ? 0 : onHand - a;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(l.t('Принять наличные'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              Text('${c['name']} · ${l.t('на руках {0} сум', [money(onHand)])}', style: const TextStyle(color: V.muted, fontSize: 13)),
-              const SizedBox(height: 14),
-              TextField(
-                controller: amount,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
-                decoration: InputDecoration(suffixText: l.t('сум'), fillColor: V.page),
-                onChanged: (_) => set(() {}),
-              ),
-              if (diff != 0) Padding(padding: const EdgeInsets.only(top: 8), child: Note(l.t('Расхождение: {0} сум', [money(diff)]), fg: V.amber, bg: V.amberSoft)),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: a == null || a <= 0
-                    ? null
-                    : () async {
-                        final online = ctx.read<ConnectionMonitor>().online;
-                        final messenger = ScaffoldMessenger.of(ctx);
-                        final nav = Navigator.of(ctx);
-                        await data.handover(c['courierId'] as String, a, label: l.t('Касса: {0} — {1} сум', [c['name'], money(a)]));
-                        nav.pop();
-                        messenger.showSnackBar(SnackBar(content: Text(online ? l.t('Сохранено') : l.t('Нет связи. Сохранено на телефоне и уйдёт, когда появится связь'))));
-                      },
-                child: Text(l.t('Подтвердить')),
-              ),
+class _CashCard extends StatefulWidget {
+  const _CashCard({required this.c});
+  final J c;
+  @override
+  State<_CashCard> createState() => _CashCardState();
+}
+
+class _CashCardState extends State<_CashCard> {
+  late final _amount = TextEditingController();
+  final _comment = TextEditingController();
+  num? _filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = context.watch<SupplierData>();
+    final l = context.watch<Lang>();
+    final c = widget.c;
+    final pend = data.pendingHandover(c['courierId'] as String);
+    final onHand = ((c['onHand'] as num?) ?? 0) - pend;
+    if (_filled != onHand) {
+      _filled = onHand;
+      _amount.text = onHand > 0 ? onHand.round().toString() : '';
+    }
+    final handovers = ((c['handovers'] as List?) ?? []).cast<Map>();
+    final b = OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: G.g300));
+    InputDecoration dec() => InputDecoration(isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), border: b, enabledBorder: b, focusedBorder: b.copyWith(borderSide: const BorderSide(color: V.violet, width: 1.5)));
+    const label = TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: G.g700);
+    return VCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: G.g900))),
+          Text('${money(onHand)} ${l.t('сум')}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: G.g900)),
+        ]),
+        const SizedBox(height: 8),
+        Text(l.t('Сегодня получено {0} сум по {1} заказам', [money((c['today'] as num?) ?? 0), c['todayOrders'] ?? 0]), style: const TextStyle(color: G.g500, fontSize: 14)),
+        if (pend > 0) Padding(padding: const EdgeInsets.only(top: 10), child: Note.waiting(l.t('Приём {0} сум ждёт отправки', [money(pend)]))),
+        if (onHand > 0) ...[
+          const SizedBox(height: 10),
+          Text(l.t('Принято, сум'), style: label),
+          const SizedBox(height: 4),
+          TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: dec()),
+          const SizedBox(height: 10),
+          Text(l.t('Комментарий'), style: label),
+          const SizedBox(height: 4),
+          TextField(controller: _comment, decoration: dec()),
+          const SizedBox(height: 10),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), textStyle: const TextStyle(fontFamily: sans, fontSize: 14, fontWeight: FontWeight.w500)),
+            onPressed: () async {
+              final a = _num(_amount.text);
+              if (a == null || a <= 0) return toast(context, l.t('Укажите сумму'));
+              final online = context.read<ConnectionMonitor>().online;
+              final messenger = ScaffoldMessenger.of(context);
+              final comment = _comment.text.trim();
+              await data.handover(c['courierId'] as String, a, comment: comment.isEmpty ? null : comment, label: l.t('Касса: {0} — {1} сум', [c['name'], money(a)]));
+              _comment.clear();
+              messenger.showSnackBar(SnackBar(content: Text(online ? l.t('Сохранено') : l.t('Нет связи. Сохранено на телефоне и уйдёт, когда появится связь'))));
+            },
+            child: Text(l.t('Принял наличные')),
+          ),
+        ],
+        if (handovers.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: G.g100)),
+            child: Column(children: [
+              for (final (i, h) in handovers.take(5).indexed)
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: G.g100))),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(dateTime(h['at'] as String?).replaceFirst(' ', ', '), style: const TextStyle(fontSize: 14, color: G.g900)),
+                        if ('${h['comment'] ?? ''}'.isNotEmpty) Text('${h['comment']}', style: const TextStyle(fontSize: 12, color: G.g500)),
+                      ]),
+                    ),
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text('${money((h['amount'] as num?) ?? 0)} ${l.t('сум')}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: G.g900)),
+                      if (((h['diff'] as num?) ?? 0) > 0) Text(l.t('не хватало {0} сум', [money(h['diff'] as num)]), style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+                      if (((h['diff'] as num?) ?? 0) < 0) Text(l.t('лишние {0} сум', [money(-(h['diff'] as num))]), style: const TextStyle(fontSize: 12, color: Color(0xFFB45309))),
+                    ]),
+                  ]),
+                ),
             ]),
-          );
-        }),
-      ),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// «Каталог», как на сайте: товары с ценами и остатками по единицам.
+class CatalogScreen extends StatefulWidget {
+  const CatalogScreen({super.key});
+  @override
+  State<CatalogScreen> createState() => _CatalogScreenState();
+}
+
+class _CatalogScreenState extends State<CatalogScreen> {
+  final _q = TextEditingController();
+  String _cat = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final data = context.watch<SupplierData>();
+    final l = context.watch<Lang>();
+    final base = context.read<ApiClient>().baseUrl;
+    void site(String path) => launchUrl(Uri.parse('$base$path'), mode: LaunchMode.externalApplication);
+    final cats = {for (final c in data.categories) '${c['id']}': '${c['name']}'};
+    final q = _q.text.trim().toLowerCase();
+    final rows = data.productList.where((p) => p['archived'] != true && (_cat.isEmpty || p['categoryId'] == _cat) && (q.isEmpty || '${p['name']} ${p['brand'] ?? ''} ${p['sku'] ?? ''}'.toLowerCase().contains(q))).toList();
+    final b = OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: G.g200));
+    Widget btn(String t, VoidCallback f, {bool primary = false}) => primary
+        ? FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), textStyle: const TextStyle(fontFamily: sans, fontSize: 14, fontWeight: FontWeight.w500)), onPressed: f, child: Text(t))
+        : OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14), side: const BorderSide(color: G.g300), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), textStyle: const TextStyle(fontFamily: sans, fontSize: 14, fontWeight: FontWeight.w500)), onPressed: f, child: Text(t));
+    return SupplierPage(
+      child: Column(children: [
+        const SupplierHeader(),
+        Expanded(
+          child: RefreshIndicator(
+            color: V.violet,
+            onRefresh: data.sync,
+            child: ListView(padding: const EdgeInsets.only(bottom: 28), children: [
+              VBackTitle(
+                l.t('Каталог'),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  btn(l.t('Загрузить из Excel'), () => site('/supplier/catalog/import')),
+                  const SizedBox(width: 8),
+                  btn('+ ${l.t('Товар')}', () => site('/supplier/catalog/new'), primary: true),
+                ]),
+              ),
+              VSearch(controller: _q, hint: l.t('Название, бренд, артикул'), onChanged: (_) => setState(() {})),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: DropdownButtonFormField<String>(
+                  initialValue: _cat,
+                  isExpanded: true,
+                  icon: const Icon(LucideIcons.chevronDown, size: 18, color: G.g700),
+                  style: const TextStyle(fontSize: 16, color: G.g900, fontFamily: sans),
+                  decoration: InputDecoration(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), border: b, enabledBorder: b, focusedBorder: b),
+                  items: [DropdownMenuItem(value: '', child: Text(l.t('Все категории'))), for (final c in cats.entries) DropdownMenuItem(value: c.key, child: Text(c.value))],
+                  onChanged: (v) => setState(() => _cat = v ?? ''),
+                ),
+              ),
+              if (rows.isEmpty)
+                EmptyNote(LucideIcons.package, data.products.isEmpty ? l.t('Товаров пока нет') : l.t('Ничего не найдено'))
+              else
+                VList(children: [
+                  for (final p in rows)
+                    InkWell(
+                      onTap: () => site('/supplier/catalog/${p['id']}'),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Padding(padding: const EdgeInsets.only(top: 4), child: Photo(((p['photos'] as List?) ?? []).firstOrNull as String?, size: 48, radius: 12, color: G.g100)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15, color: G.g900)),
+                              if (p['isAvailable'] == false)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 3),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                                    decoration: BoxDecoration(color: const Color(0xFFFEF9C3), borderRadius: BorderRadius.circular(99)),
+                                    child: Text(l.t('Снят с продажи'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF854D0E))),
+                                  ),
+                                ),
+                              Text([cats['${p['categoryId']}'], p['brand'], if ('${p['sku'] ?? ''}'.isNotEmpty) '${l.t('арт.')} ${p['sku']}'].where((x) => x != null && '$x'.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: G.g500, fontSize: 12, height: 1.6)),
+                              for (final u in ((p['units'] as List?) ?? []).cast<Map>())
+                                Text.rich(
+                                  TextSpan(children: [
+                                    TextSpan(text: '${u['label']}: '),
+                                    TextSpan(text: u['price'] == null ? l.t('цена не задана') : '${money(u['price'] as num)} ${l.t('сум')}', style: TextStyle(fontWeight: FontWeight.w600, color: u['price'] == null ? const Color(0xFFDC2626) : G.g900)),
+                                    TextSpan(text: ' · ${l.t('доступно {0}', [qty(((u['available'] as num?) ?? 0) + data.pendingStock(u['id'] as String))])}'),
+                                  ]),
+                                  style: const TextStyle(color: G.g600, fontSize: 12, height: 1.6),
+                                ),
+                            ]),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }

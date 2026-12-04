@@ -451,3 +451,27 @@ String shopInitials(String name) {
   final r = words.take(2).map((w) => w[0]).join();
   return (r.isEmpty ? (name.isEmpty ? '?' : name.substring(0, 1)) : r).toUpperCase();
 }
+
+/// Заголовок внутренней страницы: стрелка назад, название, пояснение, действия справа.
+class VBackTitle extends StatelessWidget {
+  const VBackTitle(this.title, {super.key, this.sub, this.trailing});
+  final String title;
+  final String? sub;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            InkWell(
+              onTap: () => Navigator.pop(context),
+              borderRadius: BorderRadius.circular(8),
+              child: Semantics(button: true, label: context.t('Назад'), child: const Padding(padding: EdgeInsets.fromLTRB(0, 4, 8, 4), child: Icon(LucideIcons.chevronLeft, size: 22, color: G.g700))),
+            ),
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: G.g900, height: 1.25))),
+          ]),
+          if (sub != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(sub!, style: const TextStyle(color: G.g500, fontSize: 14, height: 1.4))),
+          if (trailing != null) Padding(padding: const EdgeInsets.only(top: 10), child: trailing!),
+        ]),
+      );
+}
