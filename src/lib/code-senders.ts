@@ -3,6 +3,7 @@ import "server-only";
 // Отправка кодов входа: бот Telegram, Telegram Gateway (код от официального аккаунта Telegram
 // прямо на номер) и SMS через DevSMS (devsms.uz) или Eskiz (eskiz.uz). Какие способы доступны —
 // по переменным в .env; провайдер SMS выбирается SMS_PROVIDER (devsms | eskiz).
+import { createHash } from "node:crypto";
 import { smsText } from "@/lib/login-code-core";
 
 const env = (k: string) => process.env[k]?.trim() || "";
@@ -160,11 +161,19 @@ function checkBalanceLater() {
     .catch(() => {});
 }
 
+// DevSMS принимает Idempotency-Key только в виде UUID (иначе 422 validation_failed и SMS не уходит).
+// Id записи кода — cuid, поэтому делаем из него постоянный UUID: тот же id — тот же ключ.
+export function devsmsIdempotencyKey(key: string) {
+  const h = createHash("sha256").update(`optolink-sms:${key}`).digest("hex");
+  const variant = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 async function devsmsSend(phone: string, code: string, kind: SmsKind, key?: string) {
   const { status, data } = await devsmsCall("/sms", {
     method: "POST",
     // Повтор с тем же ключом не отправит второе SMS и не спишет деньги дважды
-    headers: key ? { "idempotency-key": key } : {},
+    headers: key ? { "idempotency-key": devsmsIdempotencyKey(key) } : {},
     body: JSON.stringify({ phone: phone.replace(/\D/g, ""), otp: { template_type: DEVSMS_TEMPLATE[kind], service_name: devsmsServiceName(), code } }),
   });
   if (status >= 200 && status < 300 && data?.success !== false) {
@@ -182,6 +191,7 @@ async function devsmsSend(phone: string, code: string, kind: SmsKind, key?: stri
   if (status === 402 || codeName === "insufficient_balance" || /mablag/i.test(why)) smsAlert("no_balance", "баланс DevSMS закончился — коды по SMS не уходят. Пополните в devsms.uz (Click/Payme)");
   else if (status === 401) smsAlert("auth", "DevSMS не принял токен (DEVSMS_API_TOKEN) — проверьте ключ в devsms.uz → API-ключи");
   else if (codeName === "moderation_rejected" || codeName === "otp_suspended") smsAlert("name", `DevSMS отклонил название «${devsmsServiceName()}» (${codeName}) — поменяйте DEVSMS_SERVICE_NAME`);
+  else if (status === 422) smsAlert("failed", `DevSMS не принял запрос (422 ${codeName}: ${why.slice(0, 120)})`);
   else if (status === 403) smsAlert("blocked", `DevSMS отказал (403 ${codeName}) — проверьте аккаунт в devsms.uz`);
   else smsAlert("failed", `DevSMS: ${status} ${codeName}`.trim());
   throw new Error(`DevSMS: отправка не удалась (${status} ${codeName} ${why})`.trim());

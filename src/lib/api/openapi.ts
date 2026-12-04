@@ -57,6 +57,8 @@ const shopSchemas = {
     ordersDisabled: { ...bool, description: "Поставщик временно не принимает заказы" },
     minOrderTotal: { ...numNull, description: "Минимальная сумма заказа" },
     deliveryDates: { type: ["array", "null"], items: { type: "string", format: "date" }, description: "Если не null — дату доставки выбирают только из этого списка" },
+    deliveryWeekdays: { type: "array", items: { type: "integer", minimum: 1, maximum: 7 }, description: "Дни доставки в район магазина: 1 — понедельник … 7 — воскресенье; пустой список — каждый день" },
+    orderCutoffHour: { type: ["integer", "null"], description: "Приём заказов до этого часа (Ташкент): позже — доставка на день позже; null — без ограничения" },
     updatedAt: dateTime,
   }),
   Unit: obj({
@@ -78,6 +80,7 @@ const shopSchemas = {
     brand: strNull,
     description: strNull,
     sku: strNull,
+    weightKg: { ...numNull, description: "Вес, кг" },
     attributes: arr(obj({ name: str, value: str })),
     photos: arr(str, "Пути к файлам от корня сайта (/files/…)"),
     allowReplacement: bool,
@@ -109,6 +112,7 @@ const shopSchemas = {
   Cart: obj({
     supplierId: str,
     supplierName: str,
+    supplierLogo: { ...strNull, description: "Логотип поставщика (/files/…)" },
     updatedAt: dateTime,
     items: arr(ref("CartItem")),
     total: numT,
@@ -136,6 +140,7 @@ const shopSchemas = {
     closed: bool,
     supplierId: str,
     supplierName: str,
+    supplierLogo: { ...strNull, description: "Логотип поставщика (/files/…)" },
     total: numT,
     itemsCount: { type: "integer" },
     paymentMethod: { type: ["string", "null"], enum: ["CASH", "CARD", "TRANSFER", null] },
@@ -194,6 +199,7 @@ const shopSchemas = {
   DebtAccount: obj({
     supplierId: str,
     supplierName: str,
+    supplierLogo: { ...strNull, description: "Логотип поставщика (/files/…)" },
     balance: { ...numT, description: "> 0 — долг магазина, < 0 — переплата" },
     creditAllowed: bool,
     creditLimit: numNull,
@@ -588,6 +594,7 @@ const supplierOrderBase = {
   total: numT,
   itemsCount: { type: "integer" },
   paymentMethod: money,
+  comment: { ...strNull, description: "Комментарий магазина к заказу" },
   deliveryDate: dayNull,
   placedAt: dateTimeNull,
   updatedAt: dateTime,
@@ -602,7 +609,7 @@ const supplierSchemas = {
   }),
   SupplierOrder: obj({
     ...supplierOrderBase,
-    comment: strNull,
+    commissionRate: { ...numNull, description: "Комиссия платформы, % (ставка на момент оформления); null — не начислялась" },
     deliveryAddress: str,
     deliveryLat: numNull,
     deliveryLng: numNull,
@@ -884,7 +891,7 @@ export const openapi = {
   openapi: "3.1.0",
   info: {
     title: "OptoLink mobile API",
-    version: "1.5.0",
+    version: "1.6.0",
     description:
       "API для мобильного приложения OptoLink. Все ответы — JSON. Ошибка: { error: { code, message, fields? } }, " +
       "code — постоянный машинный код, message — текст для человека на языке запроса (?lang=ru|uz или Accept-Language). " +
@@ -927,8 +934,10 @@ export const openapi = {
               mustChangePassword: { type: "boolean", description: "true — сначала POST /me/password" },
               pushEnabled: { type: "boolean" },
               telegramLinked: { type: "boolean" },
+              createdAt: { type: "string", format: "date-time", description: "Дата регистрации" },
             },
           },
+          unreadNotifications: { type: "integer", description: "Непрочитанные уведомления — число на колокольчике" },
           section: {
             type: "string",
             enum: ["admin", "supplier", "courier", "shop", "none"],
@@ -943,6 +952,7 @@ export const openapi = {
                 name: { type: "string" },
                 status: { type: "string", enum: ["NEW", "VERIFIED", "FAILED_CHECK"] },
                 role: { type: "string", enum: ["OWNER", "STAFF"] },
+                territory: { type: "object", description: "Район или город магазина", properties: { id: { type: "string" }, name: { type: "string" } } },
                 active: { type: "boolean" },
               },
             },
@@ -954,6 +964,7 @@ export const openapi = {
               properties: {
                 id: { type: "string" },
                 name: { type: "string" },
+                logo: { type: ["string", "null"], description: "Логотип (/files/…)" },
                 status: { type: "string", enum: ["PENDING", "NEEDS_INFO", "ACTIVE", "REJECTED", "BLOCKED"] },
                 role: { type: "string", enum: ["OWNER", "ADMIN", "COURIER"] },
                 delivers: { type: "boolean" },

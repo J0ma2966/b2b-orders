@@ -32,7 +32,7 @@ export async function memberships(auth: { user: { id: string }; session: { activ
   const [shops, suppliers] = await Promise.all([
     db.shopMember.findMany({
       where: { userId: auth.user.id, isActive: true },
-      include: { shop: true },
+      include: { shop: { include: { territory: { select: { id: true, name: true } } } } },
       orderBy: { createdAt: "asc" },
     }),
     db.supplierMember.findMany({
