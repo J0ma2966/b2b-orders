@@ -467,4 +467,154 @@ export const supplierMorePaths = {
       responses: { 200: ok(obj({ done: bool, plan: ref("ImportPlan") })), ...errors(400, 401, 403, 409, 422) },
     },
   },
+  "/supplier/units/{id}/link": {
+    put: {
+      summary: "Поставщик: связь «коробка = N штук»",
+      description: "Остаток ведётся в базовой единице того же товара, эта единица продаётся из него. baseUnitId: null — убрать связь. Запрос задаёт итог.",
+      security: auth,
+      parameters: [pathParam("id")],
+      requestBody: body({ type: "object", required: ["baseUnitId"], properties: { baseUnitId: strNull, ratio: { ...numNull, description: "Сколько базовых единиц в одной этой" } } }),
+      responses: { 200: ok(obj({ changed: bool, product: {} })), ...errors(400, 401, 403, 404, 422) },
+    },
+  },
+  "/supplier/home": {
+    get: {
+      summary: "Поставщик: главная",
+      description: "Выручка за сегодня и к вчера, заказы по статусам, долги магазинов, «Сделать сейчас» (todo: key, label, count, urgent). До одобрения поставщика — application со статусом заявки; доступно и неактивному поставщику.",
+      security: auth,
+      responses: {
+        200: ok(
+          obj({
+            supplier: obj({ id: str, name: str, logo: strNull, status: str, statusText: str }),
+            me: obj({ fullName: str, role: str, roleText: str, delivers: bool }),
+            application: {
+              type: ["object", "null"],
+              properties: { status: str, statusText: str, moderationComment: strNull, canResubmit: bool, history: arr(obj({ from: strNull, to: str, toText: str, comment: strNull, at: dateTime })) },
+            },
+            revenue: obj({ today: numT, ordersToday: int, yesterday: numT, changePercent: intNull }),
+            orders: obj({ byStatus: counts, inWork: int }),
+            debts: {},
+            team: obj({ admins: int, couriers: int }),
+            territories: int,
+            todo: arr(
+              obj({
+                key: { type: "string", enum: ["placed", "problems", "cancelRequests", "overdueDebts", "ready", "myDeliveries", "replacements", "lowStock", "overdueCommission"] },
+                label: str,
+                count: int,
+                urgent: bool,
+              }),
+            ),
+          }),
+        ),
+        ...errors(401, 403),
+      },
+    },
+  },
+  "/supplier/application/resubmit": {
+    post: {
+      summary: "Поставщик: отправить заявку на проверку повторно",
+      description: "После «Нужны сведения» или отказа: сначала исправьте профиль (PUT /supplier/profile), затем отправьте. Ответ — как GET /supplier/home.",
+      security: auth,
+      responses: { 200: ok({}), ...errors(401, 403, 422) },
+    },
+  },
+  "/supplier/delivery": {
+    get: {
+      summary: "Поставщик: режим доставки",
+      description: "selfDelivery — развожу ли я сам (переключается PUT /supplier/team/{memberId} { delivers }), мои доставки, кто развозит и сколько у кого в работе.",
+      security: auth,
+      responses: {
+        200: ok(
+          obj({
+            memberId: str,
+            selfDelivery: bool,
+            mine: { type: ["object", "null"], properties: { assigned: int, inTransit: int, problems: int, replacements: int } },
+            readyToAssign: int,
+            deliverers: arr(obj({ memberId: str, userId: str, name: str, role: str, roleText: str, me: bool, activeOrders: int })),
+          }),
+        ),
+        ...errors(401, 403),
+      },
+    },
+  },
+  "/supplier/documents/picking": {
+    get: {
+      summary: "Поставщик: лист сборки",
+      description: "Товар → сколько всего → по каким магазинам. ?ids= — отмеченные заказы через запятую, иначе все к сборке (принят … назначен доставщик).",
+      security: auth,
+      parameters: [queryParam("ids", "id заказов через запятую"), queryParam("date", "День доставки", day), queryParam("courier", "id доставщика")],
+      responses: {
+        200: ok(
+          obj({
+            date: { ...day, type: ["string", "null"] },
+            courierId: strNull,
+            orders: arr(obj({ id: str, number: int, shopName: str, status: str, statusText: str })),
+            lines: arr(obj({ name: str, unitLabel: str, total: numT, byShop: arr(obj({ orderNumber: int, shopName: str, qty: numT, bonus: bool })) })),
+          }),
+        ),
+        ...errors(400, 401, 403),
+      },
+    },
+  },
+  "/supplier/documents/shipping": {
+    get: {
+      summary: "Поставщик: накладные на отгрузку",
+      description: "По одной на заказ. Параметры как у листа сборки. paymentRequired — сколько получить при доставке сверх доступного кредита.",
+      security: auth,
+      parameters: [queryParam("ids", "id заказов через запятую"), queryParam("date", "День доставки", day), queryParam("courier", "id доставщика")],
+      responses: { 200: ok(obj({ supplier: obj({ name: str, inn: str, phone: str, address: str }), invoices: arr({ type: "object" }) })), ...errors(400, 401, 403) },
+    },
+  },
+  "/me/settings": {
+    put: {
+      summary: "Настройки уведомлений",
+      description: "pushEnabled — push на телефоны, telegramNotify — уведомления в чат Telegram-бота. Ответ — как GET /me.",
+      security: auth,
+      requestBody: body({ type: "object", properties: { pushEnabled: bool, telegramNotify: bool } }),
+      responses: { 200: ok({}), ...errors(400, 401) },
+    },
+  },
+  "/me/telegram": {
+    post: {
+      summary: "Привязать Telegram",
+      description: "Одноразовая ссылка на бота: человек открывает её и делится номером — чат привязывается (вход по коду и уведомления). 503, если бот не настроен.",
+      security: auth,
+      responses: { 200: ok(obj({ url: str })), 503: { description: "telegram_not_configured, telegram_unavailable", content: { "application/json": { schema: error } } }, ...errors(401) },
+    },
+    delete: {
+      summary: "Отвязать Telegram",
+      security: auth,
+      responses: { 200: ok({}), ...errors(401) },
+    },
+  },
+  "/me/delete": {
+    post: {
+      summary: "Удалить свой аккаунт",
+      description: "Пароль и confirm: true. Имя, телефон, пароль, сессии и уведомления удаляются сразу; заказы и долги остаются у организаций без имени и телефона. Токен перестаёт работать.",
+      security: auth,
+      requestBody: body({ type: "object", required: ["password", "confirm"], properties: { password: str, confirm: { type: "boolean", const: true } } }),
+      responses: { 200: ok(obj({ deleted: bool })), ...errors(400, 401, 403) },
+    },
+  },
+  "/legal/privacy": {
+    get: {
+      summary: "Политика конфиденциальности",
+      description: "Без входа. Тот же текст, что на странице /privacy, блоками: heading, paragraph, list. ?lang=ru|uz.",
+      parameters: [queryParam("lang", "ru или uz")],
+      responses: {
+        200: ok(
+          obj({
+            locale: str,
+            title: str,
+            updated: str,
+            operator: str,
+            contact: obj({ email: str, phone: strNull }),
+            url: str,
+            accountDeletionUrl: str,
+            blocks: arr(obj({ type: { type: "string", enum: ["heading", "paragraph", "list"] }, text: str, items: arr(str) })),
+          }),
+        ),
+      },
+    },
+  },
 };

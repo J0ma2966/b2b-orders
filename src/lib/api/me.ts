@@ -35,6 +35,8 @@ export async function buildMe(auth: { user: User; session: { activeShopId: strin
       mustChangePassword: u.mustChangePassword,
       pushEnabled: u.pushEnabled,
       telegramLinked: !!u.telegramChatId,
+      // Уведомления о заказах и оплатах в чат Telegram-бота (если чат привязан)
+      telegramNotify: u.telegramNotify,
       // Дата регистрации — «Зарегистрирован» в профиле
       createdAt: u.createdAt.toISOString(),
     },

@@ -8,7 +8,7 @@ import { profileView } from "@/lib/api/supplier-more";
 
 // Профиль компании и условия заказа (как страница «Профиль компании» на сайте)
 export const GET = api(async (req) => {
-  const ctx = await supplierAuth(req);
+  const ctx = await supplierAuth(req, { allowInactive: true });
   return json({ profile: await profileView(ctx, ctx.supplier, tOf(req)) });
 });
 
@@ -50,7 +50,7 @@ const schema = z
 // Изменить профиль и условия заказа. ИНН здесь не меняется (только администратор платформы),
 // логотип — PUT /supplier/profile/logo. Запрос задаёт итог, его можно повторять.
 export const PUT = api(async (req) => {
-  const ctx = await supplierAuth(req);
+  const ctx = await supplierAuth(req, { allowInactive: true });
   const body = await readBody(req, schema);
   const s = ctx.supplier;
   const actor = { role: ctx.membership.role, supplier: s };

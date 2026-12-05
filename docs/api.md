@@ -418,7 +418,39 @@ Idempotency-Key: 6f1c…
 товар второй раз). Сервер проверяет строки заново. Снижение цены на 30% и больше (`drop: true`)
 уходит на проверку администратору, как на сайте.
 
-После этого на сайте остаётся только связь «коробка = N штук».
+### Всё приложение без сайта (OpenAPI 1.9.0)
+
+| Метод и адрес | Назначение |
+| --- | --- |
+| `PUT /supplier/units/{id}/link` | связь «коробка = N штук»: `{baseUnitId, ratio}`, `baseUnitId: null` — убрать |
+| `GET /supplier/home` | главная: выручка сегодня и к вчера, заказы по статусам, долги, «Сделать сейчас» (`todo`) |
+| `POST /supplier/application/resubmit` | повторно отправить заявку на проверку |
+| `GET /supplier/delivery` | режим доставки: развожу ли я сам, кто развозит, у кого сколько в работе |
+| `GET /supplier/documents/picking` | лист сборки (`?ids=`, `?date=`, `?courier=`) |
+| `GET /supplier/documents/shipping` | накладные на отгрузку, по одной на заказ |
+| `PUT /me/settings` | `{pushEnabled, telegramNotify}` — уведомления |
+| `POST`, `DELETE /me/telegram` | ссылка для привязки Telegram-бота; отвязать |
+| `POST /me/delete` | удалить свой аккаунт: `{password, confirm: true}` |
+| `GET /legal/privacy` | политика конфиденциальности блоками (без входа, `?lang=`) |
+
+**Заявка поставщика.** До одобрения работают только `GET /supplier/home` (в нём `application`:
+статус, комментарий администратора, история, `canResubmit`), `GET`/`PUT /supplier/profile`,
+`PUT /supplier/profile/logo` и `POST /supplier/application/resubmit`. Остальное — `403 supplier_inactive`.
+
+**«Сделать сейчас».** `todo[].key`: `placed` → заказы `PLACED`, `problems` → `DELIVERY_PROBLEM`,
+`cancelRequests` → `NEEDS_CONFIRMATION`, `overdueDebts` → магазины `?filter=overdue`, `ready` → `READY`,
+`myDeliveries` → раздел доставщика, `replacements` → замены `NEW`, `lowStock` → склад «мало»,
+`overdueCommission` → комиссия.
+
+**Чек.** Отдельного запроса нет: накладная (`GET /shop/orders/{id}/invoice`) содержит и поля чека —
+`payment.paidToDebt`, `payment.overpaid`, `shopBalance`, `qrUsedAt`.
+
+**Точки магазина.** Список и выбор — `GET /me` (`shops[]`) и `PUT /me/context`; новая точка —
+`POST /auth/register/shop` с заголовком `Authorization`; данные точки — `GET`/`PUT /shop/profile`.
+Удаления точки нет и на сайте (магазин блокирует только администратор платформы).
+
+После этого все разделы сайта для магазина, поставщика и доставщика есть в API. На сайте остаются
+только кабинет супер-администратора и печать (приложение рисует документы само из JSON).
 
 ## Регистрация (готово)
 

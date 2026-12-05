@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { diffFields, writeAudit } from "@/lib/audit";
 import { OrderError } from "@/lib/orders";
 import { actorRoleTag, delivererWhere } from "@/lib/supplier-roles";
+import { notifySuperAdmins } from "@/lib/notify";
+import { supplierTransition } from "@/lib/statuses";
 
 // Настройки компании поставщика: профиль, условия заказа, территория доставки, дни доставки.
 // Общие для сайта (src/app/supplier/actions.ts) и мобильного API (/api/v1/supplier/...).
@@ -110,4 +112,24 @@ export async function saveTerritoryTerms(actor: Actor, input: TerritoryTerms[]) 
   await db.$transaction(updates);
   await writeAudit({ entity: "Supplier", entityId: supplierId, action: "territory.terms", actorRole: actorRoleTag(actor.role), supplierId, changes });
   return updates.length;
+}
+
+// Повторная отправка заявки на проверку после запроса сведений или отказа. false — сейчас нельзя.
+export async function resubmitSupplier(actor: Actor, userId: string | null) {
+  const s = actor.supplier;
+  const to = supplierTransition("resubmit", s.status);
+  if (!to) return false;
+  await db.$transaction(async (tx) => {
+    await tx.supplier.update({ where: { id: s.id }, data: { status: to } });
+    await tx.supplierStatusHistory.create({ data: { supplierId: s.id, fromStatus: s.status, toStatus: to, comment: "Заявка отправлена повторно", userId } });
+    await writeAudit(
+      { entity: "Supplier", entityId: s.id, action: "moderation.resubmit", actorRole: actorRoleTag(actor.role), supplierId: s.id, changes: [{ field: "status", old: s.status, new: to }] },
+      tx,
+    );
+    await notifySuperAdmins(
+      { type: "supplier.application", title: "Поставщик повторно отправил заявку", body: s.legalName, link: `/admin/suppliers/${s.id}`, entity: "Supplier", entityId: s.id },
+      tx,
+    );
+  });
+  return true;
 }
