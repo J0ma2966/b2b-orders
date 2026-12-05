@@ -17,6 +17,7 @@ import '../shop/notifications_screen.dart';
 import '../ui/common.dart';
 import '../ui/format.dart';
 import '../ui/widgets.dart';
+import 'office_screens.dart';
 import 'supplier_data.dart';
 import 'supplier_shell.dart';
 import 'ui.dart';
@@ -37,6 +38,7 @@ class MoreTab extends StatelessWidget {
     final base = context.read<ApiClient>().baseUrl;
     void site(String path) => launchUrl(Uri.parse('$base$path'), mode: LaunchMode.externalApplication);
     final delivers = sup?['delivers'] == true || sup?['isDeliverer'] == true;
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
     void cash() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashOfficeScreen()));
     void deliveries() {
       context.read<CourierData>().sync();
@@ -108,20 +110,20 @@ class MoreTab extends StatelessWidget {
       _group(l.t('Товары')),
       _menu([
         _item(LucideIcons.package, l.t('Каталог'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CatalogScreen()))),
-        _item(LucideIcons.gift, l.t('Бонусы'), () => site('/supplier/bonuses')),
+        _item(LucideIcons.gift, l.t('Бонусы'), () => go(const BonusesScreen())),
         _item(LucideIcons.repeat2, l.t('Замены'), () => site('/supplier/replacements')),
         _item(LucideIcons.undo2, l.t('Возвращённые товары'), () => site('/supplier/returned')),
       ]),
       _group(l.t('Деньги')),
       _menu([
         _item(LucideIcons.banknote, l.t('Касса доставщиков'), cash),
-        _item(LucideIcons.chartLine, l.t('Отчёты'), () => site('/supplier/reports')),
+        _item(LucideIcons.chartLine, l.t('Отчёты'), () => go(const ReportsScreen())),
         _item(LucideIcons.percent, l.t('Комиссия платформы'), () => site('/supplier/commission')),
       ]),
       _group(l.t('Компания')),
       _menu([
         _item(LucideIcons.building, l.t('Профиль'), () => site('/supplier/profile')),
-        _item(LucideIcons.users, l.t('Сотрудники и доставщики'), () => site('/supplier/team')),
+        _item(LucideIcons.users, l.t('Сотрудники и доставщики'), () => go(const TeamScreen())),
         _item(LucideIcons.map, l.t('Территория доставки'), () => site('/supplier/territory')),
         _item(LucideIcons.map, l.t('Карта'), () => site('/supplier/map')),
         _item(LucideIcons.receiptText, l.t('Журнал действий'), () => site('/supplier/audit')),
