@@ -81,7 +81,9 @@ describe.skipIf(!enabled)("бот программы: подключение и 
     const chat = `7${tag}2`;
     const u = await user();
     await handleAppBotUpdate(msg(chat, { text: "/start" }));
-    expect(from(APP, chat).at(-1)?.body.reply_markup?.keyboard).toBeTruthy();
+    expect(from(APP, chat).at(-2)?.body.reply_markup?.keyboard).toBeTruthy();
+    // Кнопка, открывающая сайт, — сразу, ещё до подключения номера
+    expect(button(from(APP, chat).at(-1))?.web_app?.url).toBe("https://optolink.uz/");
     expect((await get(u.id)).telegramAppChatId).toBeNull();
 
     await handleAppBotUpdate(msg(chat, { contact: { phone_number: u.phone.replace(/\D/g, ""), user_id: 1 } }));
@@ -97,7 +99,8 @@ describe.skipIf(!enabled)("бот программы: подключение и 
   it("незарегистрированный номер не подключается", async () => {
     const chat = `7${tag}3`;
     await handleAppBotUpdate(msg(chat, { contact: { phone_number: "998970000001", user_id: Number(chat) } }));
-    expect(from(APP, chat).at(-1)?.body.text).toContain("не зарегистрирован");
+    expect(from(APP, chat).at(-2)?.body.text).toContain("не зарегистрирован");
+    expect(button(from(APP, chat).at(-1))?.web_app?.url).toBe("https://optolink.uz/");
     expect(await db.user.count({ where: { telegramAppChatId: chat } })).toBe(0);
   });
 
