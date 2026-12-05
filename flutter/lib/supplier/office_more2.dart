@@ -229,7 +229,7 @@ class _PickingScreenState extends State<PickingScreen> with _Loader {
                         const SizedBox(height: 4),
                         for (final b in _list(x['byShop']))
                           Text(
-                            '№${b['orderNumber']} ${b['shopName']} — ${qty((b['qty'] as num?) ?? 0)}${((b['bonus'] as num?) ?? 0) > 0 ? ' (+${qty(b['bonus'] as num)} ${l.t('бонус')})' : ''}',
+                            '№${b['orderNumber']} ${b['shopName']} — ${qty((b['qty'] as num?) ?? 0)}${b['bonus'] == true ? ' · ${l.t('бонус')}' : ''}',
                             style: const TextStyle(color: G.g600, fontSize: 13, height: 1.4),
                           ),
                       ]),
