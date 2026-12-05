@@ -153,6 +153,10 @@ if grep -qE '^TELEGRAM_LOGIN_BOT_TOKEN="?[0-9]+:' "$APP_DIR/.env"; then
   (cd "$APP_DIR" && sudo -u b2b npm run --silent telegram:login) \
     || echo "! Бот входа не переключился. Повторите: cd $APP_DIR && sudo -u b2b npm run telegram:login" >&2
 fi
+if grep -qE '^TELEGRAM_APP_BOT_TOKEN="?[0-9]+:' "$APP_DIR/.env"; then
+  (cd "$APP_DIR" && sudo -u b2b npm run --silent telegram:app) \
+    || echo "! Бот программы не переключился. Повторите: cd $APP_DIR && sudo -u b2b npm run telegram:app" >&2
+fi
 systemctl restart b2b-orders
 
 echo

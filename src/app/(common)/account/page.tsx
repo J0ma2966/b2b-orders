@@ -12,8 +12,9 @@ import { vapidPublicKey } from "@/lib/push";
 import { nativePushConfigured } from "@/lib/native-push";
 import { canResetWithoutCurrent } from "@/lib/auth/session";
 import { codeChannels } from "@/lib/login-code";
-import { TelegramLinkCard } from "./telegram-link";
-import { telegramNotifyConfigured } from "@/lib/telegram-notify";
+import { TelegramAppCard, TelegramLinkCard } from "./telegram-link";
+import { telegramNotifyBot } from "@/lib/telegram-notify";
+import { appBotUrl } from "@/lib/telegram-app-bot";
 
 export default async function AccountPage() {
   const [auth, t] = await Promise.all([requireAuth(), getT()]);
@@ -22,6 +23,9 @@ export default async function AccountPage() {
     db.deviceToken.count({ where: { userId: auth.realUser.id } }),
   ]);
   const devices = web + apps;
+  // Отдельный бот программы для уведомлений (если настроен); без ответа Telegram карточку не показываем
+  const notifyBot = telegramNotifyBot();
+  const appUrl = notifyBot === "app" ? await appBotUrl().catch(() => null) : null;
   // У магазина данные точки правятся здесь, в «Настройках», а не на странице профиля (защита от случайных правок)
   const shopCtx = (await homePathFor(auth)) === "/shop" ? await getShopContext() : null;
   const shop = shopCtx?.shop;
@@ -71,10 +75,16 @@ export default async function AccountPage() {
             <PasswordForm needCurrent={!canResetWithoutCurrent(auth.session)} />
           </Card>
         )}
+        {!auth.isImpersonating && notifyBot === "app" && appUrl && (
+          <Card>
+            <h2 className="mb-3 font-semibold">{t("Уведомления в Telegram")}</h2>
+            <TelegramAppCard linked={!!auth.realUser.telegramAppChatId} notify={auth.realUser.telegramNotify} url={appUrl} />
+          </Card>
+        )}
         {!auth.isImpersonating && codeChannels().telegram === "bot" && (
           <Card>
-            <h2 className="mb-3 font-semibold">{t(telegramNotifyConfigured() ? "Telegram: коды и уведомления" : "Telegram для кодов входа")}</h2>
-            <TelegramLinkCard linked={!!auth.realUser.telegramChatId} notify={auth.realUser.telegramNotify} notifyAvailable={telegramNotifyConfigured()} />
+            <h2 className="mb-3 font-semibold">{t(notifyBot === "login" ? "Telegram: коды и уведомления" : "Telegram для кодов входа")}</h2>
+            <TelegramLinkCard linked={!!auth.realUser.telegramChatId} notify={auth.realUser.telegramNotify} notifyAvailable={notifyBot === "login"} />
           </Card>
         )}
         <Card>

@@ -58,6 +58,11 @@ export type TgUpdate = {
     text?: string;
     contact?: { phone_number?: string; user_id?: number | string };
   };
+  // Человек остановил или удалил бота (status "kicked") — уведомления ему больше не доходят
+  my_chat_member?: {
+    chat?: { id?: number | string; type?: string };
+    new_chat_member?: { status?: string };
+  };
 };
 
 export type ParsedTgMessage =

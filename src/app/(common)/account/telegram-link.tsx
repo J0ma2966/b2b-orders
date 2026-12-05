@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Alert, Badge, Button } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
-import { setTelegramNotifyAction, telegramLinkAction, telegramUnlinkAction } from "./telegram-actions";
+import { setTelegramNotifyAction, telegramAppUnlinkAction, telegramLinkAction, telegramUnlinkAction } from "./telegram-actions";
 
 export function TelegramLinkCard({ linked, notify, notifyAvailable }: { linked: boolean; notify: boolean; notifyAvailable: boolean }) {
   const t = useT();
@@ -54,6 +54,46 @@ export function TelegramLinkCard({ linked, notify, notifyAvailable }: { linked: 
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Отдельный бот программы: OptoLink внутри Telegram и уведомления о заказах и оплатах
+export function TelegramAppCard({ linked, notify, url }: { linked: boolean; notify: boolean; url: string }) {
+  const t = useT();
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-gray-600">
+        {t("Уведомления о заказах и оплатах приходят от нашего бота OptoLink в Telegram. Кнопка «OptoLink» в боте открывает платформу прямо в Telegram — удобно на iPhone.")}
+      </p>
+      <div>{linked ? <Badge color="green">Подключён</Badge> : <Badge>Не подключён</Badge>}</div>
+      {linked && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={notify} disabled={pending} onChange={(e) => start(() => setTelegramNotifyAction(e.target.checked))} />
+          {t("Присылать уведомления в Telegram")}
+        </label>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={
+            linked
+              ? "inline-flex min-h-11 items-center rounded-xl border border-gray-300 px-4 py-2.5 font-medium hover:bg-gray-50"
+              : "inline-flex min-h-11 items-center rounded-xl bg-brand-600 px-4 py-2.5 font-medium text-on-brand hover:bg-brand-700"
+          }
+        >
+          {t("Открыть бота в Telegram")}
+        </a>
+        {linked && (
+          <Button variant="ghost" className="text-red-600" disabled={pending} onClick={() => start(() => telegramAppUnlinkAction())}>
+            Отключить
+          </Button>
+        )}
+      </div>
+      {!linked && <p className="text-xs text-gray-500">{t("В боте нажмите «Старт», а если попросит — «Поделиться номером».")}</p>}
     </div>
   );
 }

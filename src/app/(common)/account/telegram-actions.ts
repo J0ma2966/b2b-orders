@@ -32,3 +32,11 @@ export async function setTelegramNotifyAction(enabled: boolean) {
   await db.user.update({ where: { id: auth.realUser.id }, data: { telegramNotify: enabled } });
   revalidatePath("/account");
 }
+
+// Отключить бот программы (уведомления и сайт в Telegram); подключить снова — «Старт» в боте
+export async function telegramAppUnlinkAction() {
+  const auth = await requireAuth();
+  if (auth.isImpersonating) return;
+  await db.user.update({ where: { id: auth.realUser.id }, data: { telegramAppChatId: null } });
+  revalidatePath("/account");
+}

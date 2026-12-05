@@ -587,6 +587,20 @@ export const supplierMorePaths = {
       responses: { 200: ok({}), ...errors(401) },
     },
   },
+  "/me/telegram-app": {
+    get: {
+      summary: "Бот программы в Telegram",
+      description: "Ссылка на отдельный бот OptoLink (уведомления о заказах и платформа внутри Telegram). Человек нажимает «Старт»: если этот Telegram уже подключён к боту кодов — чат привязывается сразу, иначе бот просит «Поделиться номером». url = null — бот не настроен (тогда уведомления идут через бот кодов, /me/telegram).",
+      security: auth,
+      responses: { 200: ok(obj({ url: { type: "string", nullable: true }, linked: bool })), 503: { description: "telegram_unavailable", content: { "application/json": { schema: error } } }, ...errors(401) },
+    },
+    delete: {
+      summary: "Отключить бот программы",
+      description: "Ответ — как GET /me.",
+      security: auth,
+      responses: { 200: ok({}), ...errors(401) },
+    },
+  },
   "/me/delete": {
     post: {
       summary: "Удалить свой аккаунт",

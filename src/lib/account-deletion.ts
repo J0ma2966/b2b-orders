@@ -78,6 +78,7 @@ export async function deleteUserAccount(userId: string) {
         pushEnabled: false,
         mustChangePassword: false,
         telegramChatId: null,
+        telegramAppChatId: null,
       },
     });
     return { alreadyDeleted: false as const, ...impact };

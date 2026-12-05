@@ -936,6 +936,7 @@ export const openapi = {
               pushEnabled: { type: "boolean" },
               telegramLinked: { type: "boolean" },
               telegramNotify: { type: "boolean", description: "Уведомления о заказах и оплатах в чат Telegram-бота" },
+              telegramAppLinked: { type: "boolean", description: "Подключён бот программы (уведомления и OptoLink в Telegram), см. /me/telegram-app" },
               createdAt: { type: "string", format: "date-time", description: "Дата регистрации" },
             },
           },

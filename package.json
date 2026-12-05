@@ -16,6 +16,7 @@
     "postinstall": "prisma generate",
     "push:setup": "node scripts/push-setup.mjs",
     "telegram:login": "node scripts/telegram-login.mjs",
+    "telegram:app": "node scripts/telegram-app.mjs",
     "sms:test": "node scripts/sms-test.mjs",
     "mobile:sync": "node scripts/mobile-prepare.mjs && cap sync",
     "mobile:android": "npm run mobile:sync -- android && cap open android",
