@@ -7,6 +7,7 @@ import { formatQty, unitName } from "@/lib/catalog";
 import { MOVEMENT_LABEL } from "@/lib/stock-core";
 import { getT } from "@/lib/i18n/server";
 import { ThresholdForm } from "./threshold-form";
+import { StockTiles } from "@/components/supplier/stock-tiles";
 
 // Журнал складских операций по единице товара (ТЗ п. 20)
 export default async function StockJournalPage({ params }: PageProps<"/supplier/stock/[unitId]">) {
@@ -43,9 +44,9 @@ export default async function StockJournalPage({ params }: PageProps<"/supplier/
         subtitle={<Link href={`/supplier/catalog/${unit.productId}`} className="text-brand-600">{t("← К товару")}</Link>}
       />
       <Card className="mb-4">
-        <p className="mb-3 text-sm">
-          {t("Доступно {qty}", { qty: formatQty(Number(unit.physicalQty) - Number(unit.reservedQty)) })} · {t("на складе {qty}", { qty: formatQty(unit.physicalQty) })} · {t("в резерве {qty}", { qty: formatQty(unit.reservedQty) })}
-        </p>
+        <div className="mb-4">
+          <StockTiles physical={unit.physicalQty} reserved={unit.reservedQty} threshold={unit.lowStockThreshold} t={t} big />
+        </div>
         <ThresholdForm unitId={unit.id} current={unit.lowStockThreshold?.toString() ?? ""} />
       </Card>
       <Card className="overflow-x-auto p-0 sm:p-0">
