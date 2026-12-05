@@ -6,17 +6,18 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/api.dart';
 import '../core/connection.dart';
 import '../core/phone.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../ui/common.dart';
 import '../ui/format.dart';
+import '../ui/invoice_screen.dart';
 import '../ui/offline_bar.dart';
 import '../ui/widgets.dart';
 import 'shop_data.dart';
 import 'cart_screen.dart';
+import 'replacement_new_screen.dart';
 import 'supplier_screen.dart';
 
 /// Заказ целиком. Сохраняется на телефоне: без связи открывается вместе с QR для доставщика.
@@ -73,8 +74,6 @@ class _OrderScreenState extends State<OrderScreen> {
     final status = '${o['status']}';
     final step = _stepOf[status];
     final received = const ['DELIVERED', 'COMPLETED', 'PARTIALLY_ACCEPTED'].contains(status);
-    final base = context.read<ApiClient>().baseUrl;
-    void site(String path) => launchUrl(Uri.parse('$base$path'), mode: LaunchMode.externalApplication);
     const pad = EdgeInsets.fromLTRB(16, 16, 16, 0);
     Widget alert(String text, {bool error = true}) => Padding(
           padding: pad,
@@ -195,9 +194,12 @@ class _OrderScreenState extends State<OrderScreen> {
             Padding(
               padding: pad,
               child: Wrap(spacing: 8, runSpacing: 8, children: [
-                link('🧾 ${l.t('Чек')}', () => site('/documents/orders/${widget.orderId}/receipt')),
-                link('📄 ${l.t('Накладная')}', () => site('/documents/orders/${widget.orderId}/invoice')),
-                link('🔁 ${l.t('Заявка на замену')}', () => site('/shop/replacements/new?order=${widget.orderId}')),
+                link('🧾 ${l.t('Чек')}', () => Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceScreen(orderId: widget.orderId, role: 'shop', receipt: true)))),
+                link('📄 ${l.t('Накладная')}', () => Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceScreen(orderId: widget.orderId, role: 'shop')))),
+                link('🔁 ${l.t('Заявка на замену')}', () async {
+                  final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => NewReplacementScreen(orderId: widget.orderId)));
+                  if (ok == true) unawaited(data.order(widget.orderId));
+                }),
               ]),
             ),
           if (o['closed'] == true && can['repeat'] == true)

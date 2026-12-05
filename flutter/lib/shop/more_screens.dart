@@ -10,6 +10,7 @@ import '../i18n.dart';
 import '../theme.dart';
 import '../ui/common.dart';
 import '../ui/format.dart';
+import '../ui/invoice_screen.dart';
 import '../ui/offline_bar.dart';
 import 'shop_data.dart';
 
@@ -378,7 +379,7 @@ class DocumentsScreen extends StatelessWidget {
     final data = context.watch<ShopData>();
     final l = context.watch<Lang>();
     final rows = data.orders.where((o) => const {'DELIVERED', 'COMPLETED', 'PARTIALLY_ACCEPTED'}.contains(o['status'])).toList();
-    Widget link(String t, String path) => InkWell(onTap: () => _openSite(context, path), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(t, style: const TextStyle(color: C.limeDark, fontSize: 14))));
+    Widget link(String t, String id, bool receipt) => InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceScreen(orderId: id, role: 'shop', receipt: receipt))), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(t, style: const TextStyle(color: C.limeDark, fontSize: 14))));
     return _SubPage(
       title: l.t('Документы'),
       onRefresh: data.syncOrders,
@@ -398,7 +399,7 @@ class DocumentsScreen extends StatelessWidget {
                     Text('№${o['number']} · ${o['supplierName']}', style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: _g900)),
                     Text('${dateShort(o['placedAt'] as String?, l.code)} · ${money((o['total'] as num?) ?? 0)} ${l.t('сум')}', style: const TextStyle(color: _g500, fontSize: 12, height: 1.5)),
                     const SizedBox(height: 2),
-                    Row(children: [link(l.t('Чек'), '/documents/orders/${o['id']}/receipt'), const SizedBox(width: 12), link(l.t('Накладная'), '/documents/orders/${o['id']}/invoice')]),
+                    Row(children: [link(l.t('Чек'), '${o['id']}', true), const SizedBox(width: 12), link(l.t('Накладная'), '${o['id']}', false)]),
                   ]),
                 ),
             ]),
