@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Package } from "lucide-react";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { PAGE_SIZE, Pagination, pageFrom } from "@/components/ui/pagination";
@@ -8,6 +9,8 @@ import { formatQty, unitName } from "@/lib/catalog";
 import type { Prisma } from "@/generated/prisma/client";
 import { getT } from "@/lib/i18n/server";
 import { lowStockUnitIds } from "@/lib/stock";
+import { fileUrl } from "@/lib/storage-url";
+import { StockTiles, availTone } from "@/components/supplier/stock-tiles";
 
 // Остатки: физический, резерв, доступный (ТЗ п. 18)
 export default async function StockPage({ searchParams }: PageProps<"/supplier/stock">) {
@@ -42,34 +45,50 @@ export default async function StockPage({ searchParams }: PageProps<"/supplier/s
         <EmptyState>{t("Нет товаров")}</EmptyState>
       ) : (
         <>
-        {/* Телефон: карточки без горизонтальной прокрутки */}
-        <Card className="divide-y divide-gray-100 p-0! sm:hidden">
+        {/* Телефон: карточка с фото товара, под ней три остатка разными цветами */}
+        <div className="space-y-3 sm:hidden">
           {units.map((u) => {
             const avail = Number(u.physicalQty) - Number(u.reservedQty);
+            const photo = fileUrl(u.product.photoPaths[0]);
+            const threshold = u.lowStockThreshold !== null && Number(u.lowStockThreshold) > 0 ? Number(u.lowStockThreshold) : null;
             return (
-              <Link key={u.id} href={`/supplier/stock/${u.id}`} className="flex items-center gap-3 px-4 py-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm">{u.product.name} <span className="text-gray-500">· {t(unitName(u))}</span></span>
-                  <span className="block text-xs text-gray-500">
-                    {u.baseUnit
-                      ? t("1 = {n} {unit}", { n: formatQty(u.baseQty!), unit: t(unitName(u.baseUnit)) })
-                      : `${t("Физический")} ${formatQty(u.physicalQty)} · ${t("Резерв")} ${formatQty(u.reservedQty)}`}
-                  </span>
-                  {!u.baseUnit && u.lowStockThreshold !== null && Number(u.lowStockThreshold) > 0 && (
-                    // Запас относительно порога: полоска заполнена при тройном пороге и больше
-                    <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden>
-                      <span className={`progress-fill block h-full rounded-full ${stockBar(avail, Number(u.lowStockThreshold))}`} style={{ width: `${Math.max(4, Math.min(100, Math.round((avail / (Number(u.lowStockThreshold) * 3)) * 100)))}%` }} />
+              <Link key={u.id} href={`/supplier/stock/${u.id}`} className="block rounded-2xl bg-surface p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_4px_14px_-4px_rgb(0_0_0/0.06)] ring-1 ring-gray-200/70">
+                <span className="flex items-center gap-3">
+                  {photo ? (
+                    <img src={photo} alt="" className="size-16 shrink-0 rounded-xl bg-white object-contain ring-1 ring-gray-200" />
+                  ) : (
+                    <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-gray-100 text-gray-400"><Package className="size-7" aria-hidden /></span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 block text-sm font-semibold leading-snug">{u.product.name}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-700">{t(unitName(u))}</span>
+                      {u.baseUnit && <span>{t("1 = {n} {unit}", { n: formatQty(u.baseQty!), unit: t(unitName(u.baseUnit)) })}</span>}
+                      {!u.baseUnit && threshold !== null && <span>{t("порог {qty}", { qty: formatQty(threshold) })}</span>}
                     </span>
+                  </span>
+                </span>
+                <span className="mt-3 block">
+                  {u.baseUnit ? (
+                    // Л4: остаток коробки ведётся в базовой единице — показываем только, сколько целых доступно
+                    <span className={`flex items-baseline justify-between rounded-xl px-3 py-2 ring-1 ${availTone(avail, null)}`}>
+                      <span className="text-xs font-medium">{t("Доступно")}</span>
+                      <span className="text-lg font-bold tabular-nums">{formatQty(avail)}</span>
+                    </span>
+                  ) : (
+                    <StockTiles physical={u.physicalQty} reserved={u.reservedQty} threshold={u.lowStockThreshold} t={t} />
                   )}
                 </span>
-                <span className={`shrink-0 text-right font-semibold tabular-nums ${stockTone(avail, u.lowStockThreshold)}`}>
-                  {formatQty(avail)}
-                  <span className="block text-[11px] font-normal text-gray-400">{u.lowStockThreshold !== null ? t("порог {qty}", { qty: formatQty(u.lowStockThreshold) }) : t("Доступно")}</span>
-                </span>
+                {!u.baseUnit && threshold !== null && (
+                  // Запас относительно порога: полоска заполнена при тройном пороге и больше
+                  <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden>
+                    <span className={`progress-fill block h-full rounded-full ${stockBar(avail, threshold)}`} style={{ width: `${Math.max(4, Math.min(100, Math.round((avail / (threshold * 3)) * 100)))}%` }} />
+                  </span>
+                )}
               </Link>
             );
           })}
-        </Card>
+        </div>
         <Card className="hidden overflow-x-auto p-0 sm:block sm:p-0">
           <table className="w-full min-w-[560px] text-sm">
             <thead className="border-b border-gray-200 text-left text-xs text-gray-500">
@@ -87,16 +106,25 @@ export default async function StockPage({ searchParams }: PageProps<"/supplier/s
                 return (
                   <tr key={u.id}>
                     <td className="px-4 py-2">
-                      <Link href={`/supplier/catalog/${u.productId}`} className="hover:underline">{u.product.name}</Link>
-                      <span className="text-gray-500"> · {t(unitName(u))}</span>
+                      <span className="flex items-center gap-3">
+                        {fileUrl(u.product.photoPaths[0]) ? (
+                          <img src={fileUrl(u.product.photoPaths[0])!} alt="" className="size-10 shrink-0 rounded-lg bg-white object-contain ring-1 ring-gray-200" />
+                        ) : (
+                          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-gray-100 text-gray-400"><Package className="size-5" aria-hidden /></span>
+                        )}
+                        <span>
+                          <Link href={`/supplier/catalog/${u.productId}`} className="hover:underline">{u.product.name}</Link>
+                          <span className="text-gray-500"> · {t(unitName(u))}</span>
+                        </span>
+                      </span>
                     </td>
                     {u.baseUnit ? (
                       // Л4: остаток этой единицы ведётся в базовой
                       <td colSpan={2} className="px-4 py-2 text-right text-xs text-gray-500">{t("1 = {n} {unit}", { n: formatQty(u.baseQty!), unit: t(unitName(u.baseUnit)) })}</td>
                     ) : (
                       <>
-                        <td className="px-4 py-2 text-right tabular-nums">{formatQty(u.physicalQty)}</td>
-                        <td className="px-4 py-2 text-right tabular-nums">{formatQty(u.reservedQty)}</td>
+                        <td className="px-4 py-2 text-right font-medium text-brand-700 tabular-nums">{formatQty(u.physicalQty)}</td>
+                        <td className="px-4 py-2 text-right font-medium text-sky-700 tabular-nums">{formatQty(u.reservedQty)}</td>
                       </>
                     )}
                     <td className={`px-4 py-2 text-right font-semibold tabular-nums ${stockTone(avail, u.lowStockThreshold)}`}>
@@ -120,7 +148,7 @@ export default async function StockPage({ searchParams }: PageProps<"/supplier/s
 }
 
 function stockTone(avail: number, threshold: unknown) {
-  return avail <= 0 ? "text-red-600" : threshold !== null && avail < Number(threshold) ? "text-yellow-700" : "";
+  return avail <= 0 ? "text-red-600" : threshold !== null && avail < Number(threshold) ? "text-yellow-700" : "text-emerald-700";
 }
 
 function stockBar(avail: number, threshold: number) {
