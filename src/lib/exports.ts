@@ -1,13 +1,14 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { ORDER_STATUS_LABEL, PAYMENT_LABEL } from "@/lib/order-core";
+import { ORDER_STATUS_LABEL, orderStatusFilter, PAYMENT_LABEL } from "@/lib/order-core";
+import { parsePeriod, periodRange } from "@/lib/report-core";
 import { DEBT_TYPE_LABEL } from "@/components/orders/debt-history";
 import { accountState } from "@/lib/accounts";
 import { REPLACEMENT_STATUS_LABEL } from "@/lib/replacement-core";
-import type { Report } from "@/lib/reports";
+import { buildReport, type Report } from "@/lib/reports";
 import type { T } from "@/lib/i18n/core";
-import type { Cell, Sheet } from "@/lib/xlsx";
+import { buildXlsx, type Cell, type Sheet } from "@/lib/xlsx";
 import { unitName } from "@/lib/catalog";
 import { IMPORT_COLUMNS } from "@/lib/catalog-import-core";
 
@@ -178,4 +179,41 @@ export async function catalogSheet(supplierId: string, t: T): Promise<Sheet> {
       ...products.flatMap((p) => p.units.map((u): Cell[] => [p.sku, p.name, p.category?.name, t(unitName(u)), n(u.price), null, p.brand, p.description])),
     ],
   };
+}
+
+// ───────────── Общие выгрузки для сайта (/api/export) и мобильного API (/api/v1/.../export) ─────────────
+
+export const SUPPLIER_EXPORTS = ["orders", "debts", "report", "catalog"] as const;
+export const SHOP_EXPORTS = ["orders", "debts"] as const;
+
+type ExportQuery = { status?: string; period?: string; from?: string; to?: string };
+
+function reportRange(q: ExportQuery) {
+  return periodRange(parsePeriod(q.period || undefined), new Date(), { from: q.from || undefined, to: q.to || undefined });
+}
+
+// Листы выгрузки поставщика; null — неизвестный вид
+export async function supplierExportSheets(supplierId: string, kind: string, q: ExportQuery, t: T): Promise<Sheet[] | null> {
+  if (kind === "orders") return [await ordersSheet({ status: orderStatusFilter(q.status || "all"), supplierId }, t, { shop: true })];
+  if (kind === "debts") return debtSheets({ supplierId }, t);
+  if (kind === "report") return reportSheets(await buildReport({ ...reportRange(q), supplierId }), t, false);
+  if (kind === "catalog") return [await catalogSheet(supplierId, t)];
+  return null;
+}
+
+export async function shopExportSheets(shopId: string, kind: string, q: ExportQuery, t: T): Promise<Sheet[] | null> {
+  if (kind === "orders") return [await ordersSheet({ status: orderStatusFilter(q.status || "all"), shopId }, t, { supplier: true })];
+  if (kind === "debts") return debtSheets({ shopId }, t);
+  return null;
+}
+
+export function xlsxResponse(kind: string, sheets: Sheet[]) {
+  const day = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
+  return new Response(new Uint8Array(buildXlsx(sheets)), {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${kind}-${day}.xlsx"`,
+      "Cache-Control": "no-store",
+    },
+  });
 }

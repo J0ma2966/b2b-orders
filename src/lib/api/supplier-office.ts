@@ -264,7 +264,19 @@ export async function invoiceView(orderId: string, owner: { supplierId?: string;
     recipient: { name: o.shop.name, inn: o.shop.inn, address: o.deliveryAddress, phone: o.contactPhone ?? o.shop.phone, contactName: o.contactName },
     lines,
     total: num(o.total),
-    payment: { receivedAmount: numOrNull(o.receivedAmount), receivedMethod: o.receivedMethod, orderDebt: numOrNull(o.orderDebt), correctionTotal: num(o.correctionTotal) },
+    payment: {
+      receivedAmount: numOrNull(o.receivedAmount),
+      receivedMethod: o.receivedMethod,
+      orderDebt: numOrNull(o.orderDebt),
+      correctionTotal: num(o.correctionTotal),
+      // Для чека: сколько из полученного ушло в погашение старого долга и переплата
+      paidToDebt: num(o.paidToDebt),
+      overpaid: num(o.overpaid),
+    },
+    // Для чека: общий долг магазина перед поставщиком сейчас (>0 — долг, <0 — переплата)
+    shopBalance: (await accountState(db, o.shopId, o.supplierId)).balance,
+    // Когда магазин подтвердил получение по QR-коду
+    qrUsedAt: iso(o.qrUsedAt),
     handedBy: o.courier?.fullName ?? null,
     acceptedBy: o.contactName,
     updatedAt: iso(o.updatedAt),

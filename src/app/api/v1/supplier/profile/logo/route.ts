@@ -7,7 +7,7 @@ import { profileView } from "@/lib/api/supplier-more";
 
 // Новый логотип компании: multipart/form-data с файлом в поле logo (JPEG, PNG или WebP)
 export const PUT = api(async (req) => {
-  const ctx = await supplierAuth(req);
+  const ctx = await supplierAuth(req, { allowInactive: true });
   const { files } = await readFields(req);
   const logo = files("logo")[0];
   if (!logo) throw new ApiError(400, "validation_error", "Проверьте данные", undefined, { logo: ["Выберите файл"] });

@@ -11,15 +11,8 @@ import { SUPPLIER_ROLE_LABEL, SUPPLIER_STATUS_COLOR, SUPPLIER_STATUS_LABEL, supp
 import { resubmitSupplierAction } from "./actions";
 import { SupportLink } from "@/components/support-link";
 import { getT } from "@/lib/i18n/server";
-import { supplierDebtStates } from "@/lib/accounts";
-import { debtSummary, type DebtTone } from "@/lib/finance-core";
-import { RECEIVED, tashkentDay } from "@/lib/order-core";
-import { lowStockUnitIds } from "@/lib/stock";
-
-const TZ_OFFSET_MS = 5 * 3_600_000;
-// Начало суток по Ташкенту (момент времени)
-const dayStart = (now: Date, plusDays = 0) => new Date(tashkentDay(now, plusDays).getTime() - TZ_OFFSET_MS);
-
+import type { DebtTone } from "@/lib/finance-core";
+import { supplierHomeData, supplierTodo, TODO_LABEL, type TodoKey } from "@/lib/supplier-home";
 // Главная приложения поставщика: выручка за сегодня, заказы, расчёты с магазинами по цветам и «Сделать сейчас»
 export default async function SupplierHome() {
   const t = await getT();
@@ -27,23 +20,12 @@ export default async function SupplierHome() {
   const s = ctx.supplier;
   const active = s.status === "ACTIVE";
   const now = new Date();
-  const [members, territories, orders, today, yesterday, debts] = await Promise.all([
-    db.supplierMember.groupBy({ by: ["role"], where: { supplierId: s.id, isActive: true }, _count: true }),
-    db.supplierTerritory.count({ where: { supplierId: s.id } }),
-    db.order.groupBy({ by: ["status"], where: { supplierId: s.id, status: { in: ["PLACED", "ACCEPTED", "ASSEMBLING", "READY", "ASSIGNED", "IN_TRANSIT"] } }, _count: true }),
-    db.order.aggregate({ where: { supplierId: s.id, status: { in: RECEIVED }, completedAt: { gte: dayStart(now) } }, _sum: { total: true }, _count: true }),
-    db.order.aggregate({ where: { supplierId: s.id, status: { in: RECEIVED }, completedAt: { gte: dayStart(now, -1), lt: dayStart(now) } }, _sum: { total: true } }),
-    active ? supplierDebtStates(s.id, { now }) : new Map(),
-  ]);
-  const byStatus = Object.fromEntries(orders.map((o) => [o.status, o._count])) as Record<string, number>;
+  const home = await supplierHomeData(s.id, active, now);
+  const { byStatus, inWork, territories, revenue, change } = home;
+  const count = home.members;
   const todo = active ? await todoList(s.id, ctx.membership.delivers ? ctx.auth.user.id : null) : [];
-  const inWork = (byStatus.ACCEPTED ?? 0) + (byStatus.ASSEMBLING ?? 0) + (byStatus.ASSIGNED ?? 0) + (byStatus.IN_TRANSIT ?? 0);
-  const count = Object.fromEntries(members.map((m) => [m.role, m._count]));
   const canResubmit = supplierTransition("resubmit", s.status) !== null;
-  const revenue = Number(today._sum.total ?? 0);
-  const before = Number(yesterday._sum.total ?? 0);
-  const change = before > 0 ? Math.round(((revenue - before) / before) * 100) : null;
-  const sum = debtSummary([...debts.values()]);
+  const sum = home.debts;
   const mine = active && ctx.membership.delivers
     ? await db.order.count({ where: { supplierId: s.id, courierId: ctx.auth.user.id, status: { in: ["ASSIGNED", "IN_TRANSIT"] } } })
     : 0;
@@ -78,7 +60,7 @@ export default async function SupplierHome() {
                     {t("{p}% к вчера", { p: change > 0 ? `+${change}` : change })}
                   </>
                 ) : (
-                  t("Получено заказов: {n}", { n: today._count })
+                  t("Получено заказов: {n}", { n: home.ordersToday })
                 )}
               </div>
             </div>
@@ -233,30 +215,18 @@ const ICON = "size-[18px]";
 
 // П1: «Сделать сейчас» — что ждёт решения поставщика, со ссылками
 async function todoList(supplierId: string, selfDeliverer: string | null) {
-  const [placed, problems, cancelRequests, replacements, low, debts, overdueInvoices, ready, mine] = await Promise.all([
-    db.order.count({ where: { supplierId, status: "PLACED" } }),
-    db.order.count({ where: { supplierId, status: "DELIVERY_PROBLEM" } }),
-    db.order.count({ where: { supplierId, status: "NEEDS_CONFIRMATION" } }),
-    db.replacement.count({ where: { supplierId, status: "NEW" } }),
-    lowStockUnitIds(supplierId),
-    supplierDebtStates(supplierId),
-    db.commissionInvoice.count({ where: { supplierId, status: "ISSUED", dueDate: { lt: new Date() } } }),
-    db.order.count({ where: { supplierId, status: "READY" } }),
-    selfDeliverer ? db.order.count({ where: { supplierId, courierId: selfDeliverer, status: { in: ["ASSIGNED", "IN_TRANSIT"] } } }) : 0,
-  ]);
-  const overdue = [...debts.values()].filter((d) => d.tone === "overdue").length;
   const violet = "bg-brand-50 text-brand-600";
   const red = "bg-red-50 text-red-600";
-  const items = [
-    { label: "Новые заказы ждут ответа", count: placed, href: "/supplier/orders?status=PLACED", urgent: true, icon: <Package className={ICON} />, tone: violet },
-    { label: "Проблемы доставки", count: problems, href: "/supplier/orders?status=DELIVERY_PROBLEM", urgent: true, icon: <AlertTriangle className={ICON} />, tone: red },
-    { label: "Магазины просят отменить заказ", count: cancelRequests, href: "/supplier/orders?status=NEEDS_CONFIRMATION", urgent: true, icon: <AlertTriangle className={ICON} />, tone: red },
-    { label: "Просроченные долги магазинов", count: overdue, href: "/supplier/shops?status=overdue", urgent: true, icon: <AlertTriangle className={ICON} />, tone: red },
-    { label: "Готовы к доставке, доставщик не назначен", count: ready, href: "/supplier/orders?status=READY", urgent: false, icon: <Truck className={ICON} />, tone: "bg-sky-50 text-sky-700" },
-    { label: "Мои доставки", count: mine, href: "/courier", urgent: false, icon: <MapPin className={ICON} />, tone: violet },
-    { label: "Заявки на замену", count: replacements, href: "/supplier/replacements?status=NEW", urgent: false, icon: <Package className={ICON} />, tone: violet },
-    { label: "Товары на исходе", count: low.length, href: "/supplier/stock?status=low", urgent: false, icon: <Warehouse className={ICON} />, tone: "bg-amber-50 text-amber-700" },
-    { label: "Просрочен счёт на комиссию", count: overdueInvoices, href: "/supplier/commission", urgent: true, icon: <AlertTriangle className={ICON} />, tone: red },
-  ];
-  return items.filter((i) => i.count > 0);
+  const look: Record<TodoKey, { href: string; icon: ReactNode; tone: string }> = {
+    placed: { href: "/supplier/orders?status=PLACED", icon: <Package className={ICON} />, tone: violet },
+    problems: { href: "/supplier/orders?status=DELIVERY_PROBLEM", icon: <AlertTriangle className={ICON} />, tone: red },
+    cancelRequests: { href: "/supplier/orders?status=NEEDS_CONFIRMATION", icon: <AlertTriangle className={ICON} />, tone: red },
+    overdueDebts: { href: "/supplier/shops?status=overdue", icon: <AlertTriangle className={ICON} />, tone: red },
+    ready: { href: "/supplier/orders?status=READY", icon: <Truck className={ICON} />, tone: "bg-sky-50 text-sky-700" },
+    myDeliveries: { href: "/courier", icon: <MapPin className={ICON} />, tone: violet },
+    replacements: { href: "/supplier/replacements?status=NEW", icon: <Package className={ICON} />, tone: violet },
+    lowStock: { href: "/supplier/stock?status=low", icon: <Warehouse className={ICON} />, tone: "bg-amber-50 text-amber-700" },
+    overdueCommission: { href: "/supplier/commission", icon: <AlertTriangle className={ICON} />, tone: red },
+  };
+  return (await supplierTodo(supplierId, selfDeliverer)).map((i) => ({ label: TODO_LABEL[i.key], count: i.count, urgent: i.urgent, ...look[i.key] }));
 }
