@@ -1,11 +1,11 @@
 import type { Prisma, OrderStatus } from "@/generated/prisma/client";
 import { requireActiveSupplier, requireShopOwner, requireShop, requireSuperAdmin } from "@/lib/auth/current";
 import { getT } from "@/lib/i18n/server";
-import { catalogSheet, debtSheets, ordersSheet, reportSheets } from "@/lib/exports";
+import { ordersSheet, reportSheets, shopExportSheets, supplierExportSheets, xlsxResponse } from "@/lib/exports";
 import { buildReport } from "@/lib/reports";
 import { ORDER_STATUS_LABEL, orderStatusFilter } from "@/lib/order-core";
 import { parsePeriod, periodRange } from "@/lib/report-core";
-import { buildXlsx, type Sheet } from "@/lib/xlsx";
+import type { Sheet } from "@/lib/xlsx";
 
 // П7: выгрузка в Excel. /api/export/{supplier|shop|admin}/{orders|debts|report}?…
 // Параметры те же, что у страниц списков и отчётов.
@@ -19,18 +19,13 @@ export async function GET(req: Request, { params }: RouteContext<"/api/export/[s
   const ordersWhere: Prisma.OrderWhereInput = { status: orderStatusFilter(status || "all") };
   let sheets: Sheet[] | null = null;
 
+  const q = { status, period: str("period"), from: str("from"), to: str("to") };
   if (scope === "supplier") {
     const ctx = await requireActiveSupplier();
-    const supplierId = ctx.supplier.id;
-    if (kind === "orders") sheets = [await ordersSheet({ ...ordersWhere, supplierId }, t, { shop: true })];
-    if (kind === "debts") sheets = await debtSheets({ supplierId }, t);
-    if (kind === "report") sheets = reportSheets(await buildReport({ ...range(), supplierId }), t, false);
-    if (kind === "catalog") sheets = [await catalogSheet(supplierId, t)];
+    sheets = await supplierExportSheets(ctx.supplier.id, kind, q, t);
   } else if (scope === "shop") {
     const ctx = kind === "orders" ? await requireShop() : await requireShopOwner();
-    const shopId = ctx.shop.id;
-    if (kind === "orders") sheets = [await ordersSheet({ ...ordersWhere, shopId }, t, { supplier: true })];
-    if (kind === "debts") sheets = await debtSheets({ shopId }, t);
+    sheets = await shopExportSheets(ctx.shop.id, kind, q, t);
   } else if (scope === "admin") {
     await requireSuperAdmin();
     if (kind === "orders") sheets = [await ordersSheet({ ...ordersWhere, ...(str("supplier") && { supplierId: str("supplier") }) }, t, { shop: true, supplier: true })];
@@ -50,12 +45,5 @@ export async function GET(req: Request, { params }: RouteContext<"/api/export/[s
     }
   }
   if (!sheets) return new Response("Not found", { status: 404 });
-  const day = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
-  return new Response(new Uint8Array(buildXlsx(sheets)), {
-    headers: {
-      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="${kind}-${day}.xlsx"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  return xlsxResponse(kind, sheets);
 }

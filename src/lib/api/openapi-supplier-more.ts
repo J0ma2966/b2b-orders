@@ -1,5 +1,6 @@
 // Описание разделов кабинета поставщика «Ещё»: замены, возвращённые товары, комиссия
-// платформы, профиль компании, территория доставки, карта, журнал действий.
+// платформы, профиль компании, территория доставки, карта, журнал действий; выгрузки в Excel
+// и загрузка каталога из Excel.
 // Подключается в openapi.ts.
 
 const error = { $ref: "#/components/schemas/Error" };
@@ -58,9 +59,17 @@ const returnedStatus = {
   enum: ["PENDING_CHECK", "CHECKED", "USABLE", "DEFECTIVE", "WRITTEN_OFF", "DISPOSED", "BACK_TO_STOCK"],
   description: "WRITTEN_OFF, DISPOSED, BACK_TO_STOCK — окончательные. BACK_TO_STOCK возвращает товар в остаток",
 };
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const tone = { type: "string", enum: ["overdue", "due", "prepay", "none"] };
 
 export const supplierMoreSchemas = {
+  ImportPlan: obj({
+    newProducts: arr(str, "Новые товары"),
+    newUnits: arr(str, "Новые единицы у существующих товаров"),
+    prices: arr(obj({ label: str, old: numNull, new: numT, drop: { ...bool, description: "Снижение на 30% и больше — на проверку администратору" } })),
+    incomes: arr(obj({ label: str, qty: numT }), "Приход на склад"),
+    unchanged: { ...int, description: "Строк без изменений" },
+  }),
   SupplierReplacement: obj({
     id: str,
     number: int,
@@ -408,6 +417,54 @@ export const supplierMorePaths = {
         ),
         ...errors(401, 403),
       },
+    },
+  },
+  "/supplier/export/{kind}": {
+    get: {
+      summary: "Поставщик: выгрузка в Excel",
+      description: "Файл .xlsx, как кнопка «Excel» на сайте. kind: orders — заказы (?status=), debts — магазины и долги, report — отчёт (?period=, ?from=, ?to=, не длиннее 400 дней), catalog — каталог с ценами и остатком (он же шаблон для загрузки).",
+      security: auth,
+      parameters: [
+        { name: "kind", in: "path", required: true, schema: { type: "string", enum: ["orders", "debts", "report", "catalog"] } },
+        queryParam("status", "Для orders: all, active, closed или статус"),
+        queryParam("period", "Для report: day, week, month, quarter, year, custom"),
+        queryParam("from", "Для report custom: первый день", day),
+        queryParam("to", "Для report custom: последний день", day),
+      ],
+      responses: { 200: { description: "Файл Excel", content: { [XLSX]: { schema: { type: "string", format: "binary" } } } }, ...errors(400, 401, 403, 404) },
+    },
+  },
+  "/shop/export/{kind}": {
+    get: {
+      summary: "Магазин: выгрузка в Excel",
+      description: "orders — заказы (?status=), debts — долги по поставщикам (только владелец магазина).",
+      security: auth,
+      parameters: [{ name: "kind", in: "path", required: true, schema: { type: "string", enum: ["orders", "debts"] } }, queryParam("status", "Для orders: all, active, closed или статус")],
+      responses: { 200: { description: "Файл Excel", content: { [XLSX]: { schema: { type: "string", format: "binary" } } } }, ...errors(401, 403, 404) },
+    },
+  },
+  "/supplier/catalog/import": {
+    post: {
+      summary: "Поставщик: проверить файл Excel для загрузки каталога (шаг 1)",
+      description:
+        "Ничего не меняет. Показывает, что изменится, и какие строки будут пропущены (rowErrors). Строка сопоставляется с товаром по артикулу, без артикула — по названию; " +
+        "пустая цена не меняет цену. Чтобы применить, отправьте payload без изменений в POST /supplier/catalog/import/apply. Шаблон — GET /supplier/export/catalog.",
+      security: auth,
+      requestBody: { required: true, content: { "multipart/form-data": { schema: { type: "object", required: ["file"], properties: { file: { type: "string", format: "binary", description: ".xlsx до 5 МБ, до 5000 строк" } } } } } },
+      responses: {
+        200: ok(obj({ fileName: str, rows: int, plan: ref("ImportPlan"), rowErrors: arr(str), payload: arr(arr({}), "Разобранные строки для шага 2") })),
+        ...errors(400, 401, 403, 422),
+      },
+    },
+  },
+  "/supplier/catalog/import/apply": {
+    post: {
+      summary: "Поставщик: применить загрузку каталога (шаг 2)",
+      description: "Создаёт товары и единицы, меняет цены (снижение на 30% и больше уходит на проверку), приходует товар. Строки проверяются заново. Idempotency-Key обязателен.",
+      security: auth,
+      parameters: [idempotencyKey(true)],
+      requestBody: body({ type: "object", required: ["payload"], properties: { payload: arr(arr({})), fileName: str } }),
+      responses: { 200: ok(obj({ done: bool, plan: ref("ImportPlan") })), ...errors(400, 401, 403, 409, 422) },
     },
   },
 };

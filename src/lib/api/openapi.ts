@@ -892,7 +892,7 @@ export const openapi = {
   openapi: "3.1.0",
   info: {
     title: "OptoLink mobile API",
-    version: "1.7.0",
+    version: "1.8.0",
     description:
       "API для мобильного приложения OptoLink. Все ответы — JSON. Ошибка: { error: { code, message, fields? } }, " +
       "code — постоянный машинный код, message — текст для человека на языке запроса (?lang=ru|uz или Accept-Language). " +
