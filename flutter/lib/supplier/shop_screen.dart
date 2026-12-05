@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
 import '../core/connection.dart';
 import '../core/phone.dart';
 import '../i18n.dart';
+import '../ui/common.dart';
 import '../ui/format.dart';
 import '../ui/widgets.dart';
 import 'orders_tab.dart';
@@ -61,8 +63,8 @@ class _SupplierShopScreenState extends State<SupplierShopScreen> {
       'prepay' => l.t('Деньги спишутся со следующего заказа.'),
       _ => l.t('Долгов нет'),
     };
-    final base = context.read<ApiClient>().baseUrl;
-    void site() => launchUrl(Uri.parse('$base/supplier/shops/${widget.id}'), mode: LaunchMode.externalApplication);
+    void correction() => _sheet(context, _CorrectionSheet(shopId: widget.id));
+    void credit() => _sheet(context, _CreditSheet(shopId: widget.id, account: acc.cast<String, dynamic>()));
     void call() => launchUrl(Uri.parse('tel:${s['phone']}'));
     void pay() => showPaymentSheet(context, widget.id, '${s['name']}', balance);
     final orders = ((full?['orders'] as List?) ?? []).cast<Map>();
@@ -165,7 +167,7 @@ class _SupplierShopScreenState extends State<SupplierShopScreen> {
                 const SizedBox(width: 8),
                 action(LucideIcons.phone, l.t('Позвонить'), call),
                 const SizedBox(width: 8),
-                action(LucideIcons.pencilLine, l.t('Корректировка'), site),
+                action(LucideIcons.pencilLine, l.t('Корректировка'), correction),
               ]),
               const SizedBox(height: 8),
               Row(children: [
@@ -177,7 +179,7 @@ class _SupplierShopScreenState extends State<SupplierShopScreen> {
               ]),
               const SizedBox(height: 12),
               VCard(
-                onTap: site,
+                onTap: credit,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Expanded(child: Text(l.t('Работа в долг'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: G.g900))),
@@ -418,5 +420,177 @@ class _PaymentSheetState extends State<_PaymentSheet> {
         ]),
       ),
     );
+  }
+}
+
+void _sheet(BuildContext context, Widget child) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => Theme(
+        data: supplierTheme(),
+        child: Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom), child: SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 16), child: child))),
+      ),
+    );
+
+Widget _sheetTitle(String t, [String? sub]) => Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(t, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: G.g900)),
+        if (sub != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(sub, style: const TextStyle(color: G.g500, fontSize: 13, height: 1.4))),
+      ]),
+    );
+
+/// Корректировка долга, как на сайте: сумма со знаком и основание. Нужна связь.
+class _CorrectionSheet extends StatefulWidget {
+  const _CorrectionSheet({required this.shopId});
+  final String shopId;
+  @override
+  State<_CorrectionSheet> createState() => _CorrectionSheetState();
+}
+
+class _CorrectionSheetState extends State<_CorrectionSheet> {
+  final _amount = TextEditingController();
+  final _reason = TextEditingController();
+  final _key = const Uuid().v4();
+  bool _busy = false;
+  Map<String, String> _err = {};
+
+  Future<void> _submit() async {
+    final l = context.read<Lang>();
+    final a = _num(_amount.text.replaceAll('+', ''));
+    final err = <String, String>{
+      if (a == null || a == 0) 'amount': l.t('Укажите сумму со знаком, например +200 или -500'),
+      if (_reason.text.trim().isEmpty) 'reason': l.t('Укажите основание'),
+    };
+    if (err.isNotEmpty) return setState(() => _err = err);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => Theme(
+        data: supplierTheme(),
+        child: AlertDialog(
+          content: Text(l.t('Записать корректирующую операцию? Исходные записи останутся в истории.')),
+          actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l.t('Отмена'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l.t('Записать корректировку')))],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final api = context.read<ApiClient>();
+    final data = context.read<SupplierData>();
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _busy = true;
+      _err = {};
+    });
+    try {
+      await api.post('/supplier/shops/${widget.shopId}/corrections', {'amount': a, 'reason': _reason.text.trim()}, _key);
+      unawaited(data.shop(widget.shopId));
+      nav.pop();
+      messenger.showSnackBar(SnackBar(content: Text(l.t('Корректировка записана'))));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _err = {for (final f in e.fields.entries) if (f.value.isNotEmpty) f.key: l.srv(f.value.first), if (e.fields.isEmpty) '': l.srv(e.message)});
+    } catch (e) {
+      if (mounted) setState(() => _err = {'': errorText(context, e)});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.watch<Lang>();
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _sheetTitle(l.t('Корректировка'), l.t('Исправление ошибок: исходные операции не меняются.')),
+      TextField(
+        controller: _amount,
+        keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+        decoration: InputDecoration(labelText: l.t('Сумма (+ увеличивает долг)'), hintText: '+200', errorText: _err['amount']),
+      ),
+      const SizedBox(height: 12),
+      TextField(controller: _reason, decoration: InputDecoration(labelText: l.t('Основание'), errorText: _err['reason'])),
+      if (_err[''] != null) Padding(padding: const EdgeInsets.only(top: 10), child: Note.error(_err['']!)),
+      const SizedBox(height: 16),
+      BusyButton(label: l.t('Записать корректировку'), busy: _busy, onPressed: _submit),
+    ]);
+  }
+}
+
+/// Работа в долг: разрешить, лимит, отсрочка. Нужна связь.
+class _CreditSheet extends StatefulWidget {
+  const _CreditSheet({required this.shopId, required this.account});
+  final String shopId;
+  final J account;
+  @override
+  State<_CreditSheet> createState() => _CreditSheetState();
+}
+
+class _CreditSheetState extends State<_CreditSheet> {
+  late bool _allowed = widget.account['creditAllowed'] == true;
+  late final _limit = TextEditingController(text: widget.account['creditLimit'] == null ? '' : money(widget.account['creditLimit'] as num));
+  late final _days = TextEditingController(text: '${widget.account['paymentTermDays'] ?? ''}');
+  bool _busy = false;
+  Map<String, String> _err = {};
+
+  Future<void> _submit() async {
+    final l = context.read<Lang>();
+    final limit = _limit.text.trim().isEmpty ? null : _num(_limit.text);
+    final days = _days.text.trim().isEmpty ? null : int.tryParse(_days.text.trim());
+    final err = <String, String>{
+      if (_limit.text.trim().isNotEmpty && (limit == null || limit < 0)) 'creditLimit': l.t('Укажите сумму числом'),
+      if (_days.text.trim().isNotEmpty && (days == null || days < 1 || days > 365)) 'paymentTermDays': l.t('От 1 до 365 дней'),
+    };
+    if (err.isNotEmpty) return setState(() => _err = err);
+    final api = context.read<ApiClient>();
+    final data = context.read<SupplierData>();
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _busy = true;
+      _err = {};
+    });
+    try {
+      await api.put('/supplier/shops/${widget.shopId}/credit', {'creditAllowed': _allowed, 'creditLimit': limit, 'paymentTermDays': days});
+      unawaited(data.shop(widget.shopId));
+      nav.pop();
+      messenger.showSnackBar(SnackBar(content: Text(l.t('Сохранено'))));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _err = {for (final f in e.fields.entries) if (f.value.isNotEmpty) f.key: l.srv(f.value.first), if (e.fields.isEmpty) '': l.srv(e.message)});
+    } catch (e) {
+      if (mounted) setState(() => _err = {'': errorText(context, e)});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.watch<Lang>();
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _sheetTitle(l.t('Работа в долг')),
+      CheckboxListTile(
+        value: _allowed,
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        onChanged: (v) => setState(() => _allowed = v == true),
+        title: Text(l.t('Разрешить работу в долг'), style: const TextStyle(fontSize: 15)),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _limit,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(labelText: l.t('Лимит задолженности, сум'), helperText: l.t('Пусто — без лимита'), errorText: _err['creditLimit']),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _days,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(labelText: l.t('Отсрочка оплаты, дней'), helperText: l.t('Пусто — без срока. При просрочке новые заказы только с полной оплатой'), helperMaxLines: 3, errorText: _err['paymentTermDays']),
+      ),
+      if (_err[''] != null) Padding(padding: const EdgeInsets.only(top: 10), child: Note.error(_err['']!)),
+      const SizedBox(height: 16),
+      BusyButton(label: l.t('Сохранить'), busy: _busy, onPressed: _submit),
+    ]);
   }
 }

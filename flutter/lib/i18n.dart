@@ -498,6 +498,8 @@ const uz = <String, String>{
   'Через запятую, до 5': 'Vergul bilan, 5 tagacha',
   'изменить ИНН может только администратор платформы': 'STIRni faqat platforma administratori oʻzgartira oladi',
   'начислено, счёт придёт 1-го числа': 'hisoblangan, hisob 1-sanada keladi',
+  'Корректировка записана': 'Tuzatish yozildi',
+  'От 1 до 365 дней': '1 dan 365 kungacha',
   'Куда прислать код': 'Kod qayerga yuborilsin',
   'Получить код по SMS': 'Kodni SMS orqali olish',
   'Получить код в Telegram': 'Kodni Telegramda olish',
