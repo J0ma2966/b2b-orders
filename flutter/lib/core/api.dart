@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 /// Ответ сервера с ошибкой: { "error": { "code", "message", "fields" } }.
 class ApiException implements Exception {
@@ -74,6 +75,25 @@ class ApiClient {
       send('PUT', path, body: body, idempotencyKey: idempotencyKey);
   Future<Map<String, dynamic>> delete(String path, {Map<String, String?>? query}) => send('DELETE', path, query: query);
 
+  /// Запрос с файлами (multipart/form-data): поле data — JSON, файлы — в поле [fileField].
+  Future<Map<String, dynamic>> sendFiles(
+    String method,
+    String path, {
+    required Object data,
+    required List<({String name, List<int> bytes, String? mime})> files,
+    String fileField = 'photos',
+    String? idempotencyKey,
+  }) {
+    final req = http.MultipartRequest(method, uri(path));
+    req.fields['data'] = jsonEncode(data);
+    for (final f in files) {
+      final ext = f.name.toLowerCase().split('.').last;
+      final mime = f.mime ?? switch (ext) { 'png' => 'image/png', 'webp' => 'image/webp', _ => 'image/jpeg' };
+      req.files.add(http.MultipartFile.fromBytes(fileField, f.bytes, filename: f.name, contentType: MediaType.parse(mime)));
+    }
+    return send(method, path, idempotencyKey: idempotencyKey, request: req, timeout: const Duration(seconds: 90));
+  }
+
   Future<Map<String, dynamic>> send(
     String method,
     String path, {
@@ -81,14 +101,15 @@ class ApiClient {
     Object? body,
     String? idempotencyKey,
     Duration? timeout,
+    http.BaseRequest? request,
   }) async {
-    final req = http.Request(method, uri(path, query));
+    final req = request ?? http.Request(method, uri(path, query));
     req.headers['Accept'] = 'application/json';
     req.headers['Accept-Language'] = locale();
     final t = token();
     if (t != null) req.headers['Authorization'] = 'Bearer $t';
     if (idempotencyKey != null) req.headers['Idempotency-Key'] = idempotencyKey;
-    if (body != null) {
+    if (body != null && req is http.Request) {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(body);
     }

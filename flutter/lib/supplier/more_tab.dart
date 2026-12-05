@@ -18,6 +18,7 @@ import '../ui/common.dart';
 import '../ui/format.dart';
 import '../ui/widgets.dart';
 import 'office_screens.dart';
+import 'product_form.dart';
 import 'supplier_data.dart';
 import 'supplier_shell.dart';
 import 'ui.dart';
@@ -328,7 +329,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   btn(l.t('Загрузить из Excel'), () => site('/supplier/catalog/import')),
                   const SizedBox(width: 8),
-                  btn('+ ${l.t('Товар')}', () => site('/supplier/catalog/new'), primary: true),
+                  btn('+ ${l.t('Товар')}', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProductFormScreen())), primary: true),
                 ]),
               ),
               VSearch(controller: _q, hint: l.t('Название, бренд, артикул'), onChanged: (_) => setState(() {})),
@@ -350,7 +351,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 VList(children: [
                   for (final p in rows)
                     InkWell(
-                      onTap: () => site('/supplier/catalog/${p['id']}'),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProductFormScreen(product: p))),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

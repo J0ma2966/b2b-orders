@@ -189,6 +189,13 @@ class SupplierData extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Товар, который вернул сервер после создания или изменения.
+  Future<void> acceptProduct(J p) async {
+    p['archived'] == true ? products.remove(p['id']) : products[p['id'] as String] = p;
+    await _saveProducts();
+    notifyListeners();
+  }
+
   Future<void> syncShops() async {
     final r = await _api.get('/supplier/shops');
     shops = _l(r['shops']);
