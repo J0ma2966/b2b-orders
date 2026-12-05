@@ -9,6 +9,7 @@ import '../core/phone.dart';
 import '../core/session.dart';
 import '../theme.dart';
 import 'code_login_screen.dart';
+import 'register_screen.dart';
 import 'common.dart';
 import 'offline_bar.dart';
 import 'server_setting.dart';
@@ -116,8 +117,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 14),
                   const Divider(color: C.line),
                   const SizedBox(height: 6),
-                  _LinkRow(question: context.t('Нет аккаунта?'), link: context.t('Регистрация магазина'), onTap: () => _open('/register/shop')),
-                  _LinkRow(question: context.t('Вы поставщик?'), link: context.t('Подать заявку'), onTap: () => _open('/register/supplier')),
+                  _LinkRow(question: context.t('Нет аккаунта?'), link: context.t('Регистрация магазина'), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen(supplier: false)))),
+                  _LinkRow(question: context.t('Вы поставщик?'), link: context.t('Подать заявку'), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen(supplier: true)))),
                   const SizedBox(height: 8),
                   Align(
                     child: TextButton(

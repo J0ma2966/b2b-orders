@@ -102,6 +102,9 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ответ регистрации с токеном: человек сразу входит в приложение.
+  Future<void> acceptRegistration(Map<String, dynamic> res) => _accept(res);
+
   Future<void> login(String phone, String password) async {
     wantsNewPassword = false;
     await _accept(await _api.post('/auth/login', {'phone': phone, 'password': password, 'locale': locale()}));

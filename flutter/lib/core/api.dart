@@ -75,17 +75,20 @@ class ApiClient {
       send('PUT', path, body: body, idempotencyKey: idempotencyKey);
   Future<Map<String, dynamic>> delete(String path, {Map<String, String?>? query}) => send('DELETE', path, query: query);
 
-  /// Запрос с файлами (multipart/form-data): поле data — JSON, файлы — в поле [fileField].
+  /// Запрос с файлами (multipart/form-data): [data] уходит JSON в поле data (товары),
+  /// [fields] — обычными полями формы (регистрация). Файлы — в поле [fileField].
   Future<Map<String, dynamic>> sendFiles(
     String method,
     String path, {
-    required Object data,
+    Object? data,
+    Map<String, String>? fields,
     required List<({String name, List<int> bytes, String? mime})> files,
     String fileField = 'photos',
     String? idempotencyKey,
   }) {
     final req = http.MultipartRequest(method, uri(path));
-    req.fields['data'] = jsonEncode(data);
+    if (data != null) req.fields['data'] = jsonEncode(data);
+    if (fields != null) req.fields.addAll(fields);
     for (final f in files) {
       final ext = f.name.toLowerCase().split('.').last;
       final mime = f.mime ?? switch (ext) { 'png' => 'image/png', 'webp' => 'image/webp', _ => 'image/jpeg' };
