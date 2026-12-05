@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,8 +12,10 @@ import 'package:uuid/uuid.dart';
 
 import '../core/api.dart';
 import '../core/phone.dart';
+import '../core/session.dart';
 import '../i18n.dart';
 import '../ui/common.dart';
+import '../ui/files.dart';
 import '../ui/format.dart';
 import '../ui/register_screen.dart' show MapPicker, DeliveryTerritoriesScreen;
 import '../ui/widgets.dart' show Photo;
@@ -20,6 +25,7 @@ import 'supplier_data.dart';
 import 'ui.dart';
 
 part 'office_more.dart';
+part 'office_more2.dart';
 
 /// Разделы «Ещё» поставщика, которые работают только со связью: бонусы, отчёты, сотрудники.
 /// Каждый экран грузит свои данные с сервера и показывает понятную ошибку, если связи нет.

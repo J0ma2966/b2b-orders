@@ -1,11 +1,12 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
 import '../core/phone.dart';
 import '../core/session.dart';
+import '../ui/register_screen.dart' show RegisterScreen, openShopEdit;
+import '../ui/account_extras.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../ui/common.dart';
@@ -109,7 +110,6 @@ Widget _def(String k, String v, {bool last = false}) => Container(
       ]),
     );
 
-void _openSite(BuildContext context, String path) => launchUrl(Uri.parse('${context.read<ApiClient>().baseUrl}$path'), mode: LaunchMode.externalApplication);
 
 /// «Мои торговые точки»: список магазинов владельца, переключение текущей точки.
 class PointsScreen extends StatelessWidget {
@@ -124,7 +124,7 @@ class PointsScreen extends StatelessWidget {
       title: l.t('Мои торговые точки'),
       subtitle: l.t('Каждая точка ведёт свои заказы и задолженность отдельно'),
       children: [
-        Align(alignment: Alignment.centerLeft, child: _limeButton('+ ${l.t('Добавить точку')}', () => _openSite(context, '/shop/points'))),
+        Align(alignment: Alignment.centerLeft, child: _limeButton('+ ${l.t('Добавить точку')}', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen(supplier: false, addPoint: true))))),
         const SizedBox(height: 12),
         for (final p in me.shops)
           Padding(
@@ -488,7 +488,9 @@ class _AccountScreenState extends State<AccountScreen> with _Load {
                 padding: const EdgeInsets.only(top: 8),
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(foregroundColor: _g900, minimumSize: const Size(0, 44), side: const BorderSide(color: Color(0xFFD1D5DB)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), textStyle: const TextStyle(fontFamily: sans, fontSize: 14, fontWeight: FontWeight.w500)),
-                  onPressed: () => _openSite(context, '/shop/profile/edit'),
+                  onPressed: () async {
+                    if (await openShopEdit(context)) load();
+                  },
                   child: Text(l.t('Изменить данные магазина')),
                 ),
               ),
@@ -505,13 +507,7 @@ class _AccountScreenState extends State<AccountScreen> with _Load {
           ]),
         ),
         const SizedBox(height: 16),
-        _card(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            h(l.t('Конфиденциальность')),
-            InkWell(onTap: () => _openSite(context, '/privacy'), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(l.t('Политика конфиденциальности'), style: const TextStyle(color: C.limeDark, fontSize: 14)))),
-            InkWell(onTap: () => _openSite(context, '/account'), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(l.t('Удалить аккаунт'), style: const TextStyle(color: Color(0xFFDC2626), fontSize: 14)))),
-          ]),
-        ),
+        const AccountExtras(),
         const SizedBox(height: 16),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFDC2626), backgroundColor: Colors.white, minimumSize: const Size.fromHeight(46), side: const BorderSide(color: Color(0xFFE5E7EB)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), textStyle: const TextStyle(fontFamily: sans, fontSize: 14, fontWeight: FontWeight.w500)),

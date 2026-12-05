@@ -20,8 +20,14 @@ import 'offline_bar.dart';
 /// учётная запись (имя, телефон, пароль, код подтверждения), данные организации,
 /// регион, адрес, точка на карте, фото. После регистрации человек сразу входит.
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key, required this.supplier});
+  const RegisterScreen({super.key, required this.supplier, this.addPoint = false, this.editShop});
   final bool supplier;
+
+  /// Вошедший владелец добавляет ещё одну точку (без учётной записи и кода).
+  final bool addPoint;
+
+  /// Изменить данные магазина (PUT /shop/profile): поля заполнены текущими данными.
+  final Map<String, dynamic>? editShop;
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
@@ -70,9 +76,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _loadError;
   Map<String, String> _err = {};
 
+  bool get _account => !widget.addPoint && widget.editShop == null;
+
   @override
   void initState() {
     super.initState();
+    final e = widget.editShop;
+    if (e != null) {
+      _name.text = '${e['name'] ?? ''}';
+      _inn.text = '${e['inn'] ?? ''}';
+      _contact.text = '${e['contactName'] ?? ''}';
+      _shopPhone.text = e['phone'] == null ? '' : formatPhone('${e['phone']}').replaceFirst('+998 ', '');
+      _phone2.text = e['phone2'] == null ? '' : formatPhone('${e['phone2']}').replaceFirst('+998 ', '');
+      _address.text = '${e['address'] ?? ''}';
+      _territory = e['territoryId'] as String?;
+      if (e['lat'] != null && e['lng'] != null) _point = LatLng((e['lat'] as num).toDouble(), (e['lng'] as num).toDouble());
+    }
     _load();
   }
 
@@ -89,8 +108,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _loadError = null;
     });
     try {
-      final r = await Future.wait([api.get('/territories'), api.get('/auth/register/code')]);
-      final c = r[1];
+      final r = await Future.wait([api.get('/territories'), if (_account) api.get('/auth/register/code')]);
+      final c = _account ? r[1] : const <String, dynamic>{'required': false};
       setState(() {
         _territories = ((r[0]['territories'] as List?) ?? []).cast<Map>().map((m) => m.cast<String, dynamic>()).toList();
         _codeRequired = c['required'] == true;
@@ -210,11 +229,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final phone = normalizePhone(_phone.text);
     String? opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final err = <String, String>{
-      if (_fullName.text.trim().isEmpty) 'fullName': l.t('Обязательное поле'),
-      if (phone == null) 'phone': l.t('Неверный номер телефона'),
-      if (_password.text.length < 8) 'password': l.t('Минимум {0} символов', [8]),
-      if (_repeat.text != _password.text) 'repeat': l.t('Пароли не совпадают'),
-      if (_codeRequired && _code.text.trim().length != 6) 'code': l.t('Введите 6 цифр кода'),
+      if (_account && _fullName.text.trim().isEmpty) 'fullName': l.t('Обязательное поле'),
+      if (_account && phone == null) 'phone': l.t('Неверный номер телефона'),
+      if (_account && _password.text.length < 8) 'password': l.t('Минимум {0} символов', [8]),
+      if (_account && _repeat.text != _password.text) 'repeat': l.t('Пароли не совпадают'),
+      if (_account && _codeRequired && _code.text.trim().length != 6) 'code': l.t('Введите 6 цифр кода'),
+      if (widget.editShop != null && normalizePhone(_shopPhone.text) == null) 'phone': l.t('Неверный номер телефона'),
+      if (widget.editShop != null && _contact.text.trim().isEmpty) 'contactName': l.t('Обязательное поле'),
       if (_territory == null) (widget.supplier ? 'officeTerritoryId' : 'territoryId'): l.t('Выберите регион и город'),
       if (_point == null) (widget.supplier ? 'officeLat' : 'lat'): l.t('Отметьте точку на карте'),
       if (!widget.supplier && _name.text.trim().isEmpty) 'name': l.t('Обязательное поле'),
@@ -231,16 +252,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (err.isNotEmpty) return toast(context, l.t('Проверьте отмеченные поля'));
 
     final fields = <String, String>{
-      'fullName': _fullName.text.trim(),
-      'phone': phone!,
-      'password': _password.text,
-      if (_codeRequired) 'code': _code.text.trim(),
-      'locale': l.code,
+      if (_account) ...{
+        'fullName': _fullName.text.trim(),
+        'phone': phone!,
+        'password': _password.text,
+        if (_codeRequired) 'code': _code.text.trim(),
+        'locale': l.code,
+      },
       if (!widget.supplier) ...{
         'name': _name.text.trim(),
         if (opt(_inn) != null) 'inn': opt(_inn)!,
         if (opt(_contact) != null) 'contactName': opt(_contact)!,
-        if (normalizePhone(_shopPhone.text) != null) 'shopPhone': normalizePhone(_shopPhone.text)!,
+        if (normalizePhone(_shopPhone.text) != null) (widget.editShop != null ? 'phone' : 'shopPhone'): normalizePhone(_shopPhone.text)!,
         if (normalizePhone(_phone2.text) != null) 'phone2': normalizePhone(_phone2.text)!,
         'address': _address.text.trim(),
         'territoryId': _territory!,
@@ -269,9 +292,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final nav = Navigator.of(context);
     setState(() => _busy = true);
     try {
-      final path = widget.supplier ? '/auth/register/supplier' : '/auth/register/shop';
+      final path = widget.editShop != null ? '/shop/profile' : (widget.supplier ? '/auth/register/supplier' : '/auth/register/shop');
       final files = _photo == null ? <({String name, List<int> bytes, String? mime})>[] : [(name: _photo!.name, bytes: await _photo!.readAsBytes(), mime: _photo!.mimeType)];
-      final r = await api.sendFiles('POST', path, fields: fields, files: files, fileField: 'photo');
+      final r = await api.sendFiles(widget.editShop != null ? 'PUT' : 'POST', path, fields: fields, files: files, fileField: 'photo');
+      if (!_account) {
+        await session.refreshMe();
+        nav.pop(true);
+        if (mounted) toast(context, widget.editShop != null ? l.t('Сохранено') : l.t('Точка добавлена'));
+        return;
+      }
       await session.acceptRegistration(r);
       nav.popUntil((route) => route.isFirst);
     } on ApiException catch (e) {
@@ -330,7 +359,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
           child: Row(children: [
             IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded)),
-            Expanded(child: Headline(widget.supplier ? l.t('Заявка поставщика') : l.t('Регистрация магазина'), size: 22)),
+            Expanded(child: Headline(widget.editShop != null ? l.t('Данные магазина') : widget.addPoint ? l.t('Новая точка') : widget.supplier ? l.t('Заявка поставщика') : l.t('Регистрация магазина'), size: 22)),
           ]),
         ),
         Expanded(
@@ -353,6 +382,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           padding: const EdgeInsets.only(bottom: 14),
                           child: Text(l.t('После проверки заявки администратором вы сможете добавлять товары и принимать заказы.'), style: const TextStyle(color: C.muted, height: 1.4)),
                         ),
+                      if (_account)
                       section(l.t('Учётная запись'), [
                         field(_fullName, 'fullName', l.t('Ваше ФИО'), required: true),
                         phoneField(_phone, 'phone', '${l.t('Телефон для входа')} *'),
@@ -403,7 +433,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           field(_name, 'name', l.t('Название магазина'), required: true),
                           field(_inn, 'inn', l.t('ИНН'), type: TextInputType.number),
                           field(_contact, 'contactName', l.t('Контактное лицо')),
-                          phoneField(_shopPhone, 'shopPhone', l.t('Основной телефон магазина')),
+                          phoneField(_shopPhone, widget.editShop != null ? 'phone' : 'shopPhone', l.t('Основной телефон магазина')),
                           phoneField(_phone2, 'phone2', l.t('Запасной телефон')),
                         ])
                       else
@@ -462,7 +492,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         if (_err['photo'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_err['photo']!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12))),
                       ]),
                       if (_err[''] != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: ErrorNote(_err['']!)),
-                      BusyButton(label: widget.supplier ? l.t('Отправить заявку') : l.t('Зарегистрировать магазин'), busy: _busy, onPressed: _submit),
+                      BusyButton(label: widget.editShop != null ? l.t('Сохранить') : widget.addPoint ? l.t('Добавить точку') : widget.supplier ? l.t('Отправить заявку') : l.t('Зарегистрировать магазин'), busy: _busy, onPressed: _submit),
                     ]),
         ),
       ]),
@@ -556,5 +586,19 @@ class _DeliveryTerritoriesScreenState extends State<DeliveryTerritoriesScreen> {
         Expanded(child: ListView(padding: const EdgeInsets.only(bottom: 20), children: [for (final t in _kids(root)) _row(t, 0)])),
       ]),
     );
+  }
+}
+
+/// Открыть «Данные магазина» для правки: сначала свежие данные с сервера.
+Future<bool> openShopEdit(BuildContext context) async {
+  final api = context.read<ApiClient>();
+  final nav = Navigator.of(context);
+  try {
+    final r = await api.get('/shop/profile');
+    final ok = await nav.push<bool>(MaterialPageRoute(builder: (_) => RegisterScreen(supplier: false, editShop: (r['shop'] as Map).cast<String, dynamic>())));
+    return ok == true;
+  } catch (e) {
+    if (context.mounted) toast(context, errorText(context, e));
+    return false;
   }
 }

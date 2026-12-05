@@ -2,10 +2,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'package:url_launcher/url_launcher.dart';
 
-import '../core/api.dart';
 import '../core/phone.dart';
+import '../ui/files.dart';
 import '../i18n.dart';
 import '../ui/format.dart';
 import 'shop_screen.dart';
@@ -33,7 +32,6 @@ class _ShopsTabState extends State<ShopsTab> {
     int cnt(String k) => (((sum[k] as Map?)?['shops'] as num?) ?? 0).toInt();
     final q = _q.text.trim().toLowerCase();
     final list = data.shops.where((s) => (_filter == 'all' || s['tone'] == _filter) && (q.isEmpty || '${s['name']}'.toLowerCase().contains(q))).toList();
-    final base = context.read<ApiClient>().baseUrl;
     return RefreshIndicator(
       color: V.violet,
       onRefresh: data.sync,
@@ -43,7 +41,7 @@ class _ShopsTabState extends State<ShopsTab> {
           sub: l.t('Магазины должны: {0} сум', [money((sum['owed'] as num?) ?? 0)]),
           trailing: Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: VLink(l.t('Скачать в Excel'), () => launchUrl(Uri.parse('$base/api/export/supplier/shops'), mode: LaunchMode.externalApplication), icon: LucideIcons.download),
+            child: VLink(l.t('Скачать в Excel'), () => shareExport(context, '/supplier/export/debts'), icon: LucideIcons.download),
           ),
         ),
         Padding(

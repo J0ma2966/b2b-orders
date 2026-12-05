@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
-import '../core/api.dart';
 import '../core/phone.dart';
 import '../core/session.dart';
+import '../ui/register_screen.dart' show openShopEdit;
 import '../i18n.dart';
 import '../theme.dart';
 import '../ui/common.dart';
@@ -28,7 +27,6 @@ class ProfileTab extends StatelessWidget {
     final owner = shop?['role'] == 'OWNER';
     final data = context.watch<ShopData>();
     final top = MediaQuery.paddingOf(context).top;
-    void site(String path) => launchUrl(Uri.parse('${context.read<ApiClient>().baseUrl}$path'), mode: LaunchMode.externalApplication);
     return ListView(padding: EdgeInsets.only(bottom: navGap(context)), children: [
       // Шапка как на сайте: лаймовая, во всю ширину, скруглена снизу
       ClipRRect(
@@ -76,7 +74,9 @@ class ProfileTab extends StatelessWidget {
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),
-                        onTap: () => site('/shop/profile/edit'),
+                        onTap: () async {
+                          if (await openShopEdit(context) && context.mounted) context.read<Session>().refreshMe();
+                        },
                         child: const SizedBox(width: 56, height: 56, child: Icon(Icons.edit_outlined, color: C.lime, size: 22)),
                       ),
                     ),

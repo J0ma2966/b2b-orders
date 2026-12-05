@@ -1,16 +1,15 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
-import '../core/api.dart';
 import '../core/connection.dart';
 import '../core/phone.dart';
 import '../core/session.dart';
 import '../courier/courier_data.dart' show CourierData;
 import '../courier/deliveries_screen.dart';
 import '../courier/ui.dart' show CourierPage, KHeader;
+import '../ui/account_extras.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../shop/notifications_screen.dart';
@@ -36,8 +35,6 @@ class MoreTab extends StatelessWidget {
     final l = context.watch<Lang>();
     final me = s.me!;
     final sup = me.activeSupplier;
-    final base = context.read<ApiClient>().baseUrl;
-    void site(String path) => launchUrl(Uri.parse('$base$path'), mode: LaunchMode.externalApplication);
     final delivers = sup?['delivers'] == true || sup?['isDeliverer'] == true;
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
     void cash() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashOfficeScreen()));
@@ -91,7 +88,7 @@ class MoreTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         child: VCard(
           color: delivers ? V.violet : Colors.white,
-          onTap: delivers ? deliveries : () => site('/supplier/delivery'),
+          onTap: delivers ? deliveries : () => go(DeliveryModeScreen(onOpenDeliveries: deliveries)),
           child: Row(children: [
             const Text('🚚', style: TextStyle(fontSize: 24)),
             const SizedBox(width: 12),
@@ -131,9 +128,9 @@ class MoreTab extends StatelessWidget {
       ]),
       _group(l.t('Мой профиль')),
       _menu([
-        _item(LucideIcons.userRound, l.t('Профиль, пароль, уведомления'), () => site('/account'), thin: true),
+        _item(LucideIcons.userRound, l.t('Профиль, пароль, уведомления'), () => go(Theme(data: supplierTheme(), child: const AccountSettingsScreen())), thin: true),
         _item(LucideIcons.bell, l.t('Уведомления'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen())), thin: true),
-        _item(LucideIcons.lock, l.t('Политика конфиденциальности'), () => site('/privacy'), thin: true),
+        _item(LucideIcons.lock, l.t('Политика конфиденциальности'), () => go(const PrivacyScreen()), thin: true),
         _item(LucideIcons.logOut, l.t('Выйти'), () => s.signOut(), danger: true),
       ]),
       Padding(padding: const EdgeInsets.all(16), child: Text('OptoLink $appVersion', textAlign: TextAlign.center, style: const TextStyle(color: G.g400, fontSize: 12))),
@@ -307,8 +304,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget build(BuildContext context) {
     final data = context.watch<SupplierData>();
     final l = context.watch<Lang>();
-    final base = context.read<ApiClient>().baseUrl;
-    void site(String path) => launchUrl(Uri.parse('$base$path'), mode: LaunchMode.externalApplication);
     final cats = {for (final c in data.categories) '${c['id']}': '${c['name']}'};
     final q = _q.text.trim().toLowerCase();
     final rows = data.productList.where((p) => p['archived'] != true && (_cat.isEmpty || p['categoryId'] == _cat) && (q.isEmpty || '${p['name']} ${p['brand'] ?? ''} ${p['sku'] ?? ''}'.toLowerCase().contains(q))).toList();
@@ -327,7 +322,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               VBackTitle(
                 l.t('Каталог'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  btn(l.t('Загрузить из Excel'), () => site('/supplier/catalog/import')),
+                  btn(l.t('Загрузить из Excel'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CatalogImportScreen()))),
                   const SizedBox(width: 8),
                   btn('+ ${l.t('Товар')}', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProductFormScreen())), primary: true),
                 ]),

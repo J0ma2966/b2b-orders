@@ -149,4 +149,31 @@ class ApiClient {
     }
     return map;
   }
+
+  /// Файл с сервера (Excel): байты и имя из Content-Disposition. Ошибка приходит JSON, как обычно.
+  Future<({List<int> bytes, String name, String mime})> download(String path, {Map<String, String?>? query}) async {
+    final req = http.Request('GET', uri(path, query));
+    req.headers['Accept-Language'] = locale();
+    final t = token();
+    if (t != null) req.headers['Authorization'] = 'Bearer $t';
+    http.Response res;
+    try {
+      res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 90))).timeout(const Duration(seconds: 90));
+    } catch (e) {
+      onReachability?.call(false);
+      throw NetworkException(e);
+    }
+    onReachability?.call(true);
+    final type = res.headers['content-type'] ?? '';
+    if (res.statusCode >= 400 || type.contains('application/json')) {
+      final m = res.body.isEmpty ? <String, dynamic>{} : (jsonDecode(utf8.decode(res.bodyBytes)) as Map).cast<String, dynamic>();
+      final err = (m['error'] as Map?)?.cast<String, dynamic>() ?? {};
+      throw ApiException(res.statusCode, '${err['code'] ?? 'http_${res.statusCode}'}', '${err['message'] ?? 'Ошибка сервера'}');
+    }
+    final cd = res.headers['content-disposition'] ?? '';
+    final star = RegExp(r"filename\*=UTF-8''([^;]+)", caseSensitive: false).firstMatch(cd);
+    final plain = RegExp(r'filename="?([^";]+)"?', caseSensitive: false).firstMatch(cd);
+    final name = star != null ? Uri.decodeComponent(star.group(1)!) : (plain?.group(1) ?? 'file.xlsx');
+    return (bytes: res.bodyBytes, name: name, mime: type.split(';').first);
+  }
 }

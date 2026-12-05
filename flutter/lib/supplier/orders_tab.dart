@@ -2,9 +2,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'package:url_launcher/url_launcher.dart';
 
-import '../core/api.dart';
+import '../ui/files.dart';
+import 'office_screens.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../ui/format.dart';
@@ -52,8 +52,6 @@ class _OrdersTabState extends State<OrdersTab> {
     final data = context.watch<SupplierData>();
     final l = context.watch<Lang>();
     final seg = SupplierShell.of(context).ordersSegment;
-    final base = context.read<ApiClient>().baseUrl;
-    void site(String path) => launchUrl(Uri.parse('$base$path'), mode: LaunchMode.externalApplication);
     return ValueListenableBuilder<int>(
       valueListenable: seg,
       builder: (context, index, _) {
@@ -73,9 +71,9 @@ class _OrdersTabState extends State<OrdersTab> {
               trailing: Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  VLink(l.t('Лист сборки'), () => site('/documents/supplier/picking')),
+                  VLink(l.t('Лист сборки'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PickingScreen()))),
                   const SizedBox(width: 12),
-                  VLink('Excel', () => site('/api/export/supplier/orders?status=${const ['PLACED', 'active', 'active', ''][index]}'), icon: LucideIcons.download),
+                  VLink('Excel', () => shareExport(context, '/supplier/export/orders', query: {'status': const ['PLACED', 'active', 'active', ''][index]}), icon: LucideIcons.download),
                 ]),
               ),
             ),

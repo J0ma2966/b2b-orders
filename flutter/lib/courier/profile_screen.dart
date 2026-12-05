@@ -1,12 +1,11 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
-import '../core/api.dart';
 import '../core/phone.dart';
 import '../core/session.dart';
+import '../ui/account_extras.dart';
 import '../i18n.dart';
 import '../ui/common.dart';
 import 'courier_data.dart';
@@ -71,9 +70,9 @@ class CourierProfileTab extends StatelessWidget {
         child: KCard(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(children: [
-            _row(LucideIcons.keyRound, lang.t('Сменить пароль'), () => launchUrl(Uri.parse('${context.read<ApiClient>().baseUrl}/account'), mode: LaunchMode.externalApplication)),
+            _row(LucideIcons.keyRound, lang.t('Сменить пароль'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountSettingsScreen()))),
             _row(LucideIcons.shieldCheck, lang.t('Политика конфиденциальности'),
-                () => launchUrl(Uri.parse('${context.read<ApiClient>().baseUrl}/privacy'), mode: LaunchMode.externalApplication)),
+                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()))),
           ]),
         ),
       ),
