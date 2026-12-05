@@ -157,7 +157,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _pickDelivery() async {
-    final picked = await Navigator.of(context).push<Set<String>>(MaterialPageRoute(builder: (_) => _DeliveryTerritories(territories: _territories, selected: {..._delivery})));
+    final picked = await Navigator.of(context).push<Set<String>>(MaterialPageRoute(builder: (_) => DeliveryTerritoriesScreen(territories: _territories, selected: {..._delivery})));
     if (picked == null) return;
     setState(() {
       _delivery
@@ -425,7 +425,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: 4),
                         Text(l.t('Нажмите на карту, чтобы поставить точку'), style: const TextStyle(color: C.muted, fontSize: 13)),
                         const SizedBox(height: 8),
-                        _MapPicker(point: _point, onPick: (p) => setState(() => _point = p)),
+                        MapPicker(point: _point, onPick: (p) => setState(() => _point = p)),
                         if (_err[pointKey] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_err[pointKey]!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12))),
                       ]),
                       if (widget.supplier)
@@ -471,8 +471,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 }
 
 /// Карта OpenStreetMap: нажатие ставит точку.
-class _MapPicker extends StatelessWidget {
-  const _MapPicker({required this.point, required this.onPick});
+class MapPicker extends StatelessWidget {
+  const MapPicker({super.key, required this.point, required this.onPick});
   final LatLng? point;
   final ValueChanged<LatLng> onPick;
   @override
@@ -501,15 +501,15 @@ class _MapPicker extends StatelessWidget {
 }
 
 /// Выбор территорий доставки поставщика: регионы с городами и районами, галочками.
-class _DeliveryTerritories extends StatefulWidget {
-  const _DeliveryTerritories({required this.territories, required this.selected});
-  final List<_T> territories;
+class DeliveryTerritoriesScreen extends StatefulWidget {
+  const DeliveryTerritoriesScreen({super.key, required this.territories, required this.selected});
+  final List<Map<String, dynamic>> territories;
   final Set<String> selected;
   @override
-  State<_DeliveryTerritories> createState() => _DeliveryTerritoriesState();
+  State<DeliveryTerritoriesScreen> createState() => _DeliveryTerritoriesScreenState();
 }
 
-class _DeliveryTerritoriesState extends State<_DeliveryTerritories> {
+class _DeliveryTerritoriesScreenState extends State<DeliveryTerritoriesScreen> {
   late final Set<String> _sel = widget.selected;
   final _open = <String>{};
 

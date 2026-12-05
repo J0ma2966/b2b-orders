@@ -114,6 +114,13 @@ class Lang extends ChangeNotifier {
     }
     return s;
   }
+
+  /// Перевод с именованной подстановкой {n}, {sum}…, как t() на сайте.
+  String tn(String ru, Map<String, Object?> args) {
+    var s = t(ru);
+    args.forEach((k, v) => s = s.replaceAll('{$k}', '$v'));
+    return s;
+  }
 }
 
 const uz = <String, String>{
@@ -480,6 +487,17 @@ const uz = <String, String>{
   'Получатель': 'Qabul qiluvchi',
   'Принял': 'Qabul qildi',
   'Фото (до 4)': 'Rasm (4 tagacha)',
+  'Дополнительные телефоны': 'Qoʻshimcha telefonlar',
+  'Доставщиков в команде: {n}': 'Jamoadagi yetkazuvchilar: {n}',
+  'Изменить территорию': 'Hududni oʻzgartirish',
+  'Логотип обновлён': 'Logotip yangilandi',
+  'Нажмите на карту, чтобы отметить офис': 'Ofisni belgilash uchun xaritaga bosing',
+  'Развожу сам': 'Oʻzim yetkazaman',
+  'Регион офиса': 'Ofis viloyati',
+  'Сменить логотип': 'Logotipni almashtirish',
+  'Через запятую, до 5': 'Vergul bilan, 5 tagacha',
+  'изменить ИНН может только администратор платформы': 'STIRni faqat platforma administratori oʻzgartira oladi',
+  'начислено, счёт придёт 1-го числа': 'hisoblangan, hisob 1-sanada keladi',
   'Куда прислать код': 'Kod qayerga yuborilsin',
   'Получить код по SMS': 'Kodni SMS orqali olish',
   'Получить код в Telegram': 'Kodni Telegramda olish',
