@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { makeT, parseLocale } from "@/lib/i18n/core";
 import { nativePushConfigured, sendNativePush } from "@/lib/native-push";
 import { pushAgent, pushEndpointIsSafe } from "@/lib/ssrf-resolve";
-import { APP_TEXT, sendTelegramNotification, telegramNotifyConfigured } from "@/lib/telegram-notify";
+import { APP_TEXT, sendTelegramNotification, telegramNotifyChat, telegramNotifyConfigured } from "@/lib/telegram-notify";
 
 // Web Push (ТЗ п. 57). Без ключей VAPID push отключён, внутренние уведомления работают всегда.
 const pub = process.env.VAPID_PUBLIC_KEY;
@@ -31,8 +31,9 @@ export async function sendPush(ids: string[]) {
   const telegram = telegramNotifyConfigured();
   for (const n of notes) {
     const t = makeT(parseLocale(n.user.locale) ?? "ru");
-    if (telegram && n.user.telegramChatId && n.user.telegramNotify && n.user.status === "ACTIVE") {
-      await sendTelegramNotification(n.user.telegramChatId, { title: t(n.title), body: n.body ? t(n.body) : null }, n.link, t(APP_TEXT.openOrder));
+    const chat = telegram ? telegramNotifyChat(n.user) : null;
+    if (chat && n.user.telegramNotify && n.user.status === "ACTIVE") {
+      await sendTelegramNotification(chat, { title: t(n.title), body: n.body ? t(n.body) : null }, n.link, t(APP_TEXT.openOrder));
     }
     if (!n.user.pushEnabled || !pushConfigured) continue;
     // Мобильное приложение (Android, iOS)

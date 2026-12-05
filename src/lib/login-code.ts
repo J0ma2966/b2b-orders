@@ -25,7 +25,8 @@ import {
   type TgUpdate,
 } from "@/lib/login-code-core";
 import { botSend, botUsername, gatewaySend, smsConfigured, smsSend, telegramMode } from "@/lib/code-senders";
-import { appBaseUrl, APP_TEXT, openButton } from "@/lib/telegram-app-core";
+import { appBaseUrl, APP_BOT_TEXT, APP_TEXT, appBotLink, openButton, urlButton } from "@/lib/telegram-app-core";
+import { appBotConfigured, appBotUsername } from "@/lib/telegram-app-bot";
 
 export function codeChannels() {
   return { telegram: telegramMode(), sms: smsConfigured() };
@@ -212,7 +213,12 @@ const shareKeyboard = (lang: Locale) => ({
 const noKeyboard = { remove_keyboard: true };
 
 // Сообщение с кнопкой «Открыть OptoLink»: сайт открывается внутри Telegram (Mini App)
+// Если есть отдельный бот программы — вместо этого ссылка на него: бот входа шлёт только коды.
 async function sendOpenHint(chatId: string, lang: Locale) {
+  if (appBotConfigured()) {
+    const bot = await appBotUsername();
+    return botSend(chatId, translate(lang, APP_BOT_TEXT.moved, { bot }), urlButton(translate(lang, APP_BOT_TEXT.goToApp), appBotLink(bot)));
+  }
   const base = appBaseUrl();
   if (!base) return;
   await botSend(chatId, translate(lang, APP_TEXT.openHint), openButton(translate(lang, APP_TEXT.openButton), `${base}/`));

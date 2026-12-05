@@ -37,6 +37,8 @@ export async function buildMe(auth: { user: User; session: { activeShopId: strin
       telegramLinked: !!u.telegramChatId,
       // Уведомления о заказах и оплатах в чат Telegram-бота (если чат привязан)
       telegramNotify: u.telegramNotify,
+      // Подключён отдельный бот программы (уведомления + OptoLink в Telegram), см. /me/telegram-app
+      telegramAppLinked: !!u.telegramAppChatId,
       // Дата регистрации — «Зарегистрирован» в профиле
       createdAt: u.createdAt.toISOString(),
     },

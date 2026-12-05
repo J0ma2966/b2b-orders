@@ -8,6 +8,8 @@
 //  2. Подключает вебхук https://<APP_DOMAIN>/api/telegram/webhook — сюда Telegram присылает сообщения боту.
 //  3. Задаёт боту описание и команду /start на русском и узбекском.
 //  4. Ставит кнопку меню «OptoLink»: она открывает сайт прямо внутри Telegram (Mini App).
+//     Если настроен отдельный бот программы (npm run telegram:app), этот бот — только для кодов:
+//     другое описание и без кнопки меню.
 // Только кнопка меню и описание, без переподключения вебхука (так делает b2b-update):
 //   npm run telegram:login -- --menu
 // Без токена команда только переподключает вебхук с токеном из .env (например, после смены домена).
@@ -71,7 +73,21 @@ if (!menuOnly) {
   ok(`вебхук ${base}/api/telegram/webhook`);
 }
 
-const texts = {
+// Есть отдельный бот программы (npm run telegram:app) — этот бот только для кодов входа
+const appBot = getEnv("TELEGRAM_APP_BOT_TOKEN") ? getEnv("TELEGRAM_APP_BOT_USERNAME") || "OptoLink" : "";
+const codesOnly = {
+  ru: {
+    cmd: "Подключить номер для кодов входа",
+    short: "OptoLink: коды для входа",
+    about: `Здесь приходят коды для входа и регистрации на платформе OptoLink. Нажмите «Старт», затем «Поделиться номером». Уведомления о заказах и сама платформа — в боте @${appBot}.`,
+  },
+  uz: {
+    cmd: "Kirish kodlari uchun raqamni ulash",
+    short: "OptoLink: kirish kodlari",
+    about: `Bu yerga OptoLink platformasiga kirish va roʻyxatdan oʻtish kodlari keladi. «Start», soʻng «Raqamni ulashish» tugmasini bosing. Buyurtmalar haqidagi bildirishnomalar va platformaning oʻzi — @${appBot} botida.`,
+  },
+};
+const full = {
   ru: {
     cmd: "Открыть OptoLink и подключить номер",
     short: "OptoLink: заказы, уведомления и коды для входа",
@@ -83,6 +99,7 @@ const texts = {
     about: "OptoLink toʻgʻridan-toʻgʻri Telegramʼda: «OptoLink» tugmasi platformani ochadi, bu yerga buyurtmalar haqidagi bildirishnomalar va kirish kodlari keladi. «Start», soʻng «Raqamni ulashish» tugmasini bosing.",
   },
 };
+const texts = appBot ? codesOnly : full;
 for (const [lang, t] of Object.entries(texts)) {
   const language_code = lang === "ru" ? undefined : lang;
   await call("setMyCommands", { commands: [{ command: "start", description: t.cmd }], ...(language_code ? { language_code } : {}) });
@@ -91,8 +108,14 @@ for (const [lang, t] of Object.entries(texts)) {
 }
 ok("описание и команда /start (ru, uz)");
 
-// Кнопка слева от поля ввода во всех чатах бота: открывает сайт внутри Telegram
-await call("setChatMenuButton", { menu_button: { type: "web_app", text: "OptoLink", web_app: { url: `${base}/` } } });
-ok(`кнопка меню «OptoLink» → ${base}/`);
+if (appBot) {
+  // Сайт внутри Telegram теперь в боте программы — здесь обычное меню команд
+  await call("setChatMenuButton", { menu_button: { type: "commands" } });
+  ok(`только коды входа; сайт и уведомления — в @${appBot}`);
+} else {
+  // Кнопка слева от поля ввода во всех чатах бота: открывает сайт внутри Telegram
+  await call("setChatMenuButton", { menu_button: { type: "web_app", text: "OptoLink", web_app: { url: `${base}/` } } });
+  ok(`кнопка меню «OptoLink» → ${base}/`);
+}
 if (menuOnly) process.exit(0);
 console.log(`\nГотово. Перезапустите сайт, чтобы он прочитал .env:  sudo systemctl restart b2b-orders\nБот: https://t.me/${me.username}\n`);

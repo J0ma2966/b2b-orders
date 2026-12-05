@@ -41,6 +41,8 @@ curl -fsS -o /dev/null http://127.0.0.1:3000/login && echo "Готово: раб
 
 # Бот в Telegram: кнопка меню «OptoLink» (сайт внутри Telegram) и описание. Без токена в .env ничего не делает
 as_app npm run --silent telegram:login -- --menu || echo "! Кнопка меню бота не обновилась (сайт работает). Повторите: cd $APP_DIR && sudo -u b2b npm run telegram:login -- --menu" >&2
+# Отдельный бот программы (сайт в Telegram + уведомления), если настроен: npm run telegram:app -- <токен>
+as_app npm run --silent telegram:app -- --menu || echo "! Бот программы не обновился (сайт работает). Повторите: cd $APP_DIR && sudo -u b2b npm run telegram:app -- --menu" >&2
 
 # Команды b2b-* и таймеры — из свежего кода: новые команды появляются после первого же обновления
 bash deploy/install-commands.sh
