@@ -2027,6 +2027,17 @@ const uz: Record<string, string> = {
   "Территория не входит в вашу территорию доставки": "Bu hudud yetkazib berish hududingizga kirmaydi",
   "Не найдено": "Topilmadi",
   "Заявку сейчас отправить нельзя": "Arizani hozir yuborib boʻlmaydi",
+  // Сайт внутри Telegram: файлы присылает бот
+  "Бот OptoLink не настроен. Откройте сайт в браузере, чтобы скачать файл.": "OptoLink boti sozlanmagan. Faylni yuklab olish uchun saytni brauzerda oching.",
+  "Слишком часто. Подождите минуту.": "Juda tez-tez. Bir daqiqa kuting.",
+  "Не удалось отправить файл. Нажмите «Старт» в боте OptoLink и попробуйте ещё раз.": "Faylni yuborib boʻlmadi. OptoLink botida «Start» tugmasini bosing va qayta urinib koʻring.",
+  "Этот файл нельзя отправить в чат.": "Bu faylni chatga yuborib boʻlmaydi.",
+  "Откройте файл в браузере — там можно распечатать или сохранить в PDF.": "Faylni brauzerda oching — u yerda chop etish yoki PDF sifatida saqlash mumkin.",
+  "Файл отправлен в чат с ботом": "Fayl bot bilan chatga yuborildi",
+  "Файл не отправлен": "Fayl yuborilmadi",
+  "Проверьте интернет и попробуйте ещё раз.": "Internetni tekshiring va qayta urinib koʻring.",
+  "Отправить в чат": "Chatga yuborish",
+  "Откройте чат OptoLink в Telegram — файл там.": "Telegramda OptoLink chatini oching — fayl oʻsha yerda.",
 };
 
 export default uz;
