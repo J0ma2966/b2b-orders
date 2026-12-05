@@ -6,13 +6,15 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getAuth, requireSupplier } from "@/lib/auth/current";
 import { generateTempPassword, hashPassword } from "@/lib/auth/password";
-import { diffFields, writeAudit } from "@/lib/audit";
+import { writeAudit } from "@/lib/audit";
 import { notifySuperAdmins, notifyUsers } from "@/lib/notify";
 import { normalizePhone } from "@/lib/phone";
 import { isRealFile, saveImage, UploadError } from "@/lib/storage";
 import { supplierTransition } from "@/lib/statuses";
-import { actorRoleTag, canManageMember, canSetDelivers, delivererWhere } from "@/lib/supplier-roles";
+import { actorRoleTag, canManageMember, canSetDelivers } from "@/lib/supplier-roles";
 import { releaseCourierWork } from "@/lib/delivery";
+import { OrderError } from "@/lib/orders";
+import { saveOrderTerms, saveSupplierProfile, saveTerritories, saveTerritoryTerms } from "@/lib/supplier-settings";
 import { coord, formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
 
 const roleTag = actorRoleTag;
@@ -38,18 +40,13 @@ export async function updateOrderTermsAction(_prev: FormState, formData: FormDat
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
   const parsed = parseForm(termsSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);
-  const s = ctx.supplier;
-  const data = {
+  const changed = await saveOrderTerms({ role: ctx.membership.role, supplier: ctx.supplier }, {
     minOrderTotal: parsed.data.minOrderTotal,
     orderCutoffHour: parsed.data.orderCutoffHour,
     creditOverLimitBlock: formData.get("creditOverLimitBlock") === "on",
     skipAssembly: formData.get("skipAssembly") === "on",
-  };
-  const before = { ...s, minOrderTotal: s.minOrderTotal === null ? null : Number(s.minOrderTotal) };
-  const changes = diffFields(before, data, ["minOrderTotal", "orderCutoffHour", "creditOverLimitBlock", "skipAssembly"]);
-  if (changes.length === 0) return { ok: true, message: "Изменений нет" };
-  await db.supplier.update({ where: { id: s.id }, data });
-  await writeAudit({ entity: "Supplier", entityId: s.id, action: "terms.update", actorRole: roleTag(ctx.membership.role), supplierId: s.id, changes });
+  });
+  if (changed === 0) return { ok: true, message: "Изменений нет" };
   revalidatePath("/supplier", "layout");
   return success("Условия заказа сохранены");
 }
@@ -75,11 +72,6 @@ const profileSchema = z.object({
   officeLng: coord("Отметьте офис на карте"),
 });
 
-const PROFILE_FIELDS = [
-  "displayName", "legalName", "legalAddress", "phone", "email", "website", "contactPerson",
-  "description", "officeTerritoryId", "officeAddress", "officeLat", "officeLng", "logoPath",
-] as const;
-
 export async function updateSupplierProfileAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
   const parsed = parseForm(profileSchema, formData);
@@ -94,25 +86,29 @@ export async function updateSupplierProfileAction(_prev: FormState, formData: Fo
     if (e instanceof UploadError) return { fieldErrors: { logo: [e.message] }, values: formValues(formData) };
     throw e;
   }
-  const data = {
-    displayName: d.displayName ?? d.legalName,
-    legalName: d.legalName,
-    legalAddress: d.legalAddress,
-    phone: d.companyPhone,
-    email: d.email,
-    website: d.website ?? null,
-    contactPerson: d.contactPerson,
-    description: d.description ?? null,
-    officeTerritoryId: d.officeTerritoryId,
-    officeAddress: d.officeAddress,
-    officeLat: d.officeLat,
-    officeLng: d.officeLng,
-    logoPath,
-  };
-  const changes = diffFields(s, data, [...PROFILE_FIELDS]);
-  if (changes.length === 0) return { ok: true, message: "Изменений нет" };
-  await db.supplier.update({ where: { id: s.id }, data });
-  await writeAudit({ entity: "Supplier", entityId: s.id, action: "profile.update", actorRole: roleTag(ctx.membership.role), supplierId: s.id, changes });
+  let changed;
+  try {
+    changed = await saveSupplierProfile({ role: ctx.membership.role, supplier: s }, {
+      displayName: d.displayName ?? d.legalName,
+      legalName: d.legalName,
+      legalAddress: d.legalAddress,
+      phone: d.companyPhone,
+      extraPhones: s.extraPhones,
+      email: d.email,
+      website: d.website ?? null,
+      contactPerson: d.contactPerson,
+      description: d.description ?? null,
+      officeTerritoryId: d.officeTerritoryId,
+      officeAddress: d.officeAddress,
+      officeLat: d.officeLat,
+      officeLng: d.officeLng,
+      logoPath,
+    });
+  } catch (e) {
+    if (e instanceof OrderError) return { fieldErrors: { officeTerritoryId: [e.message] }, values: formValues(formData) };
+    throw e;
+  }
+  if (changed === 0) return { ok: true, message: "Изменений нет" };
   revalidatePath("/supplier", "layout");
   return { ok: true, message: "Профиль сохранён" };
 }
@@ -145,27 +141,14 @@ export async function resubmitSupplierAction() {
 
 export async function updateTerritoryAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
-  const ids = [...new Set(formData.getAll("territoryIds[]").map(String).filter(Boolean))];
-  if (ids.length === 0) return { error: "Выберите хотя бы одну территорию доставки" };
-  if ((await db.territory.count({ where: { id: { in: ids } } })) !== ids.length) return { error: "Неверная территория" };
-  const before = (await db.supplierTerritory.findMany({ where: { supplierId: ctx.supplier.id } })).map((t) => t.territoryId).sort();
-  const after = [...ids].sort();
-  if (JSON.stringify(before) === JSON.stringify(after)) return { ok: true, message: "Изменений нет" };
-  // Оставшиеся территории сохраняют дни доставки и закреплённого доставщика
-  const removed = before.filter((id) => !ids.includes(id));
-  const added = ids.filter((id) => !before.includes(id));
-  await db.$transaction([
-    db.supplierTerritory.deleteMany({ where: { supplierId: ctx.supplier.id, territoryId: { in: removed } } }),
-    db.supplierTerritory.createMany({ data: added.map((territoryId) => ({ supplierId: ctx.supplier.id, territoryId })) }),
-  ]);
-  await writeAudit({
-    entity: "Supplier",
-    entityId: ctx.supplier.id,
-    action: "territory.update",
-    actorRole: roleTag(ctx.membership.role),
-    supplierId: ctx.supplier.id,
-    changes: [{ field: "territories", old: before, new: after }],
-  });
+  let changed;
+  try {
+    changed = await saveTerritories({ role: ctx.membership.role, supplier: ctx.supplier }, formData.getAll("territoryIds[]").map(String));
+  } catch (e) {
+    if (e instanceof OrderError) return { error: e.message };
+    throw e;
+  }
+  if (changed === 0) return { ok: true, message: "Изменений нет" };
   revalidatePath("/supplier/territory");
   return { ok: true, message: "Территория доставки сохранена" };
 }
@@ -173,26 +156,16 @@ export async function updateTerritoryAction(_prev: FormState, formData: FormData
 // П5, П8: дни доставки и закреплённый доставщик по каждой территории
 export async function updateTerritoryTermsAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
-  const [rows, couriers] = await Promise.all([
-    db.supplierTerritory.findMany({ where: { supplierId: ctx.supplier.id } }),
-    db.supplierMember.findMany({ where: { supplierId: ctx.supplier.id, ...delivererWhere }, select: { userId: true } }),
-  ]);
-  const courierIds = new Set(couriers.map((c) => c.userId));
-  const changes = [];
-  const updates = [];
-  for (const r of rows) {
-    const weekdays = [...new Set(formData.getAll(`wd_${r.territoryId}`).map(Number))].filter((d) => d >= 1 && d <= 7).sort();
-    const c = String(formData.get(`courier_${r.territoryId}`) ?? "");
-    const courierId = c && courierIds.has(c) ? c : null;
-    // Все семь дней — то же, что «каждый день»
-    const days = weekdays.length === 7 ? [] : weekdays;
-    if (JSON.stringify(days) === JSON.stringify(r.deliveryWeekdays) && courierId === r.courierId) continue;
-    changes.push({ field: `territory.${r.territoryId}`, old: { weekdays: r.deliveryWeekdays, courierId: r.courierId }, new: { weekdays: days, courierId } });
-    updates.push(db.supplierTerritory.update({ where: { supplierId_territoryId: { supplierId: ctx.supplier.id, territoryId: r.territoryId } }, data: { deliveryWeekdays: days, courierId } }));
-  }
-  if (updates.length === 0) return { ok: true, message: "Изменений нет" };
-  await db.$transaction(updates);
-  await writeAudit({ entity: "Supplier", entityId: ctx.supplier.id, action: "territory.terms", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, changes });
+  const rows = await db.supplierTerritory.findMany({ where: { supplierId: ctx.supplier.id } });
+  const changed = await saveTerritoryTerms(
+    { role: ctx.membership.role, supplier: ctx.supplier },
+    rows.map((r) => ({
+      territoryId: r.territoryId,
+      weekdays: formData.getAll(`wd_${r.territoryId}`).map(Number),
+      courierId: String(formData.get(`courier_${r.territoryId}`) ?? "") || null,
+    })),
+  );
+  if (changed === 0) return { ok: true, message: "Изменений нет" };
   revalidatePath("/supplier/territory");
   return success("Дни доставки сохранены");
 }
