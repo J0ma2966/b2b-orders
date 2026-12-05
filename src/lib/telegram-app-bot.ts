@@ -86,7 +86,9 @@ export async function handleAppBotUpdate(update: TgUpdate) {
     if (!msg.own || !msg.phone) return send(msg.chatId, t(msg.lang, BOT_TEXT.notOwn), shareKeyboard(msg.lang));
     const user = await db.user.findUnique({ where: { phone: msg.phone } });
     if (!user || user.status !== "ACTIVE") {
-      return send(msg.chatId, t(msg.lang, BOT_TEXT.notRegistered, { phone: formatPhone(msg.phone) }), noKeyboard);
+      await send(msg.chatId, t(msg.lang, BOT_TEXT.notRegistered, { phone: formatPhone(msg.phone) }), noKeyboard);
+      // Сайт открыть можно и без подключённого номера: там вход или регистрация
+      return sendOpen(msg.chatId, msg.lang);
     }
     return link(msg.chatId, user, msg.lang);
   }
@@ -98,7 +100,9 @@ export async function handleAppBotUpdate(update: TgUpdate) {
   // подтвердил номер в боте входа — подключаем сразу, без повторного «Поделиться номером».
   const viaLogin = await db.user.findUnique({ where: { telegramChatId: msg.chatId } });
   if (viaLogin?.status === "ACTIVE") return link(msg.chatId, viaLogin, msg.lang);
-  return send(msg.chatId, t(msg.lang, msg.kind === "start" ? APP_BOT_TEXT.welcome : APP_BOT_TEXT.askContact), shareKeyboard(msg.lang));
+  await send(msg.chatId, t(msg.lang, msg.kind === "start" ? APP_BOT_TEXT.welcome : APP_BOT_TEXT.askContact), shareKeyboard(msg.lang));
+  // Кнопка «Открыть OptoLink» — всем, даже до подключения номера (уведомления придут после него)
+  return sendOpen(msg.chatId, msg.lang);
 }
 
 // Уведомление в чат бота программы. Чат остановлен/удалён — отвязываем, остальным не мешает.
