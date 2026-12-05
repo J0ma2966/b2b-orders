@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../core/api.dart';
@@ -8,6 +7,7 @@ import '../core/connection.dart';
 import '../core/phone.dart';
 import '../core/session.dart';
 import '../theme.dart';
+import 'account_extras.dart';
 import 'code_login_screen.dart';
 import 'register_screen.dart';
 import 'common.dart';
@@ -57,7 +57,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _open(String path) => launchUrl(Uri.parse('${context.read<ApiClient>().baseUrl}$path'), mode: LaunchMode.externalApplication);
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 8),
                   Align(
                     child: TextButton(
-                      onPressed: () => _open('/privacy'),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
                       child: Text(context.t('Политика конфиденциальности'),
                           style: const TextStyle(color: C.muted, fontSize: 13, fontWeight: FontWeight.w500)),
                     ),
