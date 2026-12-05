@@ -115,3 +115,21 @@ export async function sendAppBotMessage(chatId: string, payload: Record<string, 
     if (chatIsGone(message)) await db.user.updateMany({ where: { telegramAppChatId: chatId }, data: { telegramAppChatId: null } }).catch(() => null);
   }
 }
+
+// Файл в чат бота программы (sendDocument). Нужен сайту внутри Telegram: встроенное окно
+// Telegram не скачивает файлы, поэтому выгрузку присылает бот.
+export async function sendAppBotDocument(chatId: string, file: { name: string; bytes: Uint8Array; type: string }, caption?: string) {
+  const token = env("TELEGRAM_APP_BOT_TOKEN");
+  if (!token) throw new Error("TELEGRAM_APP_BOT_TOKEN is empty");
+  const form = new FormData();
+  form.set("chat_id", chatId);
+  if (caption) form.set("caption", caption.slice(0, 1000));
+  form.set("document", new Blob([new Uint8Array(file.bytes)], { type: file.type }), file.name);
+  const res = await fetch(`${TG_API()}/bot${token}/sendDocument`, { method: "POST", body: form, signal: AbortSignal.timeout(30_000) });
+  const data = (await res.json().catch(() => null)) as { ok?: boolean; description?: string } | null;
+  if (!data?.ok) {
+    const message = `Telegram sendDocument: ${res.status} ${data?.description ?? ""}`.trim();
+    if (chatIsGone(message)) await db.user.updateMany({ where: { telegramAppChatId: chatId }, data: { telegramAppChatId: null } }).catch(() => null);
+    throw new Error(message);
+  }
+}

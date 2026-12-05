@@ -207,12 +207,19 @@ export async function shopExportSheets(shopId: string, kind: string, q: ExportQu
   return null;
 }
 
-export function xlsxResponse(kind: string, sheets: Sheet[]) {
+export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+// Имя файла выгрузки: orders-2026-12-05.xlsx (дата по Ташкенту)
+export function xlsxFileName(kind: string) {
   const day = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
+  return `${kind}-${day}.xlsx`;
+}
+
+export function xlsxResponse(kind: string, sheets: Sheet[]) {
   return new Response(new Uint8Array(buildXlsx(sheets)), {
     headers: {
-      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="${kind}-${day}.xlsx"`,
+      "Content-Type": XLSX_MIME,
+      "Content-Disposition": `attachment; filename="${xlsxFileName(kind)}"`,
       "Cache-Control": "no-store",
     },
   });
