@@ -1,5 +1,6 @@
 // Описание разделов кабинета поставщика «Ещё»: замены, возвращённые товары, комиссия
-// платформы, профиль компании, территория доставки, карта, журнал действий.
+// платформы, профиль компании, территория доставки, карта, журнал действий; выгрузки в Excel
+// и загрузка каталога из Excel.
 // Подключается в openapi.ts.
 
 const error = { $ref: "#/components/schemas/Error" };
@@ -58,9 +59,17 @@ const returnedStatus = {
   enum: ["PENDING_CHECK", "CHECKED", "USABLE", "DEFECTIVE", "WRITTEN_OFF", "DISPOSED", "BACK_TO_STOCK"],
   description: "WRITTEN_OFF, DISPOSED, BACK_TO_STOCK — окончательные. BACK_TO_STOCK возвращает товар в остаток",
 };
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const tone = { type: "string", enum: ["overdue", "due", "prepay", "none"] };
 
 export const supplierMoreSchemas = {
+  ImportPlan: obj({
+    newProducts: arr(str, "Новые товары"),
+    newUnits: arr(str, "Новые единицы у существующих товаров"),
+    prices: arr(obj({ label: str, old: numNull, new: numT, drop: { ...bool, description: "Снижение на 30% и больше — на проверку администратору" } })),
+    incomes: arr(obj({ label: str, qty: numT }), "Приход на склад"),
+    unchanged: { ...int, description: "Строк без изменений" },
+  }),
   SupplierReplacement: obj({
     id: str,
     number: int,
@@ -407,6 +416,204 @@ export const supplierMorePaths = {
           }),
         ),
         ...errors(401, 403),
+      },
+    },
+  },
+  "/supplier/export/{kind}": {
+    get: {
+      summary: "Поставщик: выгрузка в Excel",
+      description: "Файл .xlsx, как кнопка «Excel» на сайте. kind: orders — заказы (?status=), debts — магазины и долги, report — отчёт (?period=, ?from=, ?to=, не длиннее 400 дней), catalog — каталог с ценами и остатком (он же шаблон для загрузки).",
+      security: auth,
+      parameters: [
+        { name: "kind", in: "path", required: true, schema: { type: "string", enum: ["orders", "debts", "report", "catalog"] } },
+        queryParam("status", "Для orders: all, active, closed или статус"),
+        queryParam("period", "Для report: day, week, month, quarter, year, custom"),
+        queryParam("from", "Для report custom: первый день", day),
+        queryParam("to", "Для report custom: последний день", day),
+      ],
+      responses: { 200: { description: "Файл Excel", content: { [XLSX]: { schema: { type: "string", format: "binary" } } } }, ...errors(400, 401, 403, 404) },
+    },
+  },
+  "/shop/export/{kind}": {
+    get: {
+      summary: "Магазин: выгрузка в Excel",
+      description: "orders — заказы (?status=), debts — долги по поставщикам (только владелец магазина).",
+      security: auth,
+      parameters: [{ name: "kind", in: "path", required: true, schema: { type: "string", enum: ["orders", "debts"] } }, queryParam("status", "Для orders: all, active, closed или статус")],
+      responses: { 200: { description: "Файл Excel", content: { [XLSX]: { schema: { type: "string", format: "binary" } } } }, ...errors(401, 403, 404) },
+    },
+  },
+  "/supplier/catalog/import": {
+    post: {
+      summary: "Поставщик: проверить файл Excel для загрузки каталога (шаг 1)",
+      description:
+        "Ничего не меняет. Показывает, что изменится, и какие строки будут пропущены (rowErrors). Строка сопоставляется с товаром по артикулу, без артикула — по названию; " +
+        "пустая цена не меняет цену. Чтобы применить, отправьте payload без изменений в POST /supplier/catalog/import/apply. Шаблон — GET /supplier/export/catalog.",
+      security: auth,
+      requestBody: { required: true, content: { "multipart/form-data": { schema: { type: "object", required: ["file"], properties: { file: { type: "string", format: "binary", description: ".xlsx до 5 МБ, до 5000 строк" } } } } } },
+      responses: {
+        200: ok(obj({ fileName: str, rows: int, plan: ref("ImportPlan"), rowErrors: arr(str), payload: arr(arr({}), "Разобранные строки для шага 2") })),
+        ...errors(400, 401, 403, 422),
+      },
+    },
+  },
+  "/supplier/catalog/import/apply": {
+    post: {
+      summary: "Поставщик: применить загрузку каталога (шаг 2)",
+      description: "Создаёт товары и единицы, меняет цены (снижение на 30% и больше уходит на проверку), приходует товар. Строки проверяются заново. Idempotency-Key обязателен.",
+      security: auth,
+      parameters: [idempotencyKey(true)],
+      requestBody: body({ type: "object", required: ["payload"], properties: { payload: arr(arr({})), fileName: str } }),
+      responses: { 200: ok(obj({ done: bool, plan: ref("ImportPlan") })), ...errors(400, 401, 403, 409, 422) },
+    },
+  },
+  "/supplier/units/{id}/link": {
+    put: {
+      summary: "Поставщик: связь «коробка = N штук»",
+      description: "Остаток ведётся в базовой единице того же товара, эта единица продаётся из него. baseUnitId: null — убрать связь. Запрос задаёт итог.",
+      security: auth,
+      parameters: [pathParam("id")],
+      requestBody: body({ type: "object", required: ["baseUnitId"], properties: { baseUnitId: strNull, ratio: { ...numNull, description: "Сколько базовых единиц в одной этой" } } }),
+      responses: { 200: ok(obj({ changed: bool, product: {} })), ...errors(400, 401, 403, 404, 422) },
+    },
+  },
+  "/supplier/home": {
+    get: {
+      summary: "Поставщик: главная",
+      description: "Выручка за сегодня и к вчера, заказы по статусам, долги магазинов, «Сделать сейчас» (todo: key, label, count, urgent). До одобрения поставщика — application со статусом заявки; доступно и неактивному поставщику.",
+      security: auth,
+      responses: {
+        200: ok(
+          obj({
+            supplier: obj({ id: str, name: str, logo: strNull, status: str, statusText: str }),
+            me: obj({ fullName: str, role: str, roleText: str, delivers: bool }),
+            application: {
+              type: ["object", "null"],
+              properties: { status: str, statusText: str, moderationComment: strNull, canResubmit: bool, history: arr(obj({ from: strNull, to: str, toText: str, comment: strNull, at: dateTime })) },
+            },
+            revenue: obj({ today: numT, ordersToday: int, yesterday: numT, changePercent: intNull }),
+            orders: obj({ byStatus: counts, inWork: int }),
+            debts: {},
+            team: obj({ admins: int, couriers: int }),
+            territories: int,
+            todo: arr(
+              obj({
+                key: { type: "string", enum: ["placed", "problems", "cancelRequests", "overdueDebts", "ready", "myDeliveries", "replacements", "lowStock", "overdueCommission"] },
+                label: str,
+                count: int,
+                urgent: bool,
+              }),
+            ),
+          }),
+        ),
+        ...errors(401, 403),
+      },
+    },
+  },
+  "/supplier/application/resubmit": {
+    post: {
+      summary: "Поставщик: отправить заявку на проверку повторно",
+      description: "После «Нужны сведения» или отказа: сначала исправьте профиль (PUT /supplier/profile), затем отправьте. Ответ — как GET /supplier/home.",
+      security: auth,
+      responses: { 200: ok({}), ...errors(401, 403, 422) },
+    },
+  },
+  "/supplier/delivery": {
+    get: {
+      summary: "Поставщик: режим доставки",
+      description: "selfDelivery — развожу ли я сам (переключается PUT /supplier/team/{memberId} { delivers }), мои доставки, кто развозит и сколько у кого в работе.",
+      security: auth,
+      responses: {
+        200: ok(
+          obj({
+            memberId: str,
+            selfDelivery: bool,
+            mine: { type: ["object", "null"], properties: { assigned: int, inTransit: int, problems: int, replacements: int } },
+            readyToAssign: int,
+            deliverers: arr(obj({ memberId: str, userId: str, name: str, role: str, roleText: str, me: bool, activeOrders: int })),
+          }),
+        ),
+        ...errors(401, 403),
+      },
+    },
+  },
+  "/supplier/documents/picking": {
+    get: {
+      summary: "Поставщик: лист сборки",
+      description: "Товар → сколько всего → по каким магазинам. ?ids= — отмеченные заказы через запятую, иначе все к сборке (принят … назначен доставщик).",
+      security: auth,
+      parameters: [queryParam("ids", "id заказов через запятую"), queryParam("date", "День доставки", day), queryParam("courier", "id доставщика")],
+      responses: {
+        200: ok(
+          obj({
+            date: { ...day, type: ["string", "null"] },
+            courierId: strNull,
+            orders: arr(obj({ id: str, number: int, shopName: str, status: str, statusText: str })),
+            lines: arr(obj({ name: str, unitLabel: str, total: numT, byShop: arr(obj({ orderNumber: int, shopName: str, qty: numT, bonus: bool })) })),
+          }),
+        ),
+        ...errors(400, 401, 403),
+      },
+    },
+  },
+  "/supplier/documents/shipping": {
+    get: {
+      summary: "Поставщик: накладные на отгрузку",
+      description: "По одной на заказ. Параметры как у листа сборки. paymentRequired — сколько получить при доставке сверх доступного кредита.",
+      security: auth,
+      parameters: [queryParam("ids", "id заказов через запятую"), queryParam("date", "День доставки", day), queryParam("courier", "id доставщика")],
+      responses: { 200: ok(obj({ supplier: obj({ name: str, inn: str, phone: str, address: str }), invoices: arr({ type: "object" }) })), ...errors(400, 401, 403) },
+    },
+  },
+  "/me/settings": {
+    put: {
+      summary: "Настройки уведомлений",
+      description: "pushEnabled — push на телефоны, telegramNotify — уведомления в чат Telegram-бота. Ответ — как GET /me.",
+      security: auth,
+      requestBody: body({ type: "object", properties: { pushEnabled: bool, telegramNotify: bool } }),
+      responses: { 200: ok({}), ...errors(400, 401) },
+    },
+  },
+  "/me/telegram": {
+    post: {
+      summary: "Привязать Telegram",
+      description: "Одноразовая ссылка на бота: человек открывает её и делится номером — чат привязывается (вход по коду и уведомления). 503, если бот не настроен.",
+      security: auth,
+      responses: { 200: ok(obj({ url: str })), 503: { description: "telegram_not_configured, telegram_unavailable", content: { "application/json": { schema: error } } }, ...errors(401) },
+    },
+    delete: {
+      summary: "Отвязать Telegram",
+      security: auth,
+      responses: { 200: ok({}), ...errors(401) },
+    },
+  },
+  "/me/delete": {
+    post: {
+      summary: "Удалить свой аккаунт",
+      description: "Пароль и confirm: true. Имя, телефон, пароль, сессии и уведомления удаляются сразу; заказы и долги остаются у организаций без имени и телефона. Токен перестаёт работать.",
+      security: auth,
+      requestBody: body({ type: "object", required: ["password", "confirm"], properties: { password: str, confirm: { type: "boolean", const: true } } }),
+      responses: { 200: ok(obj({ deleted: bool })), ...errors(400, 401, 403) },
+    },
+  },
+  "/legal/privacy": {
+    get: {
+      summary: "Политика конфиденциальности",
+      description: "Без входа. Тот же текст, что на странице /privacy, блоками: heading, paragraph, list. ?lang=ru|uz.",
+      parameters: [queryParam("lang", "ru или uz")],
+      responses: {
+        200: ok(
+          obj({
+            locale: str,
+            title: str,
+            updated: str,
+            operator: str,
+            contact: obj({ email: str, phone: strNull }),
+            url: str,
+            accountDeletionUrl: str,
+            blocks: arr(obj({ type: { type: "string", enum: ["heading", "paragraph", "list"] }, text: str, items: arr(str) })),
+          }),
+        ),
       },
     },
   },

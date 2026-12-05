@@ -168,12 +168,14 @@ export const officeSchemas = {
         }),
       ),
       total: numT,
-      payment: obj({ receivedAmount: numNull, receivedMethod: strNull, orderDebt: numNull, correctionTotal: numT }),
+      payment: obj({ receivedAmount: numNull, receivedMethod: strNull, orderDebt: numNull, correctionTotal: numT, paidToDebt: { ...numT, description: "Для чека: ушло в погашение старого долга" }, overpaid: { ...numT, description: "Для чека: переплата" } }),
+      shopBalance: { ...numT, description: "Для чека: общий долг магазина перед поставщиком сейчас (>0 долг, <0 переплата)" },
+      qrUsedAt: { ...dateTimeNull, description: "Когда магазин подтвердил получение по QR-коду" },
       handedBy: strNull,
       acceptedBy: strNull,
       updatedAt: dateTime,
     },
-    "Накладная по полученному заказу: фактически переданное и принятое",
+    "Накладная по полученному заказу: фактически переданное и принятое. Она же чек (receipt на сайте): поля paidToDebt, overpaid, shopBalance, qrUsedAt",
   ),
 };
 

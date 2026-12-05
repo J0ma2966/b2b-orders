@@ -892,7 +892,7 @@ export const openapi = {
   openapi: "3.1.0",
   info: {
     title: "OptoLink mobile API",
-    version: "1.7.0",
+    version: "1.9.0",
     description:
       "API для мобильного приложения OptoLink. Все ответы — JSON. Ошибка: { error: { code, message, fields? } }, " +
       "code — постоянный машинный код, message — текст для человека на языке запроса (?lang=ru|uz или Accept-Language). " +
@@ -935,6 +935,7 @@ export const openapi = {
               mustChangePassword: { type: "boolean", description: "true — сначала POST /me/password" },
               pushEnabled: { type: "boolean" },
               telegramLinked: { type: "boolean" },
+              telegramNotify: { type: "boolean", description: "Уведомления о заказах и оплатах в чат Telegram-бота" },
               createdAt: { type: "string", format: "date-time", description: "Дата регистрации" },
             },
           },

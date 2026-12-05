@@ -2012,6 +2012,8 @@ const uz: Record<string, string> = {
   "Выберите решение": "Qarorni tanlang",
   "День от 1 до 7": "Kun 1 dan 7 gacha",
   "Территория не входит в вашу территорию доставки": "Bu hudud yetkazib berish hududingizga kirmaydi",
+  "Не найдено": "Topilmadi",
+  "Заявку сейчас отправить нельзя": "Arizani hozir yuborib boʻlmaydi",
 };
 
 export default uz;

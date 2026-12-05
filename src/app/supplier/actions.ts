@@ -7,14 +7,13 @@ import { db } from "@/lib/db";
 import { getAuth, requireSupplier } from "@/lib/auth/current";
 import { generateTempPassword, hashPassword } from "@/lib/auth/password";
 import { writeAudit } from "@/lib/audit";
-import { notifySuperAdmins, notifyUsers } from "@/lib/notify";
+import { notifyUsers } from "@/lib/notify";
 import { normalizePhone } from "@/lib/phone";
 import { isRealFile, saveImage, UploadError } from "@/lib/storage";
-import { supplierTransition } from "@/lib/statuses";
 import { actorRoleTag, canManageMember, canSetDelivers } from "@/lib/supplier-roles";
 import { releaseCourierWork } from "@/lib/delivery";
 import { OrderError } from "@/lib/orders";
-import { saveOrderTerms, saveSupplierProfile, saveTerritories, saveTerritoryTerms } from "@/lib/supplier-settings";
+import { resubmitSupplier, saveOrderTerms, saveSupplierProfile, saveTerritories, saveTerritoryTerms } from "@/lib/supplier-settings";
 import { coord, formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
 
 const roleTag = actorRoleTag;
@@ -116,23 +115,8 @@ export async function updateSupplierProfileAction(_prev: FormState, formData: Fo
 // Повторная отправка заявки после запроса сведений или отказа
 export async function resubmitSupplierAction() {
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
-  const to = supplierTransition("resubmit", ctx.supplier.status);
-  if (!to) redirect("/supplier");
   const auth = await getAuth();
-  await db.$transaction(async (tx) => {
-    await tx.supplier.update({ where: { id: ctx.supplier.id }, data: { status: to } });
-    await tx.supplierStatusHistory.create({
-      data: { supplierId: ctx.supplier.id, fromStatus: ctx.supplier.status, toStatus: to, comment: "Заявка отправлена повторно", userId: auth?.realUser.id },
-    });
-    await writeAudit(
-      { entity: "Supplier", entityId: ctx.supplier.id, action: "moderation.resubmit", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, changes: [{ field: "status", old: ctx.supplier.status, new: to }] },
-      tx,
-    );
-    await notifySuperAdmins(
-      { type: "supplier.application", title: "Поставщик повторно отправил заявку", body: ctx.supplier.legalName, link: `/admin/suppliers/${ctx.supplier.id}`, entity: "Supplier", entityId: ctx.supplier.id },
-      tx,
-    );
-  });
+  if (!(await resubmitSupplier({ role: ctx.membership.role, supplier: ctx.supplier }, auth?.realUser.id ?? null))) redirect("/supplier");
   revalidatePath("/supplier", "layout");
   redirect("/supplier");
 }
