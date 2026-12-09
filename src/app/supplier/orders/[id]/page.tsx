@@ -51,7 +51,7 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
   const open = !CLOSED.includes(order.status);
   const [due, suggested, debts] = await Promise.all([
     open ? paymentDue(db, { id: order.id, shopId: order.shopId, supplierId: order.supplierId, total: Number(order.total), placedAt: order.placedAt }) : null,
-    assignable || quickReady ? suggestedCourier(ctx.supplier.id, order.shop.territoryId) : null,
+    assignable || quickReady ? suggestedCourier(ctx.supplier.id, order.shop.territoryId, order.deliveryDate) : null,
     supplierDebtStates(ctx.supplier.id, { shopIds: [order.shopId] }),
   ]);
   const debt = debts.get(order.shopId) ?? NO_DEBT;

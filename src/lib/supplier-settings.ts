@@ -7,6 +7,7 @@ import { OrderError } from "@/lib/orders";
 import { actorRoleTag, delivererWhere } from "@/lib/supplier-roles";
 import { notifySuperAdmins } from "@/lib/notify";
 import { supplierTransition } from "@/lib/statuses";
+import { saveSchedule } from "@/lib/delivery-schedule";
 
 // Настройки компании поставщика: профиль, условия заказа, территория доставки, дни доставки.
 // Общие для сайта (src/app/supplier/actions.ts) и мобильного API (/api/v1/supplier/...).
@@ -85,33 +86,17 @@ export async function saveTerritories(actor: Actor, territoryIds: string[]) {
 
 export type TerritoryTerms = { territoryId: string; weekdays: number[]; courierId: string | null };
 
-// П5, П8: дни доставки (1 — пн … 7 — вс, пусто — каждый день) и закреплённый доставщик по
-// территориям. Меняются только переданные территории; доставщик не из команды — «не закреплён».
+// П5, П8 (старый вид, PUT /api/v1/supplier/territory/terms): дни доставки (1 — пн … 7 — вс,
+// пусто — каждый день) и один доставщик на район. Теперь это частный случай расписания:
+// район получает одного доставщика с этими днями (или дни без доставщика). Доставщик не из команды — «не закреплён».
 export async function saveTerritoryTerms(actor: Actor, input: TerritoryTerms[]) {
-  const supplierId = actor.supplier.id;
-  const [rows, couriers] = await Promise.all([
-    db.supplierTerritory.findMany({ where: { supplierId } }),
-    db.supplierMember.findMany({ where: { supplierId, ...delivererWhere }, select: { userId: true } }),
-  ]);
-  const byId = new Map(rows.map((r) => [r.territoryId, r]));
+  const couriers = await db.supplierMember.findMany({ where: { supplierId: actor.supplier.id, ...delivererWhere }, select: { userId: true } });
   const courierIds = new Set(couriers.map((c) => c.userId));
-  const changes = [];
-  const updates = [];
-  for (const t of input) {
-    const r = byId.get(t.territoryId);
-    if (!r) throw new OrderError("Территория не входит в вашу территорию доставки");
-    const weekdays = [...new Set(t.weekdays)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort();
-    // Все семь дней — то же, что «каждый день»
-    const days = weekdays.length === 7 ? [] : weekdays;
-    const courierId = t.courierId && courierIds.has(t.courierId) ? t.courierId : null;
-    if (JSON.stringify(days) === JSON.stringify(r.deliveryWeekdays) && courierId === r.courierId) continue;
-    changes.push({ field: `territory.${r.territoryId}`, old: { weekdays: r.deliveryWeekdays, courierId: r.courierId }, new: { weekdays: days, courierId } });
-    updates.push(db.supplierTerritory.update({ where: { supplierId_territoryId: { supplierId, territoryId: r.territoryId } }, data: { deliveryWeekdays: days, courierId } }));
-  }
-  if (updates.length === 0) return 0;
-  await db.$transaction(updates);
-  await writeAudit({ entity: "Supplier", entityId: supplierId, action: "territory.terms", actorRole: actorRoleTag(actor.role), supplierId, changes });
-  return updates.length;
+  return saveSchedule(
+    actor,
+    input.map((t) => ({ territoryId: t.territoryId, courierId: t.courierId && courierIds.has(t.courierId) ? t.courierId : null, weekdays: t.weekdays })),
+    "territory.terms",
+  );
 }
 
 // Повторная отправка заявки на проверку после запроса сведений или отказа. false — сейчас нельзя.

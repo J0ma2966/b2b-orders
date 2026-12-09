@@ -15,7 +15,7 @@ export const SUPPLIER_NAV: NavItem[] = [
   { href: "/supplier/commission", label: "Комиссия платформы", icon: "🧮" },
   { href: "/supplier/map", label: "Карта", icon: "🗺️" },
   { href: "/supplier/profile", label: "Профиль", icon: "🏢" },
-  { href: "/supplier/territory", label: "Территория доставки", icon: "🗺️" },
+  { href: "/supplier/territory", label: "Районы и дни доставки", icon: "📅" },
   { href: "/supplier/team", label: "Сотрудники и доставщики", icon: "👥" },
   { href: "/supplier/audit", label: "Журнал действий", icon: "🧾" },
 ];

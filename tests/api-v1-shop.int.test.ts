@@ -79,7 +79,7 @@ describe.skipIf(!enabled)("API v1: магазин", () => {
     const other = await db.territory.create({ data: { name: `API чужой район ${tag}`, type: "DISTRICT" } });
     const mkSupplier = (name: string, inn: string, territory: string) =>
       db.supplier.create({
-        data: { legalName: name, displayName: name, inn, legalAddress: "-", phone: "+998900000002", email: "s@t.uz", contactPerson: "-", officeAddress: "-", status: "ACTIVE", minOrderTotal: 5000, territories: { create: { territoryId: territory } } },
+        data: { legalName: name, displayName: name, inn, legalAddress: "-", phone: "+998900000002", email: "s@t.uz", contactPerson: "-", officeAddress: "-", status: "ACTIVE", minOrderTotal: 5000, orderCutoffHour: null, territories: { create: { territoryId: territory } } },
       });
     supplierId = (await mkSupplier(`API поставщик ${tag}`, `7${tag}1`, territoryId)).id;
     otherSupplierId = (await mkSupplier(`API чужой ${tag}`, `7${tag}2`, other.id)).id;

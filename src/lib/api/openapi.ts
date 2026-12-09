@@ -30,6 +30,7 @@ const str = { type: "string" };
 const strNull = { type: ["string", "null"] };
 const numT = { type: "number" };
 const numNull = { type: ["number", "null"] };
+const int = { type: "integer" };
 const bool = { type: "boolean" };
 const dateTime = { type: "string", format: "date-time" };
 const dateTimeNull = { type: ["string", "null"], format: "date-time" };
@@ -60,6 +61,7 @@ const shopSchemas = {
     deliveryDates: { type: ["array", "null"], items: { type: "string", format: "date" }, description: "Если не null — дату доставки выбирают только из этого списка" },
     deliveryWeekdays: { type: "array", items: { type: "integer", minimum: 1, maximum: 7 }, description: "Дни доставки в район магазина: 1 — понедельник … 7 — воскресенье; пустой список — каждый день" },
     orderCutoffHour: { type: ["integer", "null"], description: "Приём заказов до этого часа (Ташкент): позже — доставка на день позже; null — без ограничения" },
+    nextDeliveryDate: { type: ["string", "null"], format: "date", description: "Ближайшая дата, на которую можно заказать" },
     updatedAt: dateTime,
   }),
   Unit: obj({
@@ -229,6 +231,22 @@ const carts = arr(ref("Cart"));
 const shopPaths = {
   "/shop/suppliers": {
     get: { summary: "Магазин: доступные поставщики", security: auth, responses: { 200: ok(obj({ suppliers: arr(ref("Supplier")) })), ...errors(401, 403) } },
+  },
+  "/shop/delivery-days": {
+    get: {
+      summary: "Магазин: дни доставки",
+      description: "Ближайшие 7 дней с сегодняшнего: какие поставщики приезжают в район магазина (canOrder — на эту дату ещё можно заказать); и каждый поставщик со своими днями.",
+      security: auth,
+      responses: {
+        200: ok(
+          obj({
+            days: arr(obj({ date: { type: "string", format: "date" }, weekday: int, suppliers: arr(obj({ id: str, name: str, logo: strNull, canOrder: bool })) })),
+            suppliers: arr(obj({ id: str, name: str, logo: strNull, deliveryWeekdays: arr(int), orderCutoffHour: { type: ["integer", "null"] }, nextDeliveryDate: { type: ["string", "null"], format: "date" } })),
+          }),
+        ),
+        ...errors(401, 403),
+      },
+    },
   },
   "/shop/suppliers/{id}/catalog": {
     get: {
@@ -518,6 +536,22 @@ const courierPaths = {
         ["reason"],
       ),
       responses: { 200: ok(obj({ delivery: ref("Delivery") })), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+  "/courier/schedule": {
+    get: {
+      summary: "Доставщик: моё расписание",
+      description: "По дням недели (1 — пн … 7 — вс) — районы, куда доставщик выезжает; unscheduled — закреплённые районы без дней.",
+      security: auth,
+      responses: {
+        200: ok(
+          obj({
+            days: arr(obj({ weekday: int, places: arr(obj({ territoryId: str, name: str, label: str, weekdays: arr(int) })) })),
+            unscheduled: arr(obj({ territoryId: str, name: str, label: str, weekdays: arr(int) })),
+          }),
+        ),
+        ...errors(401, 403),
+      },
     },
   },
   "/courier/route": {

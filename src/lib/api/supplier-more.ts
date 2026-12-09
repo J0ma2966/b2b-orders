@@ -1,4 +1,5 @@
 import "server-only";
+import { scheduleView } from "@/lib/delivery-schedule";
 import type { Prisma, Supplier } from "@/generated/prisma/client";
 import type { ReplacementStatus, ReturnedStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
@@ -334,6 +335,11 @@ export async function territoryView(ctx: SupplierAuth, t: T) {
       .sort((a, b) => a.label.localeCompare(b.label)),
     // Кого можно закрепить за территорией
     couriers: couriers.map((c) => ({ id: c.userId, name: c.user.fullName })),
+    // Расписание (шаги 2–3): у каждого доставщика района — свои дни; один день района — у одного доставщика.
+    // Пустые weekdays — район закреплён, дни не отмечены. Меняется PUT /supplier/territory/split и /schedule.
+    schedule: (await scheduleView(supplierId)).assignments,
+    // Приём заказов до этого часа (Ташкент); null — можно на сегодня
+    orderCutoffHour: (await db.supplier.findUniqueOrThrow({ where: { id: supplierId }, select: { orderCutoffHour: true } })).orderCutoffHour,
   };
 }
 

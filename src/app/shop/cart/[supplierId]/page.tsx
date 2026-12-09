@@ -7,10 +7,11 @@ import { requireShop } from "@/lib/auth/current";
 import { formatQty } from "@/lib/catalog";
 import { getT } from "@/lib/i18n/server";
 import { formatPhone } from "@/lib/phone";
-import { allowsFraction, isoWeekday, lineTotal, WEEKDAY_SHORT } from "@/lib/order-core";
+import { allowsFraction, lineTotal } from "@/lib/order-core";
 import { paymentDue } from "@/lib/accounts";
 import { supplierTermsForShop } from "@/lib/supplier-terms";
 import { previewBonuses } from "@/lib/orders";
+import { dayWithDate, daysLabel } from "@/lib/delivery-days";
 import { supplierForShop } from "@/lib/shop-catalog";
 
 export default async function CartPage({ params, searchParams }: PageProps<"/shop/cart/[supplierId]">) {
@@ -41,7 +42,7 @@ export default async function CartPage({ params, searchParams }: PageProps<"/sho
   const belowMin = terms.minOrderTotal !== null && total < terms.minOrderTotal;
   const overBlocked = sup.creditOverLimitBlock && due.overLimit > 0;
   const dates = terms.restrictsDates
-    ? terms.dates().map((d) => ({ value: d.toISOString().slice(0, 10), label: `${t(WEEKDAY_SHORT[isoWeekday(d) - 1])}, ${t.date(d)}` }))
+    ? terms.dates().map((d) => ({ value: d.toISOString().slice(0, 10), label: dayWithDate(t, d) }))
     : undefined;
   return (
     <>
@@ -107,6 +108,18 @@ export default async function CartPage({ params, searchParams }: PageProps<"/sho
               <div className="mb-4 flex justify-between text-lg font-semibold">
                 <span>{t("Итого")}</span>
                 <span>{t.money(total)}</span>
+              </div>
+              <div className="mb-4 rounded-xl bg-gray-50 px-3 py-2.5 text-sm" data-testid="checkout-delivery-days">
+                <div className="font-medium">{t("Доставка в ваш район: {days}", { days: daysLabel(t, terms.weekdays) })}</div>
+                <div className="text-gray-500">
+                  {[
+                    terms.cutoffHour !== null ? t("заказ до {h}:00", { h: terms.cutoffHour }) : null,
+                    terms.dates()[0] ? t("ближайшая {date}", { date: dayWithDate(t, terms.dates()[0]) }) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}{" "}
+                  · <Link href="/shop/delivery-days" className="underline">{t("все дни")}</Link>
+                </div>
               </div>
               {isOwner && <PaymentSummary due={due} t={t} />}
               {belowMin && <div className="mb-4"><Alert tone="warning">{t("Минимальная сумма заказа у этого поставщика — {sum}", { sum: t.money(terms.minOrderTotal) })}</Alert></div>}

@@ -167,9 +167,12 @@ async function createSupplier(def: DemoSupplier, defaultRate: number): Promise<B
   for (const c of couriers) await db.supplierMember.create({ data: { supplierId: supplier.id, userId: c.id, role: "COURIER", createdAt: created } });
   for (const t of def.territories) {
     const terr = await territory(t.region, t.city);
+    const courierId = t.courier !== undefined ? couriers[t.courier]?.id ?? null : null;
     await db.supplierTerritory.create({
-      data: { supplierId: supplier.id, territoryId: terr.id, deliveryWeekdays: t.weekdays, courierId: t.courier !== undefined ? couriers[t.courier]?.id ?? null : null },
+      data: { supplierId: supplier.id, territoryId: terr.id, deliveryWeekdays: t.weekdays, courierId },
     });
+    // Расписание (шаги 2–3 «Районы и дни доставки»): закреплённый доставщик с теми же днями
+    if (courierId) await db.deliveryAssignment.create({ data: { supplierId: supplier.id, territoryId: terr.id, courierId, weekdays: t.weekdays } });
   }
 
   const categories = new Map<string, string>();

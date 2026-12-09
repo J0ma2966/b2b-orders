@@ -3,11 +3,13 @@ import { DeliveryHero, DeliveryRow } from "@/components/orders/delivery-card";
 import { db } from "@/lib/db";
 import { requireDeliverer } from "@/lib/auth/current";
 import { WarmPages } from "@/components/orders/offline-sync";
-import { yandexRouteUrl } from "@/lib/order-core";
+import { isoWeekday, tashkentDay, yandexRouteUrl } from "@/lib/order-core";
 import { courierRoute } from "@/lib/route";
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
-import { Banknote, Map as MapIcon } from "lucide-react";
+import { Banknote, CalendarDays, Map as MapIcon } from "lucide-react";
+import { courierWeek } from "@/lib/delivery-schedule";
+import { dayWithDate } from "@/lib/delivery-days";
 import { courierCash } from "@/lib/cash";
 import { handsOverCash } from "@/lib/supplier-roles";
 import { moveRouteAction, resetRouteAction } from "./actions";
@@ -19,7 +21,15 @@ const moveBtn = "grid size-9 place-items-center rounded-lg bg-gray-100 text-base
 export default async function CourierHome() {
   const t = await getT();
   const ctx = await requireDeliverer();
-  const { route, later } = await courierRoute(ctx.supplier.id, ctx.auth.user.id);
+  const [{ route, later }, week] = await Promise.all([courierRoute(ctx.supplier.id, ctx.auth.user.id), courierWeek(ctx.supplier.id, ctx.auth.user.id, t)]);
+  const todayPlaces = week.days[isoWeekday(tashkentDay(new Date(), 0)) - 1].places;
+  const scheduled = week.days.some((d) => d.places.length > 0);
+  // Предстоящие — по датам доставки
+  const laterByDay = new Map<string, typeof later>();
+  for (const o of later) {
+    const key = o.deliveryDate!.toISOString().slice(0, 10);
+    laterByDay.set(key, [...(laterByDay.get(key) ?? []), o]);
+  }
   const replacementsByShop = await db.replacement.groupBy({
     by: ["shopId"],
     where: { supplierId: ctx.supplier.id, courierId: ctx.auth.user.id, status: "ASSIGNED" },
@@ -44,6 +54,18 @@ export default async function CourierHome() {
         <span className="flex items-center gap-2.5 text-sm text-gray-500"><span className="grid size-8 place-items-center rounded-xl bg-green-50 text-green-700"><Banknote className="size-[18px]" aria-hidden /></span>{handsOver ? t("Наличные на руках") : t("Наличными сегодня")}</span>
         <b className="tabular-nums">{t.money(handsOver ? cash.onHand : cash.today)}</b>
       </Link>
+      {scheduled && (
+        <Link href="/courier/schedule" className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-gray-200" data-testid="courier-schedule-card">
+          <span className="flex min-w-0 items-center gap-2.5 text-sm">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><CalendarDays className="size-[18px]" aria-hidden /></span>
+            <span className="min-w-0">
+              <span className="block text-gray-500">{t("Сегодня по расписанию")}</span>
+              <b className="block truncate">{todayPlaces.length ? todayPlaces.map((p) => p.name).join(", ") : t("Выездов нет")}</b>
+            </span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-brand-700">{t("Расписание")}</span>
+        </Link>
+      )}
       {route.length === 0 && later.length === 0 && <EmptyState>{t("Назначенных доставок пока нет")}</EmptyState>}
       {current && <DeliveryHero o={current} replacements={repl.get(current.shopId)} />}
       {queue.length > 0 && (
@@ -80,7 +102,12 @@ export default async function CourierHome() {
       {later.length > 0 && (
         <section className="mt-6 space-y-2">
           <h2 className="text-sm font-semibold text-gray-500">{t("Предстоящие")}</h2>
-          {later.map((o) => <DeliveryRow key={o.id} o={o} />)}
+          {[...laterByDay.entries()].map(([key, list]) => (
+            <div key={key} className="space-y-2">
+              <h3 className="pt-1 text-sm font-bold">{dayWithDate(t, new Date(key))} · {list.length}</h3>
+              {list.map((o) => <DeliveryRow key={o.id} o={o} />)}
+            </div>
+          ))}
         </section>
       )}
     </>

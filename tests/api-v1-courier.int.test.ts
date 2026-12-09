@@ -84,7 +84,7 @@ describe.skipIf(!enabled)("API v1: доставщик", () => {
   beforeAll(async () => {
     territoryId = (await db.territory.create({ data: { name: `API район доставки ${tag}`, type: "DISTRICT" } })).id;
     const s = await db.supplier.create({
-      data: { legalName: `API доставка ${tag}`, displayName: `API доставка ${tag}`, inn: `6${tag}1`, legalAddress: "-", phone: "+998900000004", email: "c@t.uz", contactPerson: "-", officeAddress: "-", status: "ACTIVE", territories: { create: { territoryId } } },
+      data: { legalName: `API доставка ${tag}`, displayName: `API доставка ${tag}`, inn: `6${tag}1`, legalAddress: "-", phone: "+998900000004", email: "c@t.uz", contactPerson: "-", officeAddress: "-", status: "ACTIVE", orderCutoffHour: null, territories: { create: { territoryId } } },
     });
     supplierId = s.id;
     const p = await db.product.create({ data: { supplierId, name: "Сок API", units: { create: { kind: "PIECE", price: 1000 } } }, include: { units: true } });

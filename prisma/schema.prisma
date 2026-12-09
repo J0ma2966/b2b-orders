@@ -62,6 +62,7 @@ model User {
   pushSubscriptions PushSubscription[]
   deviceTokens      DeviceToken[]
   courierTerritories SupplierTerritory[] @relation("TerritoryCourier")
+  deliveryAssignments DeliveryAssignment[]
   cashHandovers      CashHandover[]      @relation("HandoverCourier")
 }
 
@@ -197,7 +198,8 @@ model Supplier {
 
   // Условия заказа (П5): минимальная сумма и приём заказов до часа H (доставка — со следующего дня)
   minOrderTotal     Decimal?       @db.Decimal(14, 2)
-  orderCutoffHour   Int?
+  // По умолчанию 17:00: заказ до 17:00 — доставка со следующего дня; поставщик меняет в профиле
+  orderCutoffHour   Int?           @default(17)
   // Л1: заказ сверх доступного кредита — запрещать (true) или только предупреждать
   creditOverLimitBlock Boolean     @default(false)
   // П2: без отдельной сборки — «Принят» сразу переходит в «Готов к доставке»
@@ -255,9 +257,28 @@ model SupplierTerritory {
   // П8: доставщик, закреплённый за территорией
   courierId   String?
   courier     User?     @relation("TerritoryCourier", fields: [courierId], references: [id], onDelete: SetNull)
+  assignments DeliveryAssignment[]
 
   @@id([supplierId, territoryId])
   @@index([territoryId])
+}
+
+// Расписание доставки (шаги 2–3 на странице «Территория»): район поставщика делится между
+// доставщиками, у каждого — свои дни выезда в этот район. Один день района — у одного доставщика.
+// deliveryWeekdays и courierId в SupplierTerritory пересчитываются из этих строк
+// (дни — объединение, доставщик — у кого больше дней), поэтому магазин и заказы читают их как раньше.
+model DeliveryAssignment {
+  supplierId  String
+  territoryId String
+  courierId   String
+  courier     User              @relation(fields: [courierId], references: [id], onDelete: Cascade)
+  territory   SupplierTerritory @relation(fields: [supplierId, territoryId], references: [supplierId, territoryId], onDelete: Cascade)
+  // 1 — понедельник … 7 — воскресенье; пусто — район закреплён, дни ещё не отмечены
+  weekdays    Int[]             @default([])
+  createdAt   DateTime          @default(now())
+
+  @@id([supplierId, territoryId, courierId])
+  @@index([courierId])
 }
 
 model SupplierStatusHistory {

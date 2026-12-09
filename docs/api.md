@@ -117,7 +117,8 @@ POST /api/v1/auth/login
 
 | Метод и адрес | Назначение |
 | --- | --- |
-| `GET /shop/suppliers` | поставщики, доступные магазину, и их условия |
+| `GET /shop/suppliers` | поставщики, доступные магазину, и их условия (`deliveryWeekdays`, `orderCutoffHour`, `nextDeliveryDate`) |
+| `GET /shop/delivery-days` | «Дни доставки»: 7 дней с сегодняшнего — какие поставщики приезжают (`canOrder`), и поставщики с днями |
 | `GET /shop/suppliers/{id}/catalog` | каталог поставщика: целиком страницами или только изменения |
 | `GET /shop/products/{id}` | один товар со свежими ценой и остатком |
 | `PUT`, `DELETE /shop/favorites/{productId}` | «Мои товары» |
@@ -190,6 +191,7 @@ POST /api/v1/auth/login
 | `POST /courier/deliveries/{id}/confirm` | приёмка: количества, деньги, QR магазина |
 | `POST /courier/deliveries/{id}/problem` | проблема при доставке или «не доставлен» |
 | `PUT`, `DELETE /courier/route` | свой порядок объезда и возврат к порядку по расстоянию |
+| `GET /courier/schedule` | «Моё расписание»: по дням недели — районы, куда выезжает доставщик |
 | `GET /courier/history` | завершённые доставки |
 | `GET /courier/cash` | касса: наличные на руках, заказы, сдачи |
 | `GET /courier/replacements` | задания на замену товара |
@@ -379,7 +381,9 @@ Idempotency-Key: 6f1c…
 | `GET`, `PUT /supplier/profile` | профиль компании и условия заказа (минимальная сумма, приём до часа, сверх лимита, без сборки) |
 | `PUT /supplier/profile/logo` | логотип (`multipart/form-data`, поле `logo`) |
 | `GET`, `PUT /supplier/territory` | выбранные территории с днями доставки и доставщиком; задать итоговый список `territoryIds` |
-| `PUT /supplier/territory/terms` | дни доставки и закреплённый доставщик по территориям |
+| `PUT /supplier/territory/terms` | дни доставки и один закреплённый доставщик по территориям (старый вид) |
+| `PUT /supplier/territory/split` | шаг 2: `{territories: [{territoryId, courierIds}]}` — кто ездит в район |
+| `PUT /supplier/territory/schedule` | шаг 3: `{rows: [{territoryId, courierId \| null, weekdays}], orderCutoffHour?}` — дни выезда; один день района — у одного доставщика; в ответе `schedule` |
 | `GET /supplier/map` | офис, магазины с координатами и долгом, заказы у доставщиков и в пути |
 | `GET /supplier/audit` | журнал действий (`?entity=`, `?q=`, `?page=`, `?limit=`) |
 

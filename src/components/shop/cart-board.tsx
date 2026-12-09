@@ -136,7 +136,7 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
                   <Avatar name={c.name} src={c.logo} className="size-12 text-sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-display text-lg leading-tight font-bold">{c.name}</span>
-                    <span className="block truncate text-sm text-gray-500">{c.next ? t("Доставка {date}", { date: c.next }) : t("{n} позиций", { n: c.items.length })}</span>
+                    <span className="block truncate text-sm text-gray-500">{c.next ? t("Доставка: {days}", { days: c.next }) : t("{n} позиций", { n: c.items.length })}</span>
                   </span>
                   <span className="shrink-0 font-display text-lg font-bold tabular-nums">{t.money(c.total)}</span>
                 </Link>
