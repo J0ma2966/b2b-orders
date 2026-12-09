@@ -35,7 +35,8 @@ sql(`UPDATE "Supplier" SET status = 'BLOCKED' WHERE id LIKE 'fx-s-%'`);
 sql(`UPDATE "Product" SET "archivedAt" = now() WHERE id LIKE 'fx-p-%' AND "archivedAt" IS NULL`);
 // Чистое начало: корзины магазина пусты, у поставщика нет минимальной суммы, «Сам развожу» включено
 sql(`DELETE FROM "Order" WHERE status = 'DRAFT' AND "shopId" = '${shopId}'`);
-sql(`UPDATE "Supplier" SET "minOrderTotal" = NULL, "orderCutoffHour" = NULL, "ordersDisabled" = false WHERE id = '${supplierId}'`);
+sql(`UPDATE "Supplier" SET "orderCutoffHour" = NULL, "ordersDisabled" = false WHERE id = '${supplierId}'`);
+sql(`DELETE FROM "MinOrderLimit" WHERE "supplierId" = '${supplierId}'`);
 sql(`UPDATE "SupplierMember" SET delivers = true WHERE "supplierId" = '${supplierId}' AND "userId" = '${supplierUser}'`);
 // 25 товаров с остатком: лента и каталог подгружаются по 10
 const addProduct = (sid, key, name, price, qty) =>
@@ -107,13 +108,20 @@ const until = async (fn, what, ms = 15000) => {
 // ───── Поставщик: 1. числовые поля, 2. артикул, 3. сжатие фото ─────
 const sup = await phone(supplierPhone, "supplier123", "/supplier");
 {
-  await sup.goto(`${BASE}/supplier/profile`);
-  const min = sup.locator("[name=minOrderTotal]:visible");
+  // Минимальная сумма заказа — теперь лимитом по районам («Районы и дни доставки» → «Минимум»)
+  await sup.goto(`${BASE}/supplier/territory/min-order`);
+  const min = sup.locator("[name=amount]:visible");
   await min.scrollIntoViewIfNeeded();
   assert.equal(await min.getAttribute("inputmode"), "numeric");
   await min.fill("");
   await min.pressSequentially("5000a00,b0");
   assert.equal(await min.inputValue(), "5 000 000", "сумма разбита на разряды, буквы не вводятся");
+  await sup.locator("[name=name]:visible").fill("Город");
+  await sup.locator("form", { has: min }).locator("button[type=submit]").click();
+  await until(() => sql(`SELECT amount::int FROM "MinOrderLimit" WHERE "supplierId" = '${supplierId}'`) === "5000000", "лимит сохранён");
+  sql(`DELETE FROM "MinOrderLimit" WHERE "supplierId" = '${supplierId}'`);
+
+  await sup.goto(`${BASE}/supplier/profile`);
   const hour = sup.locator("[name=orderCutoffHour]:visible");
   assert.equal(await hour.getAttribute("inputmode"), "numeric");
   await hour.fill("");
@@ -124,10 +132,10 @@ const sup = await phone(supplierPhone, "supplier123", "/supplier");
   await hour.pressSequentially("99");
   assert.equal(await hour.inputValue(), "23", "час не больше 23");
   await hour.fill("16");
-  await sup.locator("form", { has: min }).locator("button[type=submit]").click();
-  await until(() => sql(`SELECT "minOrderTotal"::int || '/' || "orderCutoffHour" FROM "Supplier" WHERE id = '${supplierId}'`) === "5000000/16", "условия заказа сохранены");
-  log("условия заказа: 5 000 000 и 16 сохранены");
-  sql(`UPDATE "Supplier" SET "minOrderTotal" = NULL, "orderCutoffHour" = NULL WHERE id = '${supplierId}'`);
+  await sup.locator("form", { has: hour }).locator("button[type=submit]").click();
+  await until(() => sql(`SELECT "orderCutoffHour" FROM "Supplier" WHERE id = '${supplierId}'`) === "16", "условия заказа сохранены");
+  log("минимум 5 000 000 и приём до 16 сохранены");
+  sql(`UPDATE "Supplier" SET "orderCutoffHour" = NULL WHERE id = '${supplierId}'`);
 
   await sup.goto(`${BASE}/supplier/catalog/new`);
   assert.equal(await sup.locator("[name=sku]:visible").count(), 0, "поля ввода артикула нет");
