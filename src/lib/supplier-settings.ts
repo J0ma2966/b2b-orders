@@ -16,7 +16,6 @@ import { saveSchedule } from "@/lib/delivery-schedule";
 type Actor = { role: SupplierRole; supplier: Supplier };
 
 export type OrderTerms = {
-  minOrderTotal: number | null;
   orderCutoffHour: number | null;
   creditOverLimitBlock: boolean;
   skipAssembly: boolean;
@@ -24,8 +23,7 @@ export type OrderTerms = {
 
 export async function saveOrderTerms(actor: Actor, data: OrderTerms) {
   const s = actor.supplier;
-  const before = { ...s, minOrderTotal: s.minOrderTotal === null ? null : Number(s.minOrderTotal) };
-  const changes = diffFields(before, data, ["minOrderTotal", "orderCutoffHour", "creditOverLimitBlock", "skipAssembly"]);
+  const changes = diffFields(s, data, ["orderCutoffHour", "creditOverLimitBlock", "skipAssembly"]);
   if (changes.length === 0) return 0;
   await db.supplier.update({ where: { id: s.id }, data });
   await writeAudit({ entity: "Supplier", entityId: s.id, action: "terms.update", actorRole: actorRoleTag(actor.role), supplierId: s.id, changes });

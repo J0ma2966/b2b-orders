@@ -58,7 +58,9 @@ async function supplierDto(s: Supplier, shopTerritoryId: string) {
     logo: fileUrl(s.logoPath),
     phone: s.phone,
     ordersDisabled: s.ordersDisabled,
+    // Минимальная сумма заказа в район магазина (null — без минимума) и название лимита поставщика
     minOrderTotal: terms.minOrderTotal,
+    minOrderLimitName: terms.minOrderLimitName,
     // Если поставщик ограничил дни доставки или час приёма — дату выбирают из этого списка
     deliveryDates: terms.restrictsDates ? terms.dates().map((d) => day(d)!) : null,
     // Дни доставки в район магазина: 1 — понедельник … 7 — воскресенье; пусто — каждый день
@@ -109,6 +111,8 @@ export async function deliveryDaysView(ctx: ShopAuth) {
       deliveryWeekdays: r.terms.weekdays,
       orderCutoffHour: r.terms.cutoffHour,
       nextDeliveryDate: r.dates[0] ?? null,
+      // Минимальная сумма заказа в район магазина; null — без минимума
+      minOrderTotal: r.terms.minOrderTotal,
     })),
   };
 }

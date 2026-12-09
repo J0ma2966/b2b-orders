@@ -26,7 +26,7 @@ export const PUT = api(async (req) => {
     const s = await db.supplier.findUniqueOrThrow({ where: { id: ctx.supplier.id } });
     changed += await saveOrderTerms(
       { ...actor, supplier: s },
-      { minOrderTotal: s.minOrderTotal === null ? null : Number(s.minOrderTotal), orderCutoffHour: body.orderCutoffHour, creditOverLimitBlock: s.creditOverLimitBlock, skipAssembly: s.skipAssembly },
+      { orderCutoffHour: body.orderCutoffHour, creditOverLimitBlock: s.creditOverLimitBlock, skipAssembly: s.skipAssembly },
     );
   }
   return json({ changed: changed > 0, ...(await territoryView(ctx, tOf(req))) });

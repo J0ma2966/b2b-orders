@@ -57,7 +57,8 @@ const shopSchemas = {
     logo: { ...strNull, description: "Путь к файлу от корня сайта (/files/…)" },
     phone: str,
     ordersDisabled: { ...bool, description: "Поставщик временно не принимает заказы" },
-    minOrderTotal: { ...numNull, description: "Минимальная сумма заказа" },
+    minOrderTotal: { ...numNull, description: "Минимальная сумма заказа в район магазина (лимит поставщика для этого района); null — без минимума" },
+    minOrderLimitName: { ...strNull, description: "Название лимита поставщика, например «Город»" },
     deliveryDates: { type: ["array", "null"], items: { type: "string", format: "date" }, description: "Если не null — дату доставки выбирают только из этого списка" },
     deliveryWeekdays: { type: "array", items: { type: "integer", minimum: 1, maximum: 7 }, description: "Дни доставки в район магазина: 1 — понедельник … 7 — воскресенье; пустой список — каждый день" },
     orderCutoffHour: { type: ["integer", "null"], description: "Приём заказов до этого часа (Ташкент): позже — доставка на день позже; null — без ограничения" },
@@ -241,7 +242,7 @@ const shopPaths = {
         200: ok(
           obj({
             days: arr(obj({ date: { type: "string", format: "date" }, weekday: int, suppliers: arr(obj({ id: str, name: str, logo: strNull, canOrder: bool })) })),
-            suppliers: arr(obj({ id: str, name: str, logo: strNull, deliveryWeekdays: arr(int), orderCutoffHour: { type: ["integer", "null"] }, nextDeliveryDate: { type: ["string", "null"], format: "date" } })),
+            suppliers: arr(obj({ id: str, name: str, logo: strNull, deliveryWeekdays: arr(int), orderCutoffHour: { type: ["integer", "null"] }, nextDeliveryDate: { type: ["string", "null"], format: "date" }, minOrderTotal: { type: ["number", "null"], description: "Минимальная сумма заказа в район; null — без минимума" } })),
           }),
         ),
         ...errors(401, 403),

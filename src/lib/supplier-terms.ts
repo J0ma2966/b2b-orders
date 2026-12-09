@@ -11,8 +11,8 @@ type Client = Prisma.TransactionClient | typeof db;
 // поставщика, покрывающей магазин (район точнее города, город — региона).
 export async function supplierTermsForShop(client: Client, supplierId: string, shopTerritoryId: string) {
   const [supplier, territories, byId] = await Promise.all([
-    client.supplier.findUniqueOrThrow({ where: { id: supplierId }, select: { minOrderTotal: true, orderCutoffHour: true } }),
-    client.supplierTerritory.findMany({ where: { supplierId } }),
+    client.supplier.findUniqueOrThrow({ where: { id: supplierId }, select: { orderCutoffHour: true } }),
+    client.supplierTerritory.findMany({ where: { supplierId }, include: { minOrderLimit: { select: { name: true, amount: true } } } }),
     loadTerritoryMap(),
   ]);
   const own = new Map(territories.map((t) => [t.territoryId, t]));
@@ -20,7 +20,9 @@ export async function supplierTermsForShop(client: Client, supplierId: string, s
   const weekdays = match?.deliveryWeekdays ?? [];
   const cutoffHour = supplier.orderCutoffHour;
   return {
-    minOrderTotal: supplier.minOrderTotal === null ? null : Number(supplier.minOrderTotal),
+    // Минимальная сумма заказа — из лимита, в который поставщик включил район магазина (null — без минимума)
+    minOrderTotal: match?.minOrderLimit ? Number(match.minOrderLimit.amount) : null,
+    minOrderLimitName: match?.minOrderLimit?.name ?? null,
     cutoffHour,
     weekdays,
     courierId: match?.courierId ?? null,

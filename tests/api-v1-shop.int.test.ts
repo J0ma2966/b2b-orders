@@ -8,6 +8,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, set: () => undefined, delete: () => undefined }),
 }));
 
+import { setSupplierMin } from "./min-order-helper";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { issueSession } from "@/lib/auth/session";
@@ -79,8 +80,8 @@ describe.skipIf(!enabled)("API v1: магазин", () => {
     const other = await db.territory.create({ data: { name: `API чужой район ${tag}`, type: "DISTRICT" } });
     const mkSupplier = (name: string, inn: string, territory: string) =>
       db.supplier.create({
-        data: { legalName: name, displayName: name, inn, legalAddress: "-", phone: "+998900000002", email: "s@t.uz", contactPerson: "-", officeAddress: "-", status: "ACTIVE", minOrderTotal: 5000, orderCutoffHour: null, territories: { create: { territoryId: territory } } },
-      });
+        data: { legalName: name, displayName: name, inn, legalAddress: "-", phone: "+998900000002", email: "s@t.uz", contactPerson: "-", officeAddress: "-", status: "ACTIVE", orderCutoffHour: null, territories: { create: { territoryId: territory } } },
+      }).then(async (s) => (await setSupplierMin(s.id, 5000), s));
     supplierId = (await mkSupplier(`API поставщик ${tag}`, `7${tag}1`, territoryId)).id;
     otherSupplierId = (await mkSupplier(`API чужой ${tag}`, `7${tag}2`, other.id)).id;
     const mk = async (sid: string, name: string, kind: "PIECE" | "KG", price: number, qty: number) => {

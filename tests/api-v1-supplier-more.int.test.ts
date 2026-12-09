@@ -207,13 +207,16 @@ describe.skipIf(!enabled)("API v1: поставщик — замены, возв
 
   it("профиль: чтение, частичное изменение, условия заказа, ошибки полей, журнал", async () => {
     const g = await call(getProfile, "GET", "/supplier/profile", { token: owner.token });
-    expect(g.body.profile).toMatchObject({ id: supplierId, inn: `4${tag}1`, terms: { minOrderTotal: null, skipAssembly: false }, delivery: { selfDelivery: false, deliverers: 1 } });
+    expect(g.body.profile).toMatchObject({ id: supplierId, inn: `4${tag}1`, terms: { minOrderLimits: [], skipAssembly: false }, delivery: { selfDelivery: false, deliverers: 1 } });
     const put = await call(putProfile, "PUT", "/supplier/profile", {
       token: owner.token,
       body: { displayName: "Новое имя", extraPhones: ["90 111 22 33"], officeTerritoryId: territoryId, officeAddress: "ул. Новая, 5", officeLat: 41.3, officeLng: 69.25, minOrderTotal: 150000, orderCutoffHour: 16, skipAssembly: true },
     });
     expect(put.status).toBe(200);
-    expect(put.body).toMatchObject({ changed: true, profile: { displayName: "Новое имя", extraPhones: ["+998901112233"], officeLat: 41.3, terms: { minOrderTotal: 150000, orderCutoffHour: 16, skipAssembly: true, creditOverLimitBlock: false } } });
+    expect(put.body).toMatchObject({ changed: true, profile: { displayName: "Новое имя", extraPhones: ["+998901112233"], officeLat: 41.3, terms: { orderCutoffHour: 16, skipAssembly: true, creditOverLimitBlock: false } } });
+    // Старое поле minOrderTotal принимается от старых версий приложения, но ничего не меняет: минимум теперь по районам
+    expect(put.body.profile.terms.minOrderTotal).toBeUndefined();
+    expect(put.body.profile.terms.minOrderLimits).toEqual([]);
     // Остальные поля не тронуты
     expect(put.body.profile.legalName).toBe(g.body.profile.legalName);
     expect((await call(putProfile, "PUT", "/supplier/profile", { token: owner.token, body: { displayName: "Новое имя" } })).body.changed).toBe(false);
@@ -227,8 +230,8 @@ describe.skipIf(!enabled)("API v1: поставщик — замены, возв
     expect(log.body.entries.map((e: { action: string }) => e.action)).toEqual(expect.arrayContaining(["profile.update", "terms.update"]));
     expect(log.body.entries[0]).toMatchObject({ actorName: "API хозяин ещё", entity: "Supplier" });
     // Условия обратно, чтобы следующие заказы оформлялись
-    const reset = await call(putProfile, "PUT", "/supplier/profile", { token: owner.token, body: { minOrderTotal: null, orderCutoffHour: null, skipAssembly: false } });
-    expect(reset.body.profile.terms).toMatchObject({ minOrderTotal: null, orderCutoffHour: null, skipAssembly: false });
+    const reset = await call(putProfile, "PUT", "/supplier/profile", { token: owner.token, body: { orderCutoffHour: null, skipAssembly: false } });
+    expect(reset.body.profile.terms).toMatchObject({ orderCutoffHour: null, skipAssembly: false });
   });
 
   it("территория: список, дни и доставщик, замена списка", async () => {

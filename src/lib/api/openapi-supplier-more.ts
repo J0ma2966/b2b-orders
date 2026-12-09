@@ -155,7 +155,7 @@ export const supplierMoreSchemas = {
     officeLat: numNull,
     officeLng: numNull,
     terms: obj({
-      minOrderTotal: { ...numNull, description: "null — без минимума" },
+      minOrderLimits: arr(obj({ id: str, name: str, amount: numT, territoryCount: int }), "Минимальная сумма заказа — по районам, см. /supplier/min-order"),
       orderCutoffHour: { ...intNull, description: "Приём заказов до этого часа; null — можно на сегодня" },
       creditOverLimitBlock: { ...bool, description: "true — не принимать заказы сверх кредитного лимита" },
       skipAssembly: { ...bool, description: "true — принятый заказ сразу готов к доставке" },
@@ -166,6 +166,11 @@ export const supplierMoreSchemas = {
     ),
     updatedAt: dateTime,
   }),
+  MinOrderLimits: obj({
+    limits: arr(obj({ id: str, name: str, amount: numT, territoryIds: arr(str, "Районы, где действует лимит") }), "По возрастанию суммы"),
+    territories: arr(obj({ territoryId: str, name: str, label: str, limitId: { ...strNull, description: "null — в районе нет минимума" } })),
+    freeCount: { ...int, description: "Районов без минимума" },
+  }),
   SupplierTerritory: obj({
     shopsCovered: { ...int, description: "Магазинов на выбранной территории" },
     territories: arr(
@@ -174,6 +179,7 @@ export const supplierMoreSchemas = {
         name: str,
         label: { ...str, description: "Полное название: регион · город · район" },
         weekdays: arr(int, "1 — понедельник … 7 — воскресенье; пусто — каждый день"),
+        minOrderLimitId: { ...strNull, description: "Лимит минимальной суммы заказа района (/supplier/min-order); null — без минимума" },
         courierId: strNull,
         courierName: strNull,
       }),
@@ -318,7 +324,7 @@ export const supplierMorePaths = {
           officeAddress: str,
           officeLat: numT,
           officeLng: numT,
-          minOrderTotal: numNull,
+          minOrderTotal: { ...numNull, deprecated: true, description: "Устарело: не меняет ничего, минимум теперь по районам (/supplier/min-order)" },
           orderCutoffHour: intNull,
           creditOverLimitBlock: bool,
           skipAssembly: bool,
@@ -370,6 +376,38 @@ export const supplierMorePaths = {
       security: auth,
       requestBody: body({ type: "object", required: ["territories"], properties: { territories: arr(obj({ territoryId: str, courierIds: arr(str) })) } }),
       responses: { 200: ok({ allOf: [obj({ changed: bool }), ref("SupplierTerritory")] }), ...errors(400, 401, 403, 422) },
+    },
+  },
+  "/supplier/min-order": {
+    get: {
+      summary: "Поставщик: минимальная сумма заказа по районам",
+      description: "Лимиты поставщика (название, сумма, районы) и все его районы с limitId. Район — не больше чем в одном лимите; без лимита — без минимума.",
+      security: auth,
+      responses: { 200: ok(ref("MinOrderLimits")), ...errors(401, 403) },
+    },
+    post: {
+      summary: "Поставщик: новый лимит минимальной суммы",
+      description: "Районы из другого лимита переходят в этот. Магазинам, у которых минимум изменился, приходит уведомление.",
+      security: auth,
+      requestBody: body({ type: "object", required: ["name", "amount", "territoryIds"], properties: { name: str, amount: numT, territoryIds: arr(str) } }),
+      responses: { 201: ok({ allOf: [obj({ id: str }), ref("MinOrderLimits")] }), ...errors(400, 401, 403, 422) },
+    },
+  },
+  "/supplier/min-order/{id}": {
+    put: {
+      summary: "Поставщик: изменить лимит",
+      description: "Любые из name, amount, territoryIds. territoryIds — итоговый список: не названные районы лимита остаются без минимума, названные из других лимитов переходят в этот.",
+      security: auth,
+      parameters: [{ name: "id", in: "path", required: true, schema: str }],
+      requestBody: body({ type: "object", properties: { name: str, amount: numT, territoryIds: arr(str) } }),
+      responses: { 200: ok({ allOf: [obj({ changed: bool }), ref("MinOrderLimits")] }), ...errors(400, 401, 403, 422) },
+    },
+    delete: {
+      summary: "Поставщик: удалить лимит",
+      description: "Районы лимита остаются без минимальной суммы.",
+      security: auth,
+      parameters: [{ name: "id", in: "path", required: true, schema: str }],
+      responses: { 200: ok({ allOf: [obj({ ok: bool }), ref("MinOrderLimits")] }), ...errors(401, 403, 422) },
     },
   },
   "/supplier/couriers/{id}/schedule": {

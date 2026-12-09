@@ -489,7 +489,7 @@ export async function checkout(shop: { id: string; territoryId: string; isBlocke
 
         // П5: минимальная сумма и доступные даты доставки
         if (terms.minOrderTotal !== null && total < terms.minOrderTotal) {
-          throw new OrderError(`Минимальная сумма заказа у этого поставщика — ${formatMoney(terms.minOrderTotal)}`);
+          throw new OrderError(`Минимальная сумма заказа в ваш район — ${formatMoney(terms.minOrderTotal)}. Добавьте товаров ещё на ${formatMoney(terms.minOrderTotal - total)}`);
         }
         let deliveryDate = input.deliveryDate ?? null;
         if (terms.restrictsDates) {

@@ -37,10 +37,9 @@ export default async function SupplierProfilePage() {
       </Card>
       <Card className="mt-6 max-w-3xl">
         <h2 className="mb-1 text-base font-semibold"><Tr>Условия заказа</Tr></h2>
-        <p className="mb-4 text-sm text-gray-500"><Tr>Дни доставки задаются по районам на странице «Территория доставки».</Tr></p>
+        <p className="mb-4 text-sm text-gray-500"><Tr>Дни доставки и минимальная сумма заказа задаются по районам на странице «Районы и дни доставки».</Tr></p>
         <OrderTermsForm
           defaults={{
-            minOrderTotal: s.minOrderTotal?.toString() ?? "",
             orderCutoffHour: s.orderCutoffHour?.toString() ?? "",
             creditOverLimitBlock: s.creditOverLimitBlock,
             skipAssembly: s.skipAssembly,

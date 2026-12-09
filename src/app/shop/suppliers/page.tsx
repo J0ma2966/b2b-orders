@@ -34,7 +34,7 @@ export default async function ShopSuppliersPage() {
       {suppliers.length === 0 ? (
         <EmptyState>{t("Пока ни один поставщик не доставляет в ваш район.")}</EmptyState>
       ) : (
-        <SupplierSearchList items={suppliers.map((s, i) => ({ id: s.id, text: `${s.displayName} ${s.description ?? ""}`, node: <SupplierCard s={s} delivery={deliveryLine(t, terms[i])} /> }))} />
+        <SupplierSearchList items={suppliers.map((s, i) => ({ id: s.id, text: `${s.displayName} ${s.description ?? ""}`, node: <SupplierCard s={s} delivery={deliveryLine(t, terms[i])} minOrder={terms[i].minOrderTotal !== null ? t("Мин. заказ {sum}", { sum: t.money(terms[i].minOrderTotal) }) : t("Без минимума")} /> }))} />
       )}
     </>
   );

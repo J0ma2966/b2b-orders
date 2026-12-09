@@ -385,6 +385,10 @@ Idempotency-Key: 6f1c…
 | `PUT /supplier/couriers/{id}/schedule` | `{places: [{territoryId, weekdays}]}` — все районы и дни одного доставщика |
 | `PUT /supplier/territory/split` | шаг 2: `{territories: [{territoryId, courierIds}]}` — кто ездит в район |
 | `PUT /supplier/territory/schedule` | шаг 3: `{rows: [{territoryId, courierId \| null, weekdays}], orderCutoffHour?}` — дни выезда; один день района — у одного доставщика; в ответе `schedule` |
+| `GET /supplier/min-order` | минимальная сумма заказа по районам: `limits` (id, name, amount, territoryIds) и все районы с `limitId` (null — без минимума) |
+| `POST /supplier/min-order` | новый лимит `{name, amount, territoryIds}`; район из другого лимита переходит в этот (район — только в одном лимите) |
+| `PUT /supplier/min-order/{id}` | изменить любые из `name, amount, territoryIds` (итоговый список районов лимита) |
+| `DELETE /supplier/min-order/{id}` | удалить лимит, его районы остаются без минимума |
 | `GET /supplier/map` | офис, магазины с координатами и долгом, заказы у доставщиков и в пути |
 | `GET /supplier/audit` | журнал действий (`?entity=`, `?q=`, `?page=`, `?limit=`) |
 

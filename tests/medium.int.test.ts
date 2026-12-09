@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth/current", () => ({ getAuth: async () => null }));
 
+import { setSupplierMin } from "./min-order-helper";
 import { db } from "@/lib/db";
 import { addToCart, assignCourier, checkout, checkoutAll, makeReady, supplierOrderAction } from "@/lib/orders";
 import { confirmDelivery, correctBalance, startDelivery } from "@/lib/delivery";
@@ -65,12 +66,12 @@ describe.skipIf(!enabled)("средние улучшения: сотрудник
     const shop = await newShop();
     await addToCart(shop, suppliers[0].id, suppliers[0].unitId, 2);
     await addToCart(shop, suppliers[1].id, suppliers[1].unitId, 1);
-    await db.supplier.update({ where: { id: suppliers[1].id }, data: { minOrderTotal: 5000 } });
+    await setSupplierMin(suppliers[1].id, 5000);
     const r = await checkoutAll(shop, delivery);
     expect(r.placed).toHaveLength(1);
     expect(r.problems[0]).toMatch(/^Не оформлен заказ С2 .*: Минимальная сумма/);
     expect(await db.order.count({ where: { shopId: shop.id, status: "DRAFT", items: { some: {} } } })).toBe(1);
-    await db.supplier.update({ where: { id: suppliers[1].id }, data: { minOrderTotal: null } });
+    await setSupplierMin(suppliers[1].id, null);
     expect((await checkoutAll(shop, delivery)).placed).toHaveLength(1);
   });
 

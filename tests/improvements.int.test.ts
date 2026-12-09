@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth/current", () => ({ getAuth: async () => null }));
 
+import { setSupplierMin } from "./min-order-helper";
 import { db } from "@/lib/db";
 import { addToCart, assignCourier, checkout, makeReady, repeatOrder, supplierOrderAction } from "@/lib/orders";
 import { confirmDelivery, markNotDelivered, setCredit, startDelivery } from "@/lib/delivery";
@@ -57,12 +58,14 @@ describe.skipIf(!enabled)("улучшения: условия заказа, ка
     await db.$transaction((tx) => applyStock(tx, { unitId, type: "INITIAL", qty: 500 }, actor));
   });
   afterAll(async () => {
-    await db.supplier.update({ where: { id: supplierId }, data: { minOrderTotal: null, orderCutoffHour: null, creditOverLimitBlock: false } });
+    await db.supplier.update({ where: { id: supplierId }, data: { orderCutoffHour: null, creditOverLimitBlock: false } });
+    await setSupplierMin(supplierId, null);
     await db.$disconnect();
   });
 
   it("П5: минимальная сумма и только доступные даты доставки", async () => {
-    await db.supplier.update({ where: { id: supplierId }, data: { minOrderTotal: 5000, orderCutoffHour: 16 } });
+    await db.supplier.update({ where: { id: supplierId }, data: { orderCutoffHour: 16 } });
+    await setSupplierMin(supplierId, 5000);
     await db.supplierTerritory.update({ where: { supplierId_territoryId: { supplierId, territoryId } }, data: { deliveryWeekdays: [2, 4] } });
     const shop = await newShop();
     await addToCart(shop, supplierId, unitId, 2);
@@ -77,7 +80,8 @@ describe.skipIf(!enabled)("улучшения: условия заказа, ка
     const o = await db.order.findUniqueOrThrow({ where: { id: (r as { orderId: string }).orderId } });
     expect([2, 4]).toContain(o.deliveryDate!.getUTCDay());
     expect(o.deliveryDate!.getTime()).toBeGreaterThanOrEqual(tomorrow.getTime());
-    await db.supplier.update({ where: { id: supplierId }, data: { minOrderTotal: null, orderCutoffHour: null } });
+    await db.supplier.update({ where: { id: supplierId }, data: { orderCutoffHour: null } });
+    await setSupplierMin(supplierId, null);
     await db.supplierTerritory.update({ where: { supplierId_territoryId: { supplierId, territoryId } }, data: { deliveryWeekdays: [] } });
   });
 

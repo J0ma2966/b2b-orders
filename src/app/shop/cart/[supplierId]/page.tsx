@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Alert, Card, EmptyState, PageHeader } from "@/components/ui";
+import { Alert, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { AskOwnerForm, CartQtyForm, CheckoutForm } from "@/components/orders/shop-forms";
 import { db } from "@/lib/db";
 import { requireShop } from "@/lib/auth/current";
@@ -13,6 +13,7 @@ import { supplierTermsForShop } from "@/lib/supplier-terms";
 import { previewBonuses } from "@/lib/orders";
 import { dayWithDate, daysLabel } from "@/lib/delivery-days";
 import { supplierForShop } from "@/lib/shop-catalog";
+import { Progress } from "@/components/shop/ui";
 
 export default async function CartPage({ params, searchParams }: PageProps<"/shop/cart/[supplierId]">) {
   const [ctx, t, sp] = await Promise.all([requireShop(), getT(), searchParams]);
@@ -122,7 +123,18 @@ export default async function CartPage({ params, searchParams }: PageProps<"/sho
                 </div>
               </div>
               {isOwner && <PaymentSummary due={due} t={t} />}
-              {belowMin && <div className="mb-4"><Alert tone="warning">{t("Минимальная сумма заказа у этого поставщика — {sum}", { sum: t.money(terms.minOrderTotal) })}</Alert></div>}
+              {terms.minOrderTotal !== null && (
+                <div className="mb-4 rounded-xl bg-gray-50 px-3 py-2.5 text-sm" data-testid="checkout-min-order">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-gray-500">{t("Минимальный заказ в ваш район")}</span>
+                    <span className="font-medium tabular-nums">{t.money(terms.minOrderTotal)}</span>
+                  </div>
+                  <Progress value={total / terms.minOrderTotal} tone={belowMin ? "coral" : "night"} className="mt-2" />
+                  <div className={belowMin ? "mt-1.5 font-medium text-red-700" : "mt-1.5 text-green-700"}>
+                    {belowMin ? t("Добавьте товаров ещё на {sum}, чтобы оформить заказ", { sum: t.money(terms.minOrderTotal - total) }) : t("Минимальная сумма набрана")}
+                  </div>
+                </div>
+              )}
               {isOwner && overBlocked && <div className="mb-4"><Alert tone="error">{t("Заказ превышает доступный кредит на {sum}. Уменьшите заказ или погасите долг", { sum: t.money(due.overLimit) })}</Alert></div>}
               {blocked ? (
                 <Alert tone="warning">{ctx.shop.isBlocked ? t("Магазин заблокирован, оформление заказов недоступно.") : t("Поставщик временно не принимает заказы.")}</Alert>
@@ -131,6 +143,11 @@ export default async function CartPage({ params, searchParams }: PageProps<"/sho
                   <Alert tone="info">{t("Оформить заказ может только владелец магазина. Сообщите ему, что корзина готова.")}</Alert>
                   <AskOwnerForm supplierId={supplier.id} />
                 </div>
+              ) : belowMin ? (
+                // Меньше минимума заказ не оформляется: сначала добавить товары (проверка есть и на сервере)
+                <ButtonLink href={`/shop/suppliers/${supplier.id}`} className="w-full" data-testid="checkout-below-min">
+                  {t("Добавить товары")}
+                </ButtonLink>
               ) : (
                 <CheckoutForm
                   supplierId={supplier.id}
