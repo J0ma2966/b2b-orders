@@ -382,6 +382,7 @@ Idempotency-Key: 6f1c…
 | `PUT /supplier/profile/logo` | логотип (`multipart/form-data`, поле `logo`) |
 | `GET`, `PUT /supplier/territory` | выбранные территории с днями доставки и доставщиком; задать итоговый список `territoryIds` |
 | `PUT /supplier/territory/terms` | дни доставки и один закреплённый доставщик по территориям (старый вид) |
+| `PUT /supplier/couriers/{id}/schedule` | `{places: [{territoryId, weekdays}]}` — все районы и дни одного доставщика |
 | `PUT /supplier/territory/split` | шаг 2: `{territories: [{territoryId, courierIds}]}` — кто ездит в район |
 | `PUT /supplier/territory/schedule` | шаг 3: `{rows: [{territoryId, courierId \| null, weekdays}], orderCutoffHour?}` — дни выезда; один день района — у одного доставщика; в ответе `schedule` |
 | `GET /supplier/map` | офис, магазины с координатами и долгом, заказы у доставщиков и в пути |

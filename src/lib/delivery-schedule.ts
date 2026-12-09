@@ -93,13 +93,23 @@ export async function saveSchedule(actor: Actor, rows: ScheduleRow[], action = "
     const old = ctx.assignments.find((a) => a.territoryId === r.territoryId && a.courierId === r.courierId);
     next.push({ territoryId: r.territoryId, courierId: r.courierId, weekdays, createdAt: old?.createdAt });
   }
-  const conflict = findConflicts(next)[0];
-  if (conflict) {
-    const place = ctx.byId.get(conflict.territoryId)?.name ?? "";
-    const [a, b] = conflict.courierIds.map((id) => ctx.deliverers.get(id) ?? "");
-    throw new OrderError(`${place}: ${WEEKDAY_SHORT[conflict.weekday - 1]} отмечен и у ${a}, и у ${b}. Один день района — у одного доставщика`);
-  }
+  assertNoConflict(ctx, next);
   return applySchedule(actor, ctx, next, plainDays, action);
+}
+
+// Страница доставщика («Сотрудники и доставщики» → «Районы и дни»): его районы и дни целиком.
+// Район без дней — закреплён, дни не отмечены. Остальные доставщики не меняются.
+export async function saveCourierSchedule(actor: Actor, courierId: string, places: { territoryId: string; weekdays: number[] }[]) {
+  const ctx = await loadForSave(actor.supplier.id);
+  if (!ctx.deliverers.has(courierId)) throw new OrderError("Доставщик не найден в команде");
+  const next: Assignment[] = ctx.assignments.filter((a) => a.courierId !== courierId);
+  for (const p of places) {
+    if (!ctx.territoryIds.has(p.territoryId)) throw new OrderError("Территория не входит в вашу территорию доставки");
+    const old = ctx.assignments.find((a) => a.territoryId === p.territoryId && a.courierId === courierId);
+    next.push({ territoryId: p.territoryId, courierId, weekdays: normDays(p.weekdays), createdAt: old?.createdAt });
+  }
+  assertNoConflict(ctx, next);
+  return applySchedule(actor, ctx, next, new Map(), "territory.courier");
 }
 
 async function loadForSave(supplierId: string) {
@@ -123,6 +133,14 @@ async function loadForSave(supplierId: string) {
 }
 
 type SaveCtx = Awaited<ReturnType<typeof loadForSave>>;
+
+function assertNoConflict(ctx: SaveCtx, next: Assignment[]) {
+  const conflict = findConflicts(next)[0];
+  if (!conflict) return;
+  const place = ctx.byId.get(conflict.territoryId)?.name ?? "";
+  const [a, b] = conflict.courierIds.map((id) => ctx.deliverers.get(id) ?? "");
+  throw new OrderError(`${place}: ${WEEKDAY_SHORT[conflict.weekday - 1]} отмечен и у ${a}, и у ${b}. Один день района — у одного доставщика`);
+}
 
 const key = (a: Assignment) => `${a.territoryId}|${a.courierId}`;
 const sameDays = (a: number[], b: number[]) => JSON.stringify(normDays(a)) === JSON.stringify(normDays(b));

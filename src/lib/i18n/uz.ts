@@ -2112,6 +2112,12 @@ const uz: Record<string, string> = {
   "Ваше расписание доставки изменилось": "Yetkazish jadvalingiz oʻzgardi",
   "Поставщик {0} изменил дни доставки": "{0} yetkazish kunlarini oʻzgartirdi",
   "Теперь: {0}": "Endi: {0}",
+  "Этот сотрудник не развозит заказы. Включите ему «Развозит сам» или добавьте доставщика.": "Bu xodim buyurtmalarni yetkazmaydi. Unga «Oʻzi yetkazadi»ni yoqing yoki kuryer qoʻshing.",
+  "Районы и дни выезда": "Tumanlar va chiqish kunlari",
+  "Вся неделя по всем доставщикам": "Barcha kuryerlar boʻyicha butun hafta",
+  "Отметьте районы, куда ездит этот доставщик, и дни выезда. День района, который уже у другого доставщика, выбрать нельзя.": "Bu kuryer boradigan tumanlarni va chiqish kunlarini belgilang. Tumanning boshqa kuryerdagi kunini tanlab boʻlmaydi.",
+  "Районы и дни": "Tumanlar va kunlar",
+  "не назначены": "tayinlanmagan",
 };
 
 export default uz;

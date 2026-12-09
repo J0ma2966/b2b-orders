@@ -372,6 +372,16 @@ export const supplierMorePaths = {
       responses: { 200: ok({ allOf: [obj({ changed: bool }), ref("SupplierTerritory")] }), ...errors(400, 401, 403, 422) },
     },
   },
+  "/supplier/couriers/{id}/schedule": {
+    put: {
+      summary: "Поставщик: районы и дни одного доставщика",
+      description: "id — из GET /supplier/couriers. Передаются все районы доставщика; не названные с него снимаются, остальные доставщики не меняются. Один день района у двух доставщиков — 422.",
+      security: auth,
+      parameters: [{ name: "id", in: "path", required: true, schema: str }],
+      requestBody: body({ type: "object", required: ["places"], properties: { places: arr(obj({ territoryId: str, weekdays: arr(int) })) } }),
+      responses: { 200: ok({ allOf: [obj({ changed: bool }), ref("SupplierTerritory")] }), ...errors(400, 401, 403, 422) },
+    },
+  },
   "/supplier/territory/schedule": {
     put: {
       summary: "Поставщик: шаг 3 — дни выезда доставщиков",

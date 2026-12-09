@@ -105,6 +105,16 @@ assert.equal(chil, "{1,4,6}");
 log("шаг 3 сохранён, Чиланзар:", chil);
 await sup.goto(`${BASE}/supplier/territory`);
 await shot(sup, "3-postavshchik-shag1-svodka", false);
+// Второй вход: «Сотрудники и доставщики» → районы и дни одного доставщика
+await sup.goto(`${BASE}/supplier/team`);
+await shot(sup, "3a-postavshchik-sotrudniki", false);
+const memberId = one(`SELECT id FROM "SupplierMember" WHERE "supplierId" = '${supplierId}' AND "userId" = '${sherzod}'`);
+await sup.goto(`${BASE}/supplier/team/${memberId}`);
+await sup.locator(`li[data-place="${D.yunus}"]`).getByRole("button", { name: WD[2], exact: true }).click();
+await sup.getByRole("button", { name: L("Сохранить", "Saqlash"), exact: true }).click();
+await sup.getByText(L("Расписание сохранено", "Jadval saqlandi")).waitFor({ timeout: 20000 });
+assert.equal(one(`SELECT weekdays::text FROM "DeliveryAssignment" WHERE "supplierId" = '${supplierId}' AND "territoryId" = '${D.yunus}' AND "courierId" = '${sherzod}'`), "{2,3,5}");
+await shot(sup, "3b-postavshchik-dostavshchik-rayony-dni", false);
 await sup.context().close();
 
 // Поставщик с телефона: шаг 3

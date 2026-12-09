@@ -18,6 +18,7 @@ import { PUT as putTerms } from "@/app/api/v1/supplier/territory/terms/route";
 import { GET as courierSchedule } from "@/app/api/v1/courier/schedule/route";
 import { GET as shopDays } from "@/app/api/v1/shop/delivery-days/route";
 import { GET as shopSuppliers } from "@/app/api/v1/shop/suppliers/route";
+import { PUT as putCourier } from "@/app/api/v1/supplier/couriers/[id]/schedule/route";
 
 // Расписание доставки: районы делятся между доставщиками, у каждого свои дни;
 // магазин видит дни своего района, доставщик — своё расписание.
@@ -27,12 +28,12 @@ const tag = String(Date.now()).slice(-7);
 let n = 0;
 
 type Handler = (r: Request, c: never) => Promise<Response>;
-async function call(handler: Handler, method: string, url: string, opts: { token?: string; body?: unknown } = {}) {
+async function call(handler: Handler, method: string, url: string, opts: { token?: string; body?: unknown; params?: Record<string, string> } = {}) {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (opts.token) headers.authorization = `Bearer ${opts.token}`;
   const req = new Request(`http://localhost/api/v1${url}`, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
   current.headers = req.headers;
-  const res = await handler(req, { params: Promise.resolve({}) } as never);
+  const res = await handler(req, { params: Promise.resolve(opts.params ?? {}) } as never);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { status: res.status, body: (await res.json()) as any };
 }
@@ -186,5 +187,19 @@ describe.skipIf(!enabled)("расписание доставки", () => {
 
     const g = await call(getTerritory, "GET", "/supplier/territory", { token: owner.token });
     expect(g.body.schedule).toEqual([{ territoryId: districtId, courierId: alisher.id, weekdays: [1, 4] }]);
+  });
+
+  it("страница доставщика: его районы и дни, остальные не меняются", async () => {
+    const url = `/supplier/couriers/${bakhtiyor.id}/schedule`;
+    const clash = await call(putCourier, "PUT", url, { token: owner.token, params: { id: bakhtiyor.id }, body: { places: [{ territoryId: districtId, weekdays: [1] }] } });
+    expect(clash.status).toBe(422);
+    const r = await call(putCourier, "PUT", url, { token: owner.token, params: { id: bakhtiyor.id }, body: { places: [{ territoryId: districtId, weekdays: [3] }, { territoryId: otherDistrictId, weekdays: [] }] } });
+    expect(r.status).toBe(200);
+    const mine = r.body.schedule.filter((a: { courierId: string }) => a.courierId === bakhtiyor.id);
+    expect(mine).toEqual(expect.arrayContaining([{ territoryId: districtId, courierId: bakhtiyor.id, weekdays: [3] }, { territoryId: otherDistrictId, courierId: bakhtiyor.id, weekdays: [] }]));
+    expect(r.body.schedule).toContainEqual({ territoryId: districtId, courierId: alisher.id, weekdays: [1, 4] });
+    expect(r.body.territories.find((x: { territoryId: string }) => x.territoryId === districtId).weekdays).toEqual([1, 3, 4]);
+    // Чужой человек
+    expect((await call(putCourier, "PUT", `/supplier/couriers/${shopUser.id}/schedule`, { token: owner.token, params: { id: shopUser.id }, body: { places: [] } })).status).toBe(422);
   });
 });

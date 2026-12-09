@@ -14,7 +14,7 @@ import { actorRoleTag, canManageMember, canSetDelivers } from "@/lib/supplier-ro
 import { releaseCourierWork } from "@/lib/delivery";
 import { OrderError } from "@/lib/orders";
 import { resubmitSupplier, saveOrderTerms, saveSupplierProfile, saveTerritories } from "@/lib/supplier-settings";
-import { saveCourierSplit, saveSchedule } from "@/lib/delivery-schedule";
+import { saveCourierSchedule, saveCourierSplit, saveSchedule } from "@/lib/delivery-schedule";
 import { coord, formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
 
 const roleTag = actorRoleTag;
@@ -185,6 +185,24 @@ export async function saveScheduleAction(_prev: FormState, formData: FormData): 
       creditOverLimitBlock: s.creditOverLimitBlock,
       skipAssembly: s.skipAssembly,
     });
+  } catch (e) {
+    if (e instanceof OrderError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/supplier", "layout");
+  return changed === 0 ? { ok: true, message: "Изменений нет" } : success("Расписание сохранено");
+}
+
+// Страница доставщика: его районы и дни (JSON в поле places)
+export async function saveCourierScheduleAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireSupplier(["OWNER", "ADMIN"]);
+  const parsed = z
+    .array(z.object({ territoryId: z.string().min(1), weekdays: z.array(z.number().int().min(1).max(7)).max(7) }))
+    .safeParse(JSON.parse(String(formData.get("places") ?? "[]")));
+  if (!parsed.success) return { error: "Неверные данные расписания" };
+  let changed;
+  try {
+    changed = await saveCourierSchedule({ role: ctx.membership.role, supplier: ctx.supplier }, String(formData.get("courierId") ?? ""), parsed.data);
   } catch (e) {
     if (e instanceof OrderError) return { error: e.message };
     throw e;
