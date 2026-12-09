@@ -24,6 +24,8 @@ export async function supplierTermsForShop(client: Client, supplierId: string, s
     cutoffHour,
     weekdays,
     courierId: match?.courierId ?? null,
+    // Территория поставщика, по которой взяты условия (null — точка вне его территории)
+    territoryId: match?.territoryId ?? null,
     // Дата выбирается из списка, только если поставщик задал час приёма или дни доставки
     restrictsDates: cutoffHour !== null || weekdays.length > 0,
     dates: (now = new Date()) => deliveryDateOptions(now, { cutoffHour, weekdays }),

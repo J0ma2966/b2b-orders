@@ -9,6 +9,7 @@ import { requireShop } from "@/lib/auth/current";
 import { supplierTermsForShop } from "@/lib/supplier-terms";
 import { fileUrl } from "@/lib/storage-url";
 import { getT } from "@/lib/i18n/server";
+import { deliveryLine } from "@/lib/delivery-days";
 
 // Корзины по поставщикам: у каждого поставщика свой заказ (ТЗ п. 21).
 // Макет: карточка на поставщика со строками товаров и путём до минимальной суммы, внизу — салатовая плашка «Итого».
@@ -38,13 +39,13 @@ export default async function CartsPage() {
           blocked={ctx.shop.isBlocked}
           defaults={{ address: ctx.shop.address, contactName: ctx.shop.contactName, contactPhone: formatPhone(ctx.shop.phone) }}
           carts={carts.map((c, i) => {
-            const next = terms[i].restrictsDates ? terms[i].dates()[0] : null;
             return {
               supplierId: c.supplierId,
               name: c.supplier.displayName,
               logo: fileUrl(c.supplier.logoPath) ?? null,
               min: terms[i].minOrderTotal ?? 0,
-              next: next ? t.date(next) : null,
+              // «Пн, Чт · ближайшая Чт, 11 дек.»
+              next: deliveryLine(t, terms[i], false),
               items: c.items.map((it) => ({ id: it.id, name: it.productName, qty: `${formatQty(it.qty)} ${t(it.unitLabel)}`, sum: lineTotal(Number(it.price), Number(it.qty)) })),
             };
           })}

@@ -14,6 +14,8 @@ import {
   actorRoleText,
   allowsFraction,
   CLOSED,
+  isoWeekday,
+  tashkentDay,
   lineTotal,
   ORDER_CHANGED,
   ORDER_STATUS_LABEL,
@@ -63,6 +65,8 @@ async function supplierDto(s: Supplier, shopTerritoryId: string) {
     deliveryWeekdays: terms.weekdays,
     // Заказы до этого часа (по Ташкенту) — доставка на следующий день; null — без ограничения
     orderCutoffHour: terms.cutoffHour,
+    // Ближайшая дата, на которую можно заказать (YYYY-MM-DD)
+    nextDeliveryDate: day(terms.dates()[0]),
     updatedAt: iso(s.updatedAt),
   };
 }
@@ -71,6 +75,42 @@ export async function suppliersView(ctx: ShopAuth) {
   if (ctx.shop.isBlocked) return [];
   const suppliers = await availableSuppliersForShop(ctx.shop.territoryId);
   return Promise.all(suppliers.map((s) => supplierDto(s, ctx.shop.territoryId)));
+}
+
+// «Дни доставки»: неделя вперёд с сегодняшнего дня и поставщики по дням
+export async function deliveryDaysView(ctx: ShopAuth) {
+  if (ctx.shop.isBlocked) return { days: [], suppliers: [] };
+  const suppliers = await availableSuppliersForShop(ctx.shop.territoryId);
+  const now = new Date();
+  const rows = await Promise.all(
+    suppliers.map(async (s) => {
+      const terms = await supplierTermsForShop(db, s.id, ctx.shop.territoryId);
+      return { s, terms, dates: terms.dates(now).map((d) => day(d)!) };
+    }),
+  );
+  return {
+    days: Array.from({ length: 7 }, (_, i) => {
+      const date = tashkentDay(now, i);
+      const wd = isoWeekday(date);
+      return {
+        date: day(date),
+        weekday: wd,
+        suppliers: rows
+          .filter((r) => r.terms.weekdays.length === 0 || r.terms.weekdays.includes(wd))
+          // canOrder: на эту дату ещё можно оформить заказ (с учётом часа приёма)
+          .map((r) => ({ id: r.s.id, name: r.s.displayName, logo: fileUrl(r.s.logoPath), canOrder: r.dates.includes(day(date)!) })),
+      };
+    }),
+    suppliers: rows.map((r) => ({
+      id: r.s.id,
+      name: r.s.displayName,
+      logo: fileUrl(r.s.logoPath),
+      // 1 — понедельник … 7 — воскресенье; пусто — каждый день
+      deliveryWeekdays: r.terms.weekdays,
+      orderCutoffHour: r.terms.cutoffHour,
+      nextDeliveryDate: r.dates[0] ?? null,
+    })),
+  };
 }
 
 // ───────────── Каталог ─────────────

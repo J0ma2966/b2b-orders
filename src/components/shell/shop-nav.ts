@@ -3,6 +3,7 @@ import type { NavItem } from "./nav-links";
 export const SHOP_NAV: NavItem[] = [
   { href: "/shop", label: "Главная", icon: "🏠" },
   { href: "/shop/suppliers", label: "Поставщики", icon: "🏭" },
+  { href: "/shop/delivery-days", label: "Дни доставки", icon: "📅" },
   { href: "/shop/cart", label: "Корзина", icon: "🛒" },
   { href: "/shop/orders", label: "Заказы", icon: "📦" },
   { href: "/shop/replacements", label: "Замены", icon: "🔁" },

@@ -13,7 +13,8 @@ import { isRealFile, saveImage, UploadError } from "@/lib/storage";
 import { actorRoleTag, canManageMember, canSetDelivers } from "@/lib/supplier-roles";
 import { releaseCourierWork } from "@/lib/delivery";
 import { OrderError } from "@/lib/orders";
-import { resubmitSupplier, saveOrderTerms, saveSupplierProfile, saveTerritories, saveTerritoryTerms } from "@/lib/supplier-settings";
+import { resubmitSupplier, saveOrderTerms, saveSupplierProfile, saveTerritories } from "@/lib/supplier-settings";
+import { saveCourierSchedule, saveCourierSplit, saveSchedule } from "@/lib/delivery-schedule";
 import { coord, formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
 
 const roleTag = actorRoleTag;
@@ -132,26 +133,82 @@ export async function updateTerritoryAction(_prev: FormState, formData: FormData
     if (e instanceof OrderError) return { error: e.message };
     throw e;
   }
+  revalidatePath("/supplier/territory", "layout");
+  if (formData.get("next") === "1") redirect("/supplier/territory/couriers");
   if (changed === 0) return { ok: true, message: "Изменений нет" };
-  revalidatePath("/supplier/territory");
   return { ok: true, message: "Территория доставки сохранена" };
 }
 
-// П5, П8: дни доставки и закреплённый доставщик по каждой территории
-export async function updateTerritoryTermsAction(_prev: FormState, formData: FormData): Promise<FormState> {
+// Шаг 2: деление районов между доставщиками (чекбоксы split_<territoryId> = id доставщиков)
+export async function saveCourierSplitAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
-  const rows = await db.supplierTerritory.findMany({ where: { supplierId: ctx.supplier.id } });
-  const changed = await saveTerritoryTerms(
-    { role: ctx.membership.role, supplier: ctx.supplier },
-    rows.map((r) => ({
-      territoryId: r.territoryId,
-      weekdays: formData.getAll(`wd_${r.territoryId}`).map(Number),
-      courierId: String(formData.get(`courier_${r.territoryId}`) ?? "") || null,
-    })),
-  );
-  if (changed === 0) return { ok: true, message: "Изменений нет" };
-  revalidatePath("/supplier/territory");
-  return success("Дни доставки сохранены");
+  const rows = await db.supplierTerritory.findMany({ where: { supplierId: ctx.supplier.id }, select: { territoryId: true } });
+  let changed;
+  try {
+    changed = await saveCourierSplit(
+      { role: ctx.membership.role, supplier: ctx.supplier },
+      rows.map((r) => ({ territoryId: r.territoryId, courierIds: formData.getAll(`split_${r.territoryId}`).map(String).filter(Boolean) })),
+    );
+  } catch (e) {
+    if (e instanceof OrderError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/supplier/territory", "layout");
+  if (formData.get("next") === "1") redirect("/supplier/territory/days");
+  return changed === 0 ? { ok: true, message: "Изменений нет" } : success("Районы распределены");
+}
+
+const scheduleSchema = z.array(
+  z.object({
+    territoryId: z.string().min(1),
+    courierId: z.string().min(1).nullable(),
+    weekdays: z.array(z.number().int().min(1).max(7)).max(7),
+  }),
+);
+
+// Шаг 3: дни выезда доставщиков по районам (JSON в поле schedule) и время приёма заказов
+export async function saveScheduleAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireSupplier(["OWNER", "ADMIN"]);
+  const parsed = scheduleSchema.safeParse(JSON.parse(String(formData.get("schedule") ?? "[]")));
+  if (!parsed.success) return { error: "Неверные данные расписания" };
+  const cutoffRaw = String(formData.get("orderCutoffHour") ?? "");
+  const cutoff = cutoffRaw === "" ? null : Number(cutoffRaw);
+  if (cutoff !== null && !(Number.isInteger(cutoff) && cutoff >= 1 && cutoff <= 23)) return { error: "Час от 1 до 23" };
+  const actor = { role: ctx.membership.role, supplier: ctx.supplier };
+  let changed;
+  try {
+    changed = await saveSchedule(actor, parsed.data);
+    const s = ctx.supplier;
+    changed += await saveOrderTerms(actor, {
+      minOrderTotal: s.minOrderTotal === null ? null : Number(s.minOrderTotal),
+      orderCutoffHour: cutoff,
+      creditOverLimitBlock: s.creditOverLimitBlock,
+      skipAssembly: s.skipAssembly,
+    });
+  } catch (e) {
+    if (e instanceof OrderError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/supplier", "layout");
+  return changed === 0 ? { ok: true, message: "Изменений нет" } : success("Расписание сохранено");
+}
+
+// Страница доставщика: его районы и дни (JSON в поле places)
+export async function saveCourierScheduleAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireSupplier(["OWNER", "ADMIN"]);
+  const parsed = z
+    .array(z.object({ territoryId: z.string().min(1), weekdays: z.array(z.number().int().min(1).max(7)).max(7) }))
+    .safeParse(JSON.parse(String(formData.get("places") ?? "[]")));
+  if (!parsed.success) return { error: "Неверные данные расписания" };
+  let changed;
+  try {
+    changed = await saveCourierSchedule({ role: ctx.membership.role, supplier: ctx.supplier }, String(formData.get("courierId") ?? ""), parsed.data);
+  } catch (e) {
+    if (e instanceof OrderError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/supplier", "layout");
+  return changed === 0 ? { ok: true, message: "Изменений нет" } : success("Расписание сохранено");
 }
 
 // ───────────── Команда: администраторы и доставщики (ТЗ п. 4–6) ─────────────

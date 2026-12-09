@@ -121,7 +121,10 @@ export async function SupplierStrip({ suppliers, shopTerritoryId }: { suppliers:
     <section>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="font-display text-xl font-bold">{t("Вам доставляют")}</h2>
-        <Link href="/shop/suppliers" className="text-sm font-bold underline underline-offset-4">{t("Все")}</Link>
+        <span className="flex gap-4">
+          <Link href="/shop/delivery-days" className="text-sm font-bold underline underline-offset-4">{t("Дни доставки")}</Link>
+          <Link href="/shop/suppliers" className="text-sm font-bold underline underline-offset-4">{t("Все")}</Link>
+        </span>
       </div>
       <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {shown.map((s, i) => {

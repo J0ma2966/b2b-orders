@@ -10,10 +10,12 @@ import { formatMoney } from "@/lib/format";
 import { generateQrToken } from "@/lib/qr-token";
 import { paymentDue } from "@/lib/accounts";
 import { supplierTermsForShop } from "@/lib/supplier-terms";
+import { courierForDay } from "@/lib/delivery-schedule-core";
 import { delivererWhere } from "@/lib/supplier-roles";
 import {
   canAssignCourier,
   canEditForced,
+  isoWeekday,
   ORDER_CHANGED,
   orderTotal,
   ORDER_STATUS_LABEL,
@@ -637,12 +639,18 @@ export async function makeReady(supplierId: string, orderId: string, actorRole: 
   await supplierOrderAction(supplierId, orderId, "ready", null, actorRole);
 }
 
-// П8: доставщик, закреплённый за районом магазина (самая точная территория поставщика)
-export async function suggestedCourier(supplierId: string, shopTerritoryId: string) {
+// П8: доставщик района магазина (самая точная территория поставщика). Если в районе по разным дням
+// ездят разные доставщики — тот, чей день совпадает с датой доставки заказа.
+export async function suggestedCourier(supplierId: string, shopTerritoryId: string, deliveryDate?: Date | null) {
   const terms = await supplierTermsForShop(db, supplierId, shopTerritoryId);
-  if (!terms.courierId) return null;
-  const member = await db.supplierMember.findFirst({ where: { supplierId, userId: terms.courierId, ...delivererWhere } });
-  return member ? terms.courierId : null;
+  let courierId = terms.courierId;
+  if (terms.territoryId && deliveryDate) {
+    const rows = await db.deliveryAssignment.findMany({ where: { supplierId, territoryId: terms.territoryId }, orderBy: { createdAt: "asc" } });
+    courierId = courierForDay(rows, isoWeekday(deliveryDate)) ?? courierId;
+  }
+  if (!courierId) return null;
+  const member = await db.supplierMember.findFirst({ where: { supplierId, userId: courierId, ...delivererWhere } });
+  return member ? courierId : null;
 }
 
 // Принудительная продажа (ТЗ п. 24): отдельная позиция, сразу резервируется.

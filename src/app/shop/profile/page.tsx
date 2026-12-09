@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, ChevronRight, FileText, MapPin, Pencil, Repeat2, Settings, Truck, Users, type LucideIcon } from "lucide-react";
+import { Bell, CalendarDays, ChevronRight, FileText, MapPin, Pencil, Repeat2, Settings, Truck, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/ui";
 import { LanguageSwitcher } from "@/components/shell/language-switcher";
 import { initials } from "@/components/shop/ui";
@@ -36,6 +36,7 @@ export default async function ShopProfilePage() {
       badge: unread["/shop/points"],
     },
     { href: "/shop/suppliers", icon: Truck, tile: "bg-tile-blue", title: t("Мои поставщики"), sub: suppliers ? t("Работаете с {n}", { n: suppliers }) : undefined, badge: unread["/shop/suppliers"] },
+    { href: "/shop/delivery-days", icon: CalendarDays, tile: "bg-tile-yellow", title: t("Дни доставки"), sub: t("Когда приезжают поставщики") },
     { href: "/notifications", icon: Bell, tile: "bg-tile-pink", title: t("Уведомления"), badge: unreadTotal },
     { href: "/shop/replacements", icon: Repeat2, tile: "bg-tile-mint", title: t("Замены"), badge: unread["/shop/replacements"] },
     { href: "/shop/team", icon: Users, tile: "bg-tile-violet", title: t("Сотрудники"), show: owner, badge: unread["/shop/team"] },

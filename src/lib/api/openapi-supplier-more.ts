@@ -179,6 +179,11 @@ export const supplierMoreSchemas = {
       }),
     ),
     couriers: arr(idName, "Кого можно закрепить за территорией"),
+    schedule: arr(
+      obj({ territoryId: str, courierId: str, weekdays: arr(int, "Дни выезда этого доставщика в район; пусто — закреплён, дни не отмечены") }),
+      "Расписание: район → доставщики → дни. Один день района — у одного доставщика",
+    ),
+    orderCutoffHour: { ...intNull, description: "Приём заказов до этого часа; null — можно на сегодня" },
   }),
 };
 
@@ -354,6 +359,40 @@ export const supplierMorePaths = {
         type: "object",
         required: ["territories"],
         properties: { territories: arr(obj({ territoryId: str, weekdays: arr(int), courierId: strNull })) },
+      }),
+      responses: { 200: ok({ allOf: [obj({ changed: bool }), ref("SupplierTerritory")] }), ...errors(400, 401, 403, 422) },
+    },
+  },
+  "/supplier/territory/split": {
+    put: {
+      summary: "Поставщик: шаг 2 — кто в какой район ездит",
+      description: "Меняются только переданные районы. Новый доставщик района — без дней; снятый с района теряет его дни.",
+      security: auth,
+      requestBody: body({ type: "object", required: ["territories"], properties: { territories: arr(obj({ territoryId: str, courierIds: arr(str) })) } }),
+      responses: { 200: ok({ allOf: [obj({ changed: bool }), ref("SupplierTerritory")] }), ...errors(400, 401, 403, 422) },
+    },
+  },
+  "/supplier/couriers/{id}/schedule": {
+    put: {
+      summary: "Поставщик: районы и дни одного доставщика",
+      description: "id — из GET /supplier/couriers. Передаются все районы доставщика; не названные с него снимаются, остальные доставщики не меняются. Один день района у двух доставщиков — 422.",
+      security: auth,
+      parameters: [{ name: "id", in: "path", required: true, schema: str }],
+      requestBody: body({ type: "object", required: ["places"], properties: { places: arr(obj({ territoryId: str, weekdays: arr(int) })) } }),
+      responses: { 200: ok({ allOf: [obj({ changed: bool }), ref("SupplierTerritory")] }), ...errors(400, 401, 403, 422) },
+    },
+  },
+  "/supplier/territory/schedule": {
+    put: {
+      summary: "Поставщик: шаг 3 — дни выезда доставщиков",
+      description:
+        "Строки переданных районов заменяют их расписание целиком (доставщики района, которых нет в строках, снимаются). " +
+        "courierId null — дни района без доставщика. Один день района у двух доставщиков — 422. Дни района для магазинов = объединение дней.",
+      security: auth,
+      requestBody: body({
+        type: "object",
+        required: ["rows"],
+        properties: { rows: arr(obj({ territoryId: str, courierId: strNull, weekdays: arr(int) })), orderCutoffHour: { ...intNull, description: "Необязательно: 1–23 или null" } },
       }),
       responses: { 200: ok({ allOf: [obj({ changed: bool }), ref("SupplierTerritory")] }), ...errors(400, 401, 403, 422) },
     },

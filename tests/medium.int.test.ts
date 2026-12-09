@@ -49,7 +49,7 @@ describe.skipIf(!enabled)("средние улучшения: сотрудник
     courierId = courier.id;
     for (const i of [1, 2]) {
       const s = await db.supplier.create({
-        data: { legalName: "П", displayName: `С${i} ${tag}`, inn: tag + i, legalAddress: "-", phone: "+998900000009", email: "s@t.uz", contactPerson: "-", officeAddress: "-", officeLat: 41, officeLng: 69, status: "ACTIVE", territories: { create: { territoryId } } },
+        data: { legalName: "П", displayName: `С${i} ${tag}`, inn: tag + i, legalAddress: "-", phone: "+998900000009", email: "s@t.uz", contactPerson: "-", officeAddress: "-", officeLat: 41, officeLng: 69, status: "ACTIVE", orderCutoffHour: null, territories: { create: { territoryId } } },
       });
       const p = await db.product.create({ data: { supplierId: s.id, name: "Сок", units: { create: { kind: "PIECE", price: 1000 } } }, include: { units: true } });
       await db.$transaction((tx) => applyStock(tx, { unitId: p.units[0].id, type: "INITIAL", qty: 500 }, actor));

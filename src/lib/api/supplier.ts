@@ -145,7 +145,7 @@ export async function orderView(ctx: SupplierAuth, orderId: string, t: T) {
   const [events, due, suggested, account] = await Promise.all([
     orderEvents(order.id),
     open ? paymentDue(db, { id: order.id, shopId: order.shopId, supplierId, total: num(order.total), placedAt: order.placedAt }) : null,
-    assignable ? suggestedCourier(supplierId, order.shop.territoryId) : null,
+    assignable ? suggestedCourier(supplierId, order.shop.territoryId, order.deliveryDate) : null,
     db.shopAccount.findUnique({ where: { shopId_supplierId: { shopId: order.shopId, supplierId } } }),
   ]);
   return {
