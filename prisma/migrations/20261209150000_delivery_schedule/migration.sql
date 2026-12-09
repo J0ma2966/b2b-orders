@@ -27,3 +27,7 @@ INSERT INTO "DeliveryAssignment" ("supplierId", "territoryId", "courierId", "wee
 SELECT st."supplierId", st."territoryId", st."courierId", st."deliveryWeekdays"
 FROM "SupplierTerritory" st
 WHERE st."courierId" IS NOT NULL;
+
+-- Решение владельца 2026-12-09: всем поставщикам без времени приёма — заказы до 17:00
+-- (у кого час уже задан, не меняется)
+UPDATE "Supplier" SET "orderCutoffHour" = 17 WHERE "orderCutoffHour" IS NULL;
