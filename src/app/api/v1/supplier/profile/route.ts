@@ -40,7 +40,8 @@ const schema = z
     officeLat: coord,
     officeLng: coord,
     // Условия заказа
-    minOrderTotal: z.number().min(0, "Укажите сумму числом").max(1e12).nullable(),
+    // Устарело: минимальная сумма теперь по районам (/supplier/min-order). Поле принимается и не меняет ничего.
+    minOrderTotal: z.unknown(),
     orderCutoffHour: z.number().int("Час от 1 до 23").min(1, "Час от 1 до 23").max(23, "Час от 1 до 23").nullable(),
     creditOverLimitBlock: z.boolean(),
     skipAssembly: z.boolean(),
@@ -55,6 +56,7 @@ export const PUT = api(async (req) => {
   const s = ctx.supplier;
   const actor = { role: ctx.membership.role, supplier: s };
   let changed = 0;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { minOrderTotal, orderCutoffHour, creditOverLimitBlock, skipAssembly, ...p } = body;
   if (Object.keys(p).length > 0) {
     const extraPhones = p.extraPhones ? [...new Set(p.extraPhones)] : s.extraPhones;
@@ -75,12 +77,11 @@ export const PUT = api(async (req) => {
       logoPath: s.logoPath,
     });
   }
-  if ([minOrderTotal, orderCutoffHour, creditOverLimitBlock, skipAssembly].some((v) => v !== undefined)) {
+  if ([orderCutoffHour, creditOverLimitBlock, skipAssembly].some((v) => v !== undefined)) {
     const fresh = await db.supplier.findUniqueOrThrow({ where: { id: s.id } });
     changed += await saveOrderTerms(
       { role: ctx.membership.role, supplier: fresh },
       {
-        minOrderTotal: minOrderTotal !== undefined ? minOrderTotal : fresh.minOrderTotal === null ? null : Number(fresh.minOrderTotal),
         orderCutoffHour: orderCutoffHour !== undefined ? orderCutoffHour : fresh.orderCutoffHour,
         creditOverLimitBlock: creditOverLimitBlock ?? fresh.creditOverLimitBlock,
         skipAssembly: skipAssembly ?? fresh.skipAssembly,

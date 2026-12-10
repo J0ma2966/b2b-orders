@@ -23,8 +23,12 @@ const shopPhone = sql(
 );
 assert.ok(supplierId && shopPhone, "нет данных: сначала запустите flow.mjs и mobile-fixes.mjs");
 // Строка «До минимальной суммы осталось …» делает панель выше — именно с ней товар и прятался
-const prevMin = sql(`SELECT coalesce("minOrderTotal"::text, 'NULL') FROM "Supplier" WHERE id = '${supplierId}'`);
-sql(`UPDATE "Supplier" SET "minOrderTotal" = 300000, "ordersDisabled" = false WHERE id = '${supplierId}' RETURNING id`);
+// Минимум — лимитом на все районы поставщика (после прогона лимит удаляется)
+const limitId = `e2e-bb-${Date.now()}`;
+sql(`INSERT INTO "MinOrderLimit" (id, "supplierId", name, amount) VALUES ('${limitId}', '${supplierId}', 'E2E', 300000) RETURNING id`);
+const prevLimits = execFileSync("psql", [db, "-Atc", `SELECT "territoryId" || '=' || coalesce("minOrderLimitId", '') FROM "SupplierTerritory" WHERE "supplierId" = '${supplierId}'`], { encoding: "utf8" });
+sql(`UPDATE "SupplierTerritory" SET "minOrderLimitId" = '${limitId}' WHERE "supplierId" = '${supplierId}' RETURNING "territoryId"`);
+sql(`UPDATE "Supplier" SET "ordersDisabled" = false WHERE id = '${supplierId}' RETURNING id`);
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 async function open(width, height, mobile) {
@@ -121,7 +125,11 @@ try {
   }
   console.log(`bottom-bar ${lang} ok`);
 } finally {
-  sql(`UPDATE "Supplier" SET "minOrderTotal" = ${prevMin} WHERE id = '${supplierId}' RETURNING id`);
+  sql(`DELETE FROM "MinOrderLimit" WHERE id = '${limitId}' RETURNING id`);
+  for (const row of prevLimits.split("\n").filter(Boolean)) {
+    const [territoryId, prev] = row.split("=");
+    if (prev) sql(`UPDATE "SupplierTerritory" SET "minOrderLimitId" = '${prev}' WHERE "supplierId" = '${supplierId}' AND "territoryId" = '${territoryId}' RETURNING "territoryId"`);
+  }
   sql(`DELETE FROM "Order" WHERE status = 'DRAFT' AND "supplierId" = '${supplierId}' RETURNING id`);
   await browser.close();
 }

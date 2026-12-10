@@ -150,7 +150,7 @@ async function createSupplier(def: DemoSupplier, defaultRate: number): Promise<B
       officeTerritoryId: office.id, officeAddress: def.officeAddress, officeLat: def.lat, officeLng: def.lng,
       status: "ACTIVE", approvedAt: hoursAgo(24 * 74),
       commissionRate: def.commissionRate ?? null,
-      minOrderTotal: def.minOrderTotal, orderCutoffHour: def.orderCutoffHour,
+      orderCutoffHour: def.orderCutoffHour,
       skipAssembly: def.skipAssembly ?? false, creditOverLimitBlock: def.creditOverLimitBlock ?? false,
       skuSeq: def.products.length,
       createdAt: created,
@@ -165,11 +165,15 @@ async function createSupplier(def: DemoSupplier, defaultRate: number): Promise<B
   await db.supplierMember.create({ data: { supplierId: supplier.id, userId: owner.id, role: "OWNER", delivers: !!def.owner.delivers, createdAt: created } });
   for (const a of admins) await db.supplierMember.create({ data: { supplierId: supplier.id, userId: a.id, role: "ADMIN", createdAt: created } });
   for (const c of couriers) await db.supplierMember.create({ data: { supplierId: supplier.id, userId: c.id, role: "COURIER", createdAt: created } });
+  // Минимальная сумма заказа по районам: «Город» и, если есть, «Дальние районы»
+  const cityLimit = def.minOrderTotal ? await db.minOrderLimit.create({ data: { supplierId: supplier.id, name: "Город", amount: def.minOrderTotal } }) : null;
+  const farLimit = def.minOrderFar ? await db.minOrderLimit.create({ data: { supplierId: supplier.id, name: "Дальние районы", amount: def.minOrderFar } }) : null;
   for (const t of def.territories) {
     const terr = await territory(t.region, t.city);
     const courierId = t.courier !== undefined ? couriers[t.courier]?.id ?? null : null;
+    const limit = t.far && farLimit ? farLimit : cityLimit;
     await db.supplierTerritory.create({
-      data: { supplierId: supplier.id, territoryId: terr.id, deliveryWeekdays: t.weekdays, courierId },
+      data: { supplierId: supplier.id, territoryId: terr.id, deliveryWeekdays: t.weekdays, courierId, minOrderLimitId: limit?.id ?? null },
     });
     // Расписание (шаги 2–3 «Районы и дни доставки»): закреплённый доставщик с теми же днями
     if (courierId) await db.deliveryAssignment.create({ data: { supplierId: supplier.id, territoryId: terr.id, courierId, weekdays: t.weekdays } });

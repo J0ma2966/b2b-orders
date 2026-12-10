@@ -15,6 +15,7 @@ import { releaseCourierWork } from "@/lib/delivery";
 import { OrderError } from "@/lib/orders";
 import { resubmitSupplier, saveOrderTerms, saveSupplierProfile, saveTerritories } from "@/lib/supplier-settings";
 import { saveCourierSchedule, saveCourierSplit, saveSchedule } from "@/lib/delivery-schedule";
+import { createMinOrderLimit, deleteMinOrderLimit, updateMinOrderLimit } from "@/lib/min-order";
 import { coord, formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
 
 const roleTag = actorRoleTag;
@@ -32,7 +33,6 @@ const optNum = (msg: string, min: number, max: number, int = false) =>
     .transform((v) => (v === undefined ? null : toNum(v)));
 
 const termsSchema = z.object({
-  minOrderTotal: optNum("Укажите сумму числом", 0, 1e12),
   orderCutoffHour: optNum("Час от 1 до 23", 1, 23, true),
 });
 
@@ -41,7 +41,6 @@ export async function updateOrderTermsAction(_prev: FormState, formData: FormDat
   const parsed = parseForm(termsSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);
   const changed = await saveOrderTerms({ role: ctx.membership.role, supplier: ctx.supplier }, {
-    minOrderTotal: parsed.data.minOrderTotal,
     orderCutoffHour: parsed.data.orderCutoffHour,
     creditOverLimitBlock: formData.get("creditOverLimitBlock") === "on",
     skipAssembly: formData.get("skipAssembly") === "on",
@@ -180,7 +179,6 @@ export async function saveScheduleAction(_prev: FormState, formData: FormData): 
     changed = await saveSchedule(actor, parsed.data);
     const s = ctx.supplier;
     changed += await saveOrderTerms(actor, {
-      minOrderTotal: s.minOrderTotal === null ? null : Number(s.minOrderTotal),
       orderCutoffHour: cutoff,
       creditOverLimitBlock: s.creditOverLimitBlock,
       skipAssembly: s.skipAssembly,
@@ -345,4 +343,43 @@ export async function switchSupplierAction(formData: FormData) {
   if (!m) return;
   await db.session.update({ where: { id: ctx.auth.session.id }, data: { activeSupplierId: supplierId } });
   redirect(m.role === "COURIER" ? "/courier" : "/supplier");
+}
+
+// Минимальная сумма заказа по районам: лимит с названием, суммой и районами (чекбоксы territoryIds[])
+const minOrderSchema = z.object({
+  name: req("Введите название лимита"),
+  amount: req("Укажите сумму").refine((v) => toNum(v) > 0 && toNum(v) <= 1e12, "Укажите сумму больше нуля").transform(toNum),
+  "territoryIds[]": z.array(z.string()).optional(),
+});
+
+export async function saveMinOrderLimitAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireSupplier(["OWNER", "ADMIN"]);
+  const parsed = parseForm(minOrderSchema, formData);
+  if (!parsed.success) return invalid(parsed.error, formData);
+  const actor = { role: ctx.membership.role, supplier: ctx.supplier };
+  const input = { name: parsed.data.name, amount: parsed.data.amount, territoryIds: parsed.data["territoryIds[]"] ?? [] };
+  const id = String(formData.get("id") ?? "");
+  let changed = 1;
+  try {
+    if (id) changed = await updateMinOrderLimit(actor, id, input);
+    else await createMinOrderLimit(actor, input);
+  } catch (e) {
+    if (e instanceof OrderError) return { error: e.message, values: formValues(formData) };
+    throw e;
+  }
+  revalidatePath("/supplier/territory", "layout");
+  if (changed === 0) return { ok: true, message: "Изменений нет" };
+  return success(id ? "Лимит сохранён" : "Лимит создан");
+}
+
+export async function deleteMinOrderLimitAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireSupplier(["OWNER", "ADMIN"]);
+  try {
+    await deleteMinOrderLimit({ role: ctx.membership.role, supplier: ctx.supplier }, String(formData.get("id") ?? ""));
+  } catch (e) {
+    if (e instanceof OrderError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/supplier/territory", "layout");
+  return success("Лимит удалён");
 }

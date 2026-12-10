@@ -4,7 +4,7 @@ import { Tr } from "@/components/ui/tr";
 
 // Плитка поставщика на витрине магазина
 // delivery — уже переведённая строка дней доставки в район магазина
-export function SupplierCard({ s, delivery }: { s: { id: string; displayName: string; description: string | null; logoPath: string | null }; delivery?: string }) {
+export function SupplierCard({ s, delivery, minOrder }: { s: { id: string; displayName: string; description: string | null; logoPath: string | null }; delivery?: string; minOrder?: string }) {
   const logo = fileUrl(s.logoPath);
   return (
     <Link href={`/shop/suppliers/${s.id}`} className="group flex items-center gap-4 rounded-2xl bg-surface p-4 ring-1 ring-black/5 hover:ring-brand-500">
@@ -18,6 +18,7 @@ export function SupplierCard({ s, delivery }: { s: { id: string; displayName: st
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold group-hover:text-brand-700">{s.displayName}</div>
         {delivery && <div className="mt-0.5 text-sm font-medium text-gray-700">🚚 {delivery}</div>}
+        {minOrder && <div className="mt-0.5 text-sm text-gray-600">{minOrder}</div>}
         {s.description && <div className="mt-0.5 line-clamp-2 text-sm text-gray-500">{s.description}</div>}
         <div className="mt-1.5 text-sm font-medium text-brand-700"><Tr>Открыть каталог</Tr></div>
       </div>

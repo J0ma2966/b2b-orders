@@ -46,8 +46,11 @@ export type DemoSupplier = {
   couriers: { phone: string; name: string }[];
   extraPhones: string[];
   // Территории доставки: регион или город + дни (1 = пн … 7 = вс, пусто — каждый день)
-  territories: { region: string; city?: string; weekdays: number[]; courier?: number }[];
+  // far — район входит в лимит «Дальние районы» (minOrderFar) вместо основного
+  territories: { region: string; city?: string; weekdays: number[]; courier?: number; far?: boolean }[];
+  // Минимальная сумма заказа: лимит «Город» для всех районов, кроме дальних
   minOrderTotal: number | null;
+  minOrderFar?: number;
   orderCutoffHour: number | null;
   skipAssembly?: boolean;
   creditOverLimitBlock?: boolean;
@@ -81,9 +84,10 @@ export const SUPPLIERS: DemoSupplier[] = [
     extraPhones: ["+998001400002"],
     territories: [
       { region: "г. Ташкент", weekdays: [], courier: 0 },
-      { region: "Ташкентская область", city: "Чирчик", weekdays: [2, 4, 6], courier: 1 },
+      { region: "Ташкентская область", city: "Чирчик", weekdays: [2, 4, 6], courier: 1, far: true },
     ],
     minOrderTotal: 300000,
+    minOrderFar: 600000,
     orderCutoffHour: 17,
     logo: { emoji: "🌾", bg: "#1f6f43", fg: "#ffffff" },
     products: [

@@ -196,8 +196,8 @@ model Supplier {
   hiddenFromShops   Boolean        @default(false)
   ordersDisabled    Boolean        @default(false)
 
-  // Условия заказа (П5): минимальная сумма и приём заказов до часа H (доставка — со следующего дня)
-  minOrderTotal     Decimal?       @db.Decimal(14, 2)
+  // Условия заказа (П5): приём заказов до часа H (доставка — со следующего дня).
+  // Минимальная сумма заказа — по районам, см. MinOrderLimit
   // По умолчанию 17:00: заказ до 17:00 — доставка со следующего дня; поставщик меняет в профиле
   orderCutoffHour   Int?           @default(17)
   // Л1: заказ сверх доступного кредита — запрещать (true) или только предупреждать
@@ -211,6 +211,7 @@ model Supplier {
 
   members     SupplierMember[]
   territories SupplierTerritory[]
+  minOrderLimits MinOrderLimit[]
   statusHistory SupplierStatusHistory[]
   categories  Category[]
   products    Product[]
@@ -258,9 +259,28 @@ model SupplierTerritory {
   courierId   String?
   courier     User?     @relation("TerritoryCourier", fields: [courierId], references: [id], onDelete: SetNull)
   assignments DeliveryAssignment[]
+  // Лимит минимальной суммы заказа, в который входит район (null — без минимума)
+  minOrderLimitId String?
+  minOrderLimit   MinOrderLimit? @relation(fields: [minOrderLimitId], references: [id], onDelete: SetNull)
 
   @@id([supplierId, territoryId])
   @@index([territoryId])
+  @@index([minOrderLimitId])
+}
+
+// Минимальная сумма заказа по районам: поставщик создаёт лимиты («Город — 1 000 000»,
+// «Дальние — 3 000 000») и отмечает в каждом свои районы. Район — не больше чем в одном лимите.
+// Магазин района без лимита заказывает на любую сумму.
+model MinOrderLimit {
+  id         String   @id @default(cuid())
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  name       String
+  amount     Decimal  @db.Decimal(14, 2)
+  createdAt  DateTime @default(now())
+  territories SupplierTerritory[]
+
+  @@index([supplierId])
 }
 
 // Расписание доставки (шаги 2–3 на странице «Территория»): район поставщика делится между

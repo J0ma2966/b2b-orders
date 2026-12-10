@@ -10,7 +10,7 @@ import { NumInput } from "@/components/ui/num-input";
 import { useT } from "@/lib/i18n/client";
 import { updateOrderTermsAction } from "../actions";
 
-export type TermsDefaults = { minOrderTotal: string; orderCutoffHour: string; creditOverLimitBlock: boolean; skipAssembly: boolean };
+export type TermsDefaults = { orderCutoffHour: string; creditOverLimitBlock: boolean; skipAssembly: boolean };
 
 export function OrderTermsForm({ defaults }: { defaults: TermsDefaults }) {
   const t = useT();
@@ -21,9 +21,6 @@ export function OrderTermsForm({ defaults }: { defaults: TermsDefaults }) {
     <ActionForm action={action} pending={pending} className="space-y-4">
       <FormMessage state={state} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Минимальная сумма заказа, сум" name="minOrderTotal" error={fe.minOrderTotal} hint="Пусто — без минимума">
-          <NumInput name="minOrderTotal" group defaultValue={v?.minOrderTotal ?? defaults.minOrderTotal} />
-        </Field>
         <Field label="Приём заказов до, час" name="orderCutoffHour" error={fe.orderCutoffHour} hint="Например 16: заказ до 16:00 — доставка завтра, позже — послезавтра. Пусто — можно на сегодня">
           <NumInput name="orderCutoffHour" maxLength={2} max={23} defaultValue={v?.orderCutoffHour ?? defaults.orderCutoffHour} />
         </Field>

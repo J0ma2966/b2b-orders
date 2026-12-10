@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Clock, Truck } from "lucide-react";
+import { ArrowRight, Clock, Truck, Wallet } from "lucide-react";
 import { Alert, EmptyState, cn } from "@/components/ui";
 import { Avatar, tileColor } from "@/components/shop/ui";
 import { SupportLink } from "@/components/support-link";
@@ -137,6 +137,10 @@ export default async function ShopDeliveryDaysPage() {
                         })}
                       </span>
                       <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                        <span className="flex items-center gap-1.5 text-gray-600" data-testid="delivery-days-min">
+                          <Wallet className="size-4" aria-hidden />
+                          {terms.minOrderTotal !== null ? t("Мин. заказ {sum}", { sum: t.money(terms.minOrderTotal) }) : t("Без минимума")}
+                        </span>
                         {terms.cutoffHour !== null && (
                           <span className="flex items-center gap-1.5 text-gray-600">
                             <Clock className="size-4" aria-hidden />

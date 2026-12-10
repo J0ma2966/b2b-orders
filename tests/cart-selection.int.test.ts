@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // Вне HTTP-запроса сессии нет: действия выполняются «от системы»
 vi.mock("@/lib/auth/current", () => ({ getAuth: async () => null }));
 
+import { setSupplierMin } from "./min-order-helper";
 import { db } from "@/lib/db";
 import { addToCart, checkout, checkoutAll, OrderError, removeCartItems, removeOneFromCart, setCartQty, setCartQtyByUnit } from "@/lib/orders";
 import { applyStock } from "@/lib/stock";
@@ -22,9 +23,10 @@ async function newSupplier(minOrderTotal?: number) {
   const s = await db.supplier.create({
     data: {
       legalName: "Поставщик", displayName: `Поставщик выбора ${tag}-${++n}`, inn: `${tag}${n}`.slice(-9), legalAddress: "-", phone: "+998900000002", email: "s@t.uz", contactPerson: "-", officeAddress: "-",
-      status: "ACTIVE", minOrderTotal, territories: { create: { territoryId } },
+      status: "ACTIVE", territories: { create: { territoryId } },
     },
   });
+  if (minOrderTotal !== undefined) await setSupplierMin(s.id, minOrderTotal);
   const mk = async (name: string, price: number, qty: number) => {
     const p = await db.product.create({ data: { supplierId: s.id, name, units: { create: { kind: "PIECE", price } } }, include: { units: true } });
     await db.$transaction((tx) => applyStock(tx, { unitId: p.units[0].id, type: "INITIAL", qty }, actor));

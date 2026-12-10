@@ -280,8 +280,13 @@ export async function profileView(ctx: SupplierAuth, supplier: Supplier, t: T) {
     officeLng: s.officeLng,
     // Условия заказа
     terms: {
-      // Минимальная сумма заказа; null — без минимума
-      minOrderTotal: numOrNull(s.minOrderTotal),
+      // Минимальная сумма заказа — по районам: лимиты поставщика (подробно — GET /supplier/min-order)
+      minOrderLimits: (await db.minOrderLimit.findMany({ where: { supplierId: s.id }, orderBy: { amount: "asc" }, include: { _count: { select: { territories: true } } } })).map((l) => ({
+        id: l.id,
+        name: l.name,
+        amount: Number(l.amount),
+        territoryCount: l._count.territories,
+      })),
       // Приём заказов до этого часа (доставка со следующего дня); null — можно на сегодня
       orderCutoffHour: s.orderCutoffHour,
       // true — не принимать заказы сверх кредитного лимита, false — только пометка
@@ -329,6 +334,8 @@ export async function territoryView(ctx: SupplierAuth, t: T) {
         label: territoryLabel(s.territoryId, byId, t),
         // 1 — понедельник … 7 — воскресенье; пусто — каждый день
         weekdays: s.deliveryWeekdays,
+        // Лимит минимальной суммы заказа, в который входит район (null — без минимума)
+        minOrderLimitId: s.minOrderLimitId,
         courierId: s.courierId,
         courierName: s.courierId ? (names.get(s.courierId) ?? null) : null,
       }))
