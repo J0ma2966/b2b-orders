@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/lib/i18n/client";
-import type { TerritoryOption } from "./types";
+import { sortLocals, type TerritoryOption } from "./types";
 
 // Территория доставки поставщика: целые регионы или отдельные города/районы (ТЗ п. 10).
 export function TerritoryMultiSelect({
@@ -37,7 +37,7 @@ export function TerritoryMultiSelect({
   return (
     <div className="max-h-96 divide-y divide-gray-100 overflow-y-auto rounded-lg ring-1 ring-gray-300">
       {regions.map((r) => {
-        const children = territories.filter((x) => x.parentId === r.id);
+        const children = sortLocals(territories.filter((x) => x.parentId === r.id), t);
         const regionOn = selected.has(r.id);
         const partial = children.filter((c) => selected.has(c.id)).length;
         return (

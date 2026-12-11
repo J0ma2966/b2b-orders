@@ -7,7 +7,15 @@ import { checkUpload, confirmAndStore, coordSchema, optTextSchema, phoneSchema, 
 const supplierSchema = z.object({
   legalName: textSchema(),
   displayName: optTextSchema,
-  inn: z.string({ error: "ИНН: 9 цифр" }).transform((v, c) => normalizeInn(v) ?? (c.addIssue({ code: "custom", message: "ИНН: 9 цифр" }), z.NEVER)),
+  // Необязательный: пустая строка или отсутствие поля — поставщик без ИНН
+  inn: z
+    .string()
+    .nullish()
+    .transform((v, c) => {
+      const raw = v?.trim();
+      if (!raw) return undefined;
+      return normalizeInn(raw) ?? (c.addIssue({ code: "custom", message: "ИНН: 9 цифр (или ПИНФЛ 14 цифр)" }), z.NEVER);
+    }),
   legalAddress: textSchema(),
   companyPhone: phoneSchema,
   email: z.email("Неверный email").trim(),

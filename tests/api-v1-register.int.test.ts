@@ -171,6 +171,14 @@ describe.skipIf(!enabled)("API v1: регистрация", () => {
     expect(badTerritory.status).toBe(400);
     const none = await call(registerSupplier, "POST", "/auth/register/supplier", { token, body: { ...supplierBody, inn: "999888776", territoryIds: [] } });
     expect(none.body.error.fields.territoryIds).toBeTruthy();
+    // ИНН (STIR) необязателен: две компании без ИНН не мешают друг другу (уникален только заполненный)
+    const { inn: _skip, ...noInn } = supplierBody; // eslint-disable-line @typescript-eslint/no-unused-vars
+    const a1 = await call(registerSupplier, "POST", "/auth/register/supplier", { token, body: noInn });
+    const a2 = await call(registerSupplier, "POST", "/auth/register/supplier", { token, body: { ...noInn, inn: "" } });
+    expect([a1.status, a2.status]).toEqual([201, 201]);
+    expect((await db.supplier.findUniqueOrThrow({ where: { id: a2.body.supplierId } })).inn).toBeNull();
+    const badInn = await call(registerSupplier, "POST", "/auth/register/supplier", { token, body: { ...noInn, inn: "123" } });
+    expect(badInn.body.error.fields.inn).toBeTruthy();
     await db.user.update({ where: { id: admin.id }, data: { isSuperAdmin: false, status: "BLOCKED" } });
   });
 

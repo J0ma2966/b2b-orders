@@ -182,10 +182,12 @@ export async function registerShopAction(_prev: FormState, formData: FormData): 
 const supplierSchema = z.object({
   legalName: req(),
   displayName: opt(),
-  inn: req().transform((v, ctx) => {
+  // ИНН (STIR) необязателен: у начинающего поставщика его может не быть
+  inn: opt().transform((v, ctx) => {
+    if (!v) return undefined;
     const inn = normalizeInn(v);
-    if (!inn) ctx.addIssue({ code: "custom", message: "ИНН: 9 цифр" });
-    return inn ?? "";
+    if (!inn) ctx.addIssue({ code: "custom", message: "ИНН: 9 цифр (или ПИНФЛ 14 цифр)" });
+    return inn ?? undefined;
   }),
   legalAddress: req(),
   companyPhone: phoneField(),

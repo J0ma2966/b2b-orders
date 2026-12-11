@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Button } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
-import { currentPosition, LocationError } from "@/lib/geolocation";
+import { currentPosition, LocationError, openTelegramLocationSettings, type LocationAction } from "@/lib/geolocation";
 import type { LatLng } from "./map-picker-inner";
 
 const Inner = dynamic(() => import("./map-picker-inner"), {
@@ -30,16 +30,19 @@ export function MapPicker({
   const t = useT();
   const [point, setPoint] = useState<LatLng | null>(defaultValue ?? null);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [geoAction, setGeoAction] = useState<LocationAction | undefined>();
   const [locating, setLocating] = useState(false);
 
   // В приложении — нативная геолокация с запросом разрешения (src/lib/geolocation.ts)
   async function locate() {
     setLocating(true);
     setGeoError(null);
+    setGeoAction(undefined);
     try {
       setPoint(await currentPosition());
     } catch (e) {
       setGeoError(e instanceof LocationError ? e.message : "Не удалось определить местоположение. Отметьте точку на карте вручную.");
+      setGeoAction(e instanceof LocationError ? e.action : undefined);
     } finally {
       setLocating(false);
     }
@@ -60,6 +63,18 @@ export function MapPicker({
         {point ? t("Координаты: {lat}, {lng}", { lat: point.lat.toFixed(6), lng: point.lng.toFixed(6) }) : t("Точка не выбрана")}
       </div>
       {(geoError || error) && <div className="text-xs text-red-600">{t(geoError ?? error)}</div>}
+      {geoError && geoAction && (
+        <div className="flex flex-wrap gap-2">
+          {geoAction === "telegram-settings" && (
+            <Button type="button" variant="secondary" onClick={openTelegramLocationSettings}>
+              {t("Открыть настройки")}
+            </Button>
+          )}
+          <Button type="button" variant="secondary" onClick={locate} disabled={locating}>
+            {t("Повторить")}
+          </Button>
+        </div>
+      )}
 
     </div>
   );

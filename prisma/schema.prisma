@@ -170,7 +170,7 @@ model Supplier {
   id             String         @id @default(cuid())
   legalName      String         // название юридического лица
   displayName    String         // название для магазинов
-  inn            String         @unique
+  inn            String?        @unique // ИНН (STIR) — необязательный
   legalAddress   String
   phone          String
   extraPhones    String[]

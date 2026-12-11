@@ -23,7 +23,7 @@ export default async function ReceiptPage({ params }: PageProps<"/documents/orde
       <h1 className="text-center text-xl font-bold">{t("ЧЕК к заказу №{n}", { n: o.number })}</h1>
       <p className="text-center text-gray-600">{t.dateTime(o.completedAt)}</p>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        <div><div className="text-xs text-gray-500">{t("Поставщик")}</div><div className="font-medium">{o.supplier.legalName}</div><div>{t("ИНН")} {o.supplier.inn}</div></div>
+        <div><div className="text-xs text-gray-500">{t("Поставщик")}</div><div className="font-medium">{o.supplier.legalName}</div>{o.supplier.inn && <div>{t("ИНН")} {o.supplier.inn}</div>}</div>
         <div><div className="text-xs text-gray-500">{t("Магазин")}</div><div className="font-medium">{o.shop.name}</div><div>{o.deliveryAddress}</div></div>
       </div>
       <table className="mt-4 w-full border-collapse text-left">

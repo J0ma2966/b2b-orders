@@ -55,7 +55,7 @@ export default async function SupplierDetailPage({ params }: PageProps<"/admin/s
               items={[
                 ["Юрлицо", supplier.legalName],
                 ["Название для магазинов", supplier.displayName],
-                ["ИНН", supplier.inn],
+                ["ИНН", supplier.inn ?? "—"],
                 ["Юридический адрес", supplier.legalAddress],
                 ["Телефон", formatPhone(supplier.phone)],
                 ["Email", supplier.email],

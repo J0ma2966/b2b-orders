@@ -20,7 +20,7 @@ export default async function InvoicePage({ params }: PageProps<"/documents/orde
       <PrintBar back={`/shop/orders/${o.id}`} />
       <h1 className="text-center text-xl font-bold">{t("НАКЛАДНАЯ №{n} от {date}", { n: o.number, date: t.date(o.completedAt) })}</h1>
       <div className="mt-4 space-y-1">
-        <p><span className="text-gray-500">{t("Поставщик:")}</span> {o.supplier.legalName}, {t("ИНН")} {o.supplier.inn}, {o.supplier.legalAddress}, {t("тел.")} {formatPhone(o.supplier.phone)}</p>
+        <p><span className="text-gray-500">{t("Поставщик:")}</span> {o.supplier.legalName}, {o.supplier.inn && <>{t("ИНН")} {o.supplier.inn}, </>}{o.supplier.legalAddress}, {t("тел.")} {formatPhone(o.supplier.phone)}</p>
         <p><span className="text-gray-500">{t("Получатель:")}</span> {o.shop.name}{o.shop.inn ? `, ${t("ИНН")} ${o.shop.inn}` : ""}, {o.deliveryAddress}, {t("тел.")} {formatPhone(o.contactPhone ?? o.shop.phone)}</p>
       </div>
       {/* На телефоне таблица прокручивается сама, страница не уезжает вбок */}

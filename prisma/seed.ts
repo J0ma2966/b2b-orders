@@ -18,7 +18,7 @@ async function main() {
   for (const [i, r] of REGIONS.entries()) {
     const region = await upsertTerritory(r.name, "REGION", country.id, i);
     for (const city of r.cities) await upsertTerritory(city, "CITY", region.id);
-    for (const d of r.districts ?? []) await upsertTerritory(d, "DISTRICT", region.id);
+    for (const d of r.districts ?? []) await upsertTerritory(d, "DISTRICT", region.id, 1);
   }
 
   await db.platformSetting.upsert({

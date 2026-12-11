@@ -45,7 +45,12 @@ export type SupplierProfile = {
   officeLat: number;
   officeLng: number;
   logoPath: string | null;
+  // ИНН (STIR) можно указать здесь только один раз, если при регистрации его не было.
+  // Заполненный ИНН меняет только администратор платформы.
+  inn?: string;
 };
+
+export const INN_TAKEN = "Поставщик с таким ИНН уже зарегистрирован";
 
 const PROFILE_FIELDS = [
   "displayName", "legalName", "legalAddress", "phone", "extraPhones", "email", "website", "contactPerson",
@@ -55,9 +60,13 @@ const PROFILE_FIELDS = [
 export async function saveSupplierProfile(actor: Actor, data: SupplierProfile) {
   const s = actor.supplier;
   if (!(await db.territory.count({ where: { id: data.officeTerritoryId } }))) throw new OrderError("Неверная территория");
-  const changes = diffFields(s, data, [...PROFILE_FIELDS]);
+  const { inn, ...rest } = data;
+  const setInn = !!inn && !s.inn;
+  if (setInn && (await db.supplier.findUnique({ where: { inn }, select: { id: true } }))) throw new OrderError(INN_TAKEN);
+  const patch = setInn ? { ...rest, inn } : rest;
+  const changes = diffFields(s, patch, setInn ? [...PROFILE_FIELDS, "inn"] : [...PROFILE_FIELDS]);
   if (changes.length === 0) return 0;
-  await db.supplier.update({ where: { id: s.id }, data });
+  await db.supplier.update({ where: { id: s.id }, data: patch });
   await writeAudit({ entity: "Supplier", entityId: s.id, action: "profile.update", actorRole: actorRoleTag(actor.role), supplierId: s.id, changes });
   return changes.length;
 }

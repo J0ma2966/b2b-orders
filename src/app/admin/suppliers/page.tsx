@@ -46,7 +46,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/admin/
                   <div className="min-w-0">
                     <div className="truncate font-medium">{s.legalName}</div>
                     <div className="text-xs text-gray-500">
-                      {t("ИНН")}{" "}{s.inn} · {formatPhone(s.phone)} · {t("заявка {date}", { date: t.date(s.createdAt) })}
+                      {s.inn && <>{t("ИНН")}{" "}{s.inn} · </>}{formatPhone(s.phone)} · {t("заявка {date}", { date: t.date(s.createdAt) })}
                     </div>
                   </div>
                   <Badge color={SUPPLIER_STATUS_COLOR[s.status]}>{SUPPLIER_STATUS_LABEL[s.status]}</Badge>

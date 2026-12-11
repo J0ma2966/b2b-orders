@@ -6,6 +6,13 @@
 import ts from "typescript";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+// uz.ts импортирует соседние модули без расширения — грузим его через tsx
+import { tsImport } from "tsx/esm/api";
+
+const loadUz = async () => {
+  const m = await tsImport(path.join(SRC, "lib/i18n/uz.ts"), import.meta.url);
+  return m.default?.default ?? m.default;
+};
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SRC = path.join(ROOT, "src");
@@ -70,12 +77,12 @@ if (arg === "--jsx") {
 } else if (arg === "--keys") {
   for (const [k, loc] of keys) console.log(`${loc}\t${k}`);
 } else if (arg === "--unused") {
-  const uz = (await import(path.join(SRC, "lib/i18n/uz.ts"))).default;
+  const uz = await loadUz();
   const unused = Object.keys(uz).filter((k) => !keys.has(k));
   console.log(unused.join("\n"));
   console.error(`${unused.length} лишних ключей`);
 } else {
-  const uz = (await import(path.join(SRC, "lib/i18n/uz.ts"))).default;
+  const uz = await loadUz();
   const missing = [...keys].filter(([k]) => !(k in uz));
   for (const [k, loc] of missing) console.log(`${loc}\t${k}`);
   console.error(`${missing.length} из ${keys.size} строк без перевода`);
