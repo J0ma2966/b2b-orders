@@ -24,7 +24,7 @@ export function TerritorySelect({
   const initialRegion = initial?.type === "REGION" ? initial.id : initial?.parentId ?? "";
   const [regionId, setRegionId] = useState(initialRegion);
   const [localId, setLocalId] = useState(initial && initial.type !== "REGION" ? initial.id : "");
-  const locals = sortLocals(territories.filter((x) => x.parentId === regionId), t, t.locale);
+  const locals = sortLocals(territories.filter((x) => x.parentId === regionId), t);
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">

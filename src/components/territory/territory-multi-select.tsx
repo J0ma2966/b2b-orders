@@ -37,7 +37,7 @@ export function TerritoryMultiSelect({
   return (
     <div className="max-h-96 divide-y divide-gray-100 overflow-y-auto rounded-lg ring-1 ring-gray-300">
       {regions.map((r) => {
-        const children = sortLocals(territories.filter((x) => x.parentId === r.id), t, t.locale);
+        const children = sortLocals(territories.filter((x) => x.parentId === r.id), t);
         const regionOn = selected.has(r.id);
         const partial = children.filter((c) => selected.has(c.id)).length;
         return (

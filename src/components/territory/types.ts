@@ -1,7 +1,16 @@
 export type TerritoryOption = { id: string; name: string; type: string; parentId: string | null };
 
-// Города и районы одной области: сначала города, потом районы, по алфавиту на языке интерфейса
-export function sortLocals<T extends TerritoryOption>(list: T[], label: (name: string) => string, locale: string): T[] {
+// Города и районы одной области: сначала города, потом районы, по алфавиту на языке интерфейса.
+// Сравнение без localeCompare: у сервера (Node) и браузера разные правила сортировки для узбекского,
+// и порядок пунктов расходился бы при гидратации
+const sortKey = (s: string) => s.toLowerCase().replace(/[ʻʼ'’`]/g, "").replace(/ё/g, "е");
+
+export function sortLocals<T extends TerritoryOption>(list: T[], label: (name: string) => string): T[] {
   const rank = (x: TerritoryOption) => (x.type === "CITY" ? 0 : 1);
-  return [...list].sort((a, b) => rank(a) - rank(b) || label(a.name).localeCompare(label(b.name), locale));
+  return [...list].sort((a, b) => {
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    const ka = sortKey(label(a.name));
+    const kb = sortKey(label(b.name));
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
 }
