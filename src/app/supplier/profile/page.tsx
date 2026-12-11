@@ -13,7 +13,7 @@ export default async function SupplierProfilePage() {
   const logo = fileUrl(s.logoPath);
   return (
     <>
-      <PageHeader title="Профиль компании" subtitle={`ИНН ${s.inn} · изменить ИНН может только администратор платформы`} />
+      <PageHeader title="Профиль компании" subtitle={s.inn ? `ИНН ${s.inn} · изменить ИНН может только администратор платформы` : "ИНН не указан — его можно добавить ниже"} />
       <Card className="max-w-3xl">
         {logo && <img src={logo} alt="" className="mb-4 size-20 rounded-lg object-cover ring-1 ring-gray-200" />}
         <ProfileForm
@@ -21,7 +21,7 @@ export default async function SupplierProfilePage() {
           defaults={{
             legalName: s.legalName,
             displayName: s.displayName,
-            inn: s.inn,
+            inn: s.inn ?? "",
             legalAddress: s.legalAddress,
             companyPhone: s.phone,
             email: s.email,

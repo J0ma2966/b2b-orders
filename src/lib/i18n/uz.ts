@@ -1,6 +1,10 @@
 // Узбекский словарь (латиница). Ключ — русская строка интерфейса, см. core.ts.
 // Проверка полноты: node scripts/i18n-check.mjs --missing
+import { TERRITORY_UZ } from "./territories";
+
 const uz: Record<string, string> = {
+  // Области, города и районы (справочник территорий)
+  ...TERRITORY_UZ,
   "Спам Gmail": "Gmail spami",
   "Не спам": "Spam emas",
   "В спам": "Spamga",
@@ -2159,6 +2163,12 @@ const uz: Record<string, string> = {
   "Минимальная сумма заказа в ваш район — {0}. Добавьте товаров ещё на {1}": "Tumaningizga minimal buyurtma summasi — {0}. Yana {1}lik tovar qoʻshing",
   "Поставщик {0} изменил минимальную сумму заказа": "{0} minimal buyurtma summasini oʻzgartirdi",
   "Теперь без минимума": "Endi minimumsiz",
+  "ИНН не указан — его можно добавить ниже": "STIR koʻrsatilmagan — uni quyida qoʻshish mumkin",
+  "Открыть настройки": "Sozlamalarni ochish",
+  "Повторить": "Qayta urinish",
+  "Включите определение местоположения (GPS) на телефоне: потяните шторку сверху и нажмите «Местоположение». Затем нажмите «Повторить».": "Telefonda joylashuvni aniqlashni (GPS) yoqing: ekranning yuqorisidan pardani pastga torting va «Joylashuv» tugmasini bosing. Soʻng «Qayta urinish»ni bosing.",
+  "Telegram не получил доступ к местоположению. Нажмите «Открыть настройки» и разрешите доступ для OptoLink.": "Telegram joylashuvga ruxsat olmadi. «Sozlamalarni ochish»ni bosing va OptoLink uchun ruxsat bering.",
+  "Нет доступа к местоположению. Разрешите его Telegram в настройках телефона: Настройки → Приложения → Telegram → Разрешения → Местоположение. Затем нажмите «Повторить».": "Joylashuvga ruxsat yoʻq. Telefon sozlamalarida Telegramga ruxsat bering: Sozlamalar → Ilovalar → Telegram → Ruxsatlar → Joylashuv. Soʻng «Qayta urinish»ni bosing.",
 };
 
 export default uz;

@@ -27,7 +27,7 @@ export default async function ShippingPage({ searchParams }: PageProps<"/documen
         <section key={o.id} className={n < orders.length - 1 ? "mb-10 break-after-page" : ""}>
           <h1 className="text-center text-xl font-bold">{t("НАКЛАДНАЯ НА ОТГРУЗКУ №{n}", { n: o.number })}</h1>
           <div className="mt-4 space-y-1">
-            <p><span className="text-gray-500">{t("Поставщик:")}</span> {s.legalName}, {t("ИНН")} {s.inn}, {t("тел.")} {formatPhone(s.phone)}</p>
+            <p><span className="text-gray-500">{t("Поставщик:")}</span> {s.legalName}, {s.inn && <>{t("ИНН")} {s.inn}, </>}{t("тел.")} {formatPhone(s.phone)}</p>
             <p><span className="text-gray-500">{t("Получатель:")}</span> {o.shop.name}, {o.deliveryAddress}, {t("тел.")} {formatPhone(o.contactPhone ?? o.shop.phone)}</p>
             <p>
               <span className="text-gray-500">{t("Доставка:")}</span> {o.deliveryDate ? t.date(o.deliveryDate) : "—"}

@@ -9,11 +9,12 @@ import { generateTempPassword, hashPassword } from "@/lib/auth/password";
 import { writeAudit } from "@/lib/audit";
 import { notifyUsers } from "@/lib/notify";
 import { normalizePhone } from "@/lib/phone";
+import { normalizeInn } from "@/lib/inn";
 import { isRealFile, saveImage, UploadError } from "@/lib/storage";
 import { actorRoleTag, canManageMember, canSetDelivers } from "@/lib/supplier-roles";
 import { releaseCourierWork } from "@/lib/delivery";
 import { OrderError } from "@/lib/orders";
-import { resubmitSupplier, saveOrderTerms, saveSupplierProfile, saveTerritories } from "@/lib/supplier-settings";
+import { INN_TAKEN, resubmitSupplier, saveOrderTerms, saveSupplierProfile, saveTerritories } from "@/lib/supplier-settings";
 import { saveCourierSchedule, saveCourierSplit, saveSchedule } from "@/lib/delivery-schedule";
 import { createMinOrderLimit, deleteMinOrderLimit, updateMinOrderLimit } from "@/lib/min-order";
 import { coord, formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
@@ -69,6 +70,13 @@ const profileSchema = z.object({
   officeAddress: req(),
   officeLat: coord("Отметьте офис на карте"),
   officeLng: coord("Отметьте офис на карте"),
+  // Только если ИНН ещё не указан (поле на форме тогда открыто)
+  inn: opt().transform((v, ctx) => {
+    if (!v) return undefined;
+    const inn = normalizeInn(v);
+    if (!inn) ctx.addIssue({ code: "custom", message: "ИНН: 9 цифр (или ПИНФЛ 14 цифр)" });
+    return inn ?? undefined;
+  }),
 });
 
 export async function updateSupplierProfileAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -102,9 +110,10 @@ export async function updateSupplierProfileAction(_prev: FormState, formData: Fo
       officeLat: d.officeLat,
       officeLng: d.officeLng,
       logoPath,
+      inn: d.inn,
     });
   } catch (e) {
-    if (e instanceof OrderError) return { fieldErrors: { officeTerritoryId: [e.message] }, values: formValues(formData) };
+    if (e instanceof OrderError) return { fieldErrors: { [e.message === INN_TAKEN ? "inn" : "officeTerritoryId"]: [e.message] }, values: formValues(formData) };
     throw e;
   }
   if (changed === 0) return { ok: true, message: "Изменений нет" };

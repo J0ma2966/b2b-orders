@@ -111,7 +111,7 @@ export async function createShopWithOwner(who: Registrant, d: ShopRegistration, 
 export type SupplierRegistration = {
   legalName: string;
   displayName?: string;
-  inn: string;
+  inn?: string;
   legalAddress: string;
   companyPhone: string;
   email: string;
@@ -127,7 +127,7 @@ export type SupplierRegistration = {
 
 export async function assertSupplierRegistration(d: SupplierRegistration) {
   if (d.territoryIds.length === 0) throw new RegistrationError("territoryIds", "Выберите хотя бы одну территорию доставки");
-  if (await db.supplier.findUnique({ where: { inn: d.inn }, select: { id: true } })) throw new RegistrationError("inn", "Поставщик с таким ИНН уже зарегистрирован");
+  if (d.inn && (await db.supplier.findUnique({ where: { inn: d.inn }, select: { id: true } }))) throw new RegistrationError("inn", "Поставщик с таким ИНН уже зарегистрирован");
   const ids = [...new Set(d.territoryIds)];
   const valid = await db.territory.count({ where: { id: { in: ids } } });
   if (valid !== ids.length) throw new RegistrationError(null, "Неверная территория доставки");
@@ -145,7 +145,7 @@ export async function createSupplierWithOwner(who: Registrant, d: SupplierRegist
       data: {
         legalName: d.legalName,
         displayName: d.displayName ?? d.legalName,
-        inn: d.inn,
+        inn: d.inn ?? null,
         legalAddress: d.legalAddress,
         phone: d.companyPhone,
         email: d.email,

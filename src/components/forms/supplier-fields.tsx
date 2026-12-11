@@ -39,8 +39,8 @@ export function SupplierFields({
           <Input name="displayName" defaultValue={v.displayName} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="ИНН" name="inn" required={!innReadOnly} error={e.inn}>
-            <Input name="inn" inputMode="numeric" defaultValue={v.inn} required={!innReadOnly} disabled={innReadOnly} />
+          <Field label="ИНН" name="inn" error={e.inn} hint={innReadOnly ? undefined : "Необязательно"}>
+            <Input name="inn" inputMode="numeric" defaultValue={v.inn} disabled={innReadOnly} />
           </Field>
           <Field label="Телефон компании" name="companyPhone" required error={e.companyPhone}>
             <Input name="companyPhone" type="tel" inputMode="tel" defaultValue={v.companyPhone} required />

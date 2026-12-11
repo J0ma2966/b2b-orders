@@ -138,7 +138,7 @@ export const supplierMoreSchemas = {
   SupplierProfile: obj({
     id: str,
     status: str,
-    inn: { ...str, description: "Меняет только администратор платформы" },
+    inn: { ...strNull, description: "Можно указать один раз, если ИНН ещё нет; заполненный меняет только администратор платформы" },
     legalName: str,
     displayName: str,
     legalAddress: str,
@@ -639,7 +639,7 @@ export const supplierMorePaths = {
       description: "По одной на заказ. Параметры как у листа сборки. paymentRequired — сколько получить при доставке сверх доступного кредита.",
       security: auth,
       parameters: [queryParam("ids", "id заказов через запятую"), queryParam("date", "День доставки", day), queryParam("courier", "id доставщика")],
-      responses: { 200: ok(obj({ supplier: obj({ name: str, inn: str, phone: str, address: str }), invoices: arr({ type: "object" }) })), ...errors(400, 401, 403) },
+      responses: { 200: ok(obj({ supplier: obj({ name: str, inn: strNull, phone: str, address: str }), invoices: arr({ type: "object" }) })), ...errors(400, 401, 403) },
     },
   },
   "/me/settings": {

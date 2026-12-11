@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Field, Select } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
-import type { TerritoryOption } from "./types";
+import { sortLocals, type TerritoryOption } from "./types";
 
 // Выбор региона, затем города или района. Отправляет самую точную территорию.
 export function TerritorySelect({
@@ -24,7 +24,7 @@ export function TerritorySelect({
   const initialRegion = initial?.type === "REGION" ? initial.id : initial?.parentId ?? "";
   const [regionId, setRegionId] = useState(initialRegion);
   const [localId, setLocalId] = useState(initial && initial.type !== "REGION" ? initial.id : "");
-  const locals = territories.filter((t) => t.parentId === regionId);
+  const locals = sortLocals(territories.filter((x) => x.parentId === regionId), t, t.locale);
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">

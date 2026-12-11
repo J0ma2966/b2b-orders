@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
+import { normalizeInn } from "@/lib/inn";
 import { saveOrderTerms, saveSupplierProfile } from "@/lib/supplier-settings";
 import { supplierAuth } from "@/lib/api/auth";
 import { api, json, readBody, tOf } from "@/lib/api/http";
@@ -39,6 +40,8 @@ const schema = z
     officeAddress: text(500),
     officeLat: coord,
     officeLng: coord,
+    // ИНН (STIR): принимается, только если у компании его ещё нет; заполненный меняет администратор платформы
+    inn: z.string().transform((v, c) => normalizeInn(v) ?? (c.addIssue({ code: "custom", message: "ИНН: 9 цифр (или ПИНФЛ 14 цифр)" }), z.NEVER)),
     // Условия заказа
     // Устарело: минимальная сумма теперь по районам (/supplier/min-order). Поле принимается и не меняет ничего.
     minOrderTotal: z.unknown(),
@@ -48,7 +51,7 @@ const schema = z
   })
   .partial();
 
-// Изменить профиль и условия заказа. ИНН здесь не меняется (только администратор платформы),
+// Изменить профиль и условия заказа. ИНН можно указать один раз, если его ещё нет; заполненный меняет только администратор платформы,
 // логотип — PUT /supplier/profile/logo. Запрос задаёт итог, его можно повторять.
 export const PUT = api(async (req) => {
   const ctx = await supplierAuth(req, { allowInactive: true });
@@ -75,6 +78,7 @@ export const PUT = api(async (req) => {
       officeLat: p.officeLat ?? s.officeLat ?? 0,
       officeLng: p.officeLng ?? s.officeLng ?? 0,
       logoPath: s.logoPath,
+      inn: p.inn,
     });
   }
   if ([orderCutoffHour, creditOverLimitBlock, skipAssembly].some((v) => v !== undefined)) {
