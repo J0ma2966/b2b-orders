@@ -2,6 +2,8 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { PRODUCT_PHOTO_BYTES } from "./image-fit";
+import { shrinkImage } from "./image-shrink";
 
 // Локальное хранилище файлов. В продакшене заменяется на S3-совместимое без изменения вызовов.
 const ROOT = path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR ?? "./storage/uploads");
@@ -70,6 +72,11 @@ export async function storeImage(image: CheckedImage, folder: string): Promise<s
 
 export async function saveImage(file: File, folder: string, maxBytes?: number): Promise<string> {
   return storeImage(await checkImage(file, maxBytes), folder);
+}
+
+/** Фото товара: принимаем до 10 МБ и уменьшаем до ~100 КБ (обычно это уже сделал браузер или приложение) */
+export async function saveProductPhoto(file: File): Promise<string> {
+  return storeImage(await shrinkImage(await checkImage(file), PRODUCT_PHOTO_BYTES), "products");
 }
 
 const VIDEO_TYPES: Record<string, string> = {
