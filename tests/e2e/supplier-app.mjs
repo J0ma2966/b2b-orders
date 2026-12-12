@@ -25,6 +25,10 @@ const ctx = await browser.newContext({
   hasTouch: true,
   userAgent: "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36 B2BOrdersApp/1",
 });
+// Окно «Вы точно…?» (своё, не window.confirm) — сценарий отвечает «Да» сам
+await ctx.addInitScript(() => {
+  new MutationObserver(() => document.querySelector("[data-testid=confirm-yes]")?.click()).observe(document, { childList: true, subtree: true });
+});
 await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
 const page = await ctx.newPage();
 const shot = (name) => page.screenshot({ path: `${OUT}/supplier-app-${lang}-${name}.png`, fullPage: true });

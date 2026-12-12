@@ -21,6 +21,8 @@ type Markup = { inline_keyboard?: { text: string; url?: string; web_app?: { url:
 type Sent = { url: string; body: { chat_id?: string; text?: string; reply_markup?: Markup } };
 let sent: Sent[] = [];
 let fail = false;
+// Отказывает только бот программы (человек ни разу не нажимал в нём «Старт»)
+let failApp = false;
 const ENV_KEYS = ["TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_LOGIN_BOT_USERNAME", "TELEGRAM_APP_BOT_TOKEN", "TELEGRAM_APP_BOT_USERNAME", "APP_DOMAIN", "APP_URL"];
 const LOGIN = "/bot1:login/";
 const APP = "/bot2:app/";
@@ -43,6 +45,7 @@ describe.skipIf(!enabled)("бот программы: подключение и 
   beforeEach(() => {
     sent = [];
     fail = false;
+    failApp = false;
     for (const k of ENV_KEYS) delete process.env[k];
     process.env.TELEGRAM_LOGIN_BOT_TOKEN = "1:login";
     process.env.TELEGRAM_LOGIN_BOT_USERNAME = "optolink_kod_bot";
@@ -51,7 +54,7 @@ describe.skipIf(!enabled)("бот программы: подключение и 
     process.env.APP_DOMAIN = "optolink.uz";
     vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
       sent.push({ url, body: JSON.parse(String(init.body ?? "{}")) });
-      if (fail) return Response.json({ ok: false, description: "Forbidden: bot was blocked by the user" }, { status: 403 });
+      if (fail || (failApp && url.includes(APP))) return Response.json({ ok: false, description: "Forbidden: bot was blocked by the user" }, { status: 403 });
       return Response.json({ ok: true, result: {} });
     });
   });
@@ -112,6 +115,39 @@ describe.skipIf(!enabled)("бот программы: подключение и 
     expect(from(APP, chat)).toHaveLength(1);
     expect(button(from(APP, chat)[0])?.web_app?.url).toBe("https://optolink.uz/supplier/orders/x");
     expect(sent.filter((s) => s.url.includes(LOGIN))).toHaveLength(0);
+  });
+
+  it("подключён только бот входа: уведомление идёт ботом программы по тому же ID, и чат запоминается", async () => {
+    const chat = `7${tag}8`;
+    const u = await user({ telegramChatId: chat });
+    await sendPush([(await note(u.id)).id]);
+    expect(from(APP, chat)).toHaveLength(1);
+    expect(from(LOGIN, chat)).toHaveLength(0);
+    expect((await get(u.id)).telegramAppChatId).toBe(chat);
+  });
+
+  it("бот программы человеку писать не может — уведомление приходит ботом входа с кнопкой «Перейти в бот»", async () => {
+    const chat = `7${tag}9`;
+    const u = await user({ telegramChatId: chat });
+    failApp = true;
+    await sendPush([(await note(u.id)).id]);
+    const out = from(LOGIN, chat);
+    expect(out).toHaveLength(1);
+    expect(out[0].body.text).toContain("Новый заказ");
+    expect(out[0].body.text).toContain("@optolink_app_bot");
+    expect(button(out[0])?.url).toBe("https://t.me/optolink_app_bot");
+    expect((await get(u.id)).telegramAppChatId).toBeNull();
+  });
+
+  it("уведомление, созданное в ещё не зафиксированной транзакции, не теряется", async () => {
+    const chat = `6${tag}1`;
+    const u = await user({ telegramAppChatId: chat });
+    const id = "pending-" + tag;
+    // Строки пока нет — её id возвращается как «не найдено», чтобы попробовать позже
+    expect(await sendPush([id])).toEqual([id]);
+    const n = await db.notification.create({ data: { id, userId: u.id, type: "order.new", title: "Новый заказ", link: "/supplier/orders/x" } });
+    expect(await sendPush([n.id])).toEqual([]);
+    expect(from(APP, chat)).toHaveLength(1);
   });
 
   it("бота остановили: при ошибке отправки и по событию my_chat_member чат отвязывается", async () => {

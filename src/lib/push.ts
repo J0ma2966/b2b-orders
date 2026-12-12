@@ -19,21 +19,37 @@ export function vapidPublicKey() {
 
 // Отправляется после фиксации транзакции: если уведомление откатилось вместе с операцией, push не уйдёт.
 // Здесь же — сообщение в Telegram-бот (для iPhone без приложения это и есть push).
+//
+// Уведомления создаются внутри транзакции, а отправка запускается сразу. Долгая транзакция
+// (оформление заказа с резервом многих позиций) ещё не зафиксирована через 300 мс — строк в базе
+// пока не видно, и раньше такие уведомления молча терялись (в том числе «Новый заказ» в Telegram).
+// Теперь ненайденные проверяются ещё несколько раз; откатившиеся так и не появятся — их не шлём.
+const RETRY_MS = [300, 1500, 5000, 15000, 45000];
+
 export function schedulePush(notificationIds: string[]) {
   if ((!pushConfigured && !telegramNotifyConfigured()) || notificationIds.length === 0) return;
-  setTimeout(() => {
-    sendPush(notificationIds).catch((e) => console.error("push", e));
-  }, 300);
+  const attempt = (ids: string[], step: number) => {
+    setTimeout(() => {
+      sendPush(ids)
+        .then((missing) => {
+          if (missing.length > 0 && step + 1 < RETRY_MS.length) attempt(missing, step + 1);
+        })
+        .catch((e) => console.error("push", e));
+    }, RETRY_MS[step]);
+  };
+  attempt(notificationIds, 0);
 }
 
-export async function sendPush(ids: string[]) {
+// Возвращает id уведомлений, которых в базе пока нет (транзакция ещё не зафиксирована)
+export async function sendPush(ids: string[]): Promise<string[]> {
   const notes = await db.notification.findMany({ where: { id: { in: ids } }, include: { user: { include: { pushSubscriptions: true, deviceTokens: true } } } });
+  const found = new Set(notes.map((n) => n.id));
   const telegram = telegramNotifyConfigured();
   for (const n of notes) {
     const t = makeT(parseLocale(n.user.locale) ?? "ru");
     const chat = telegram ? telegramNotifyChat(n.user) : null;
     if (chat && n.user.telegramNotify && n.user.status === "ACTIVE") {
-      await sendTelegramNotification(chat, { title: t(n.title), body: n.body ? t(n.body) : null }, n.link, t(APP_TEXT.openOrder));
+      await sendTelegramNotification(n.user, { title: t(n.title), body: n.body ? t(n.body) : null }, n.link, t(APP_TEXT.openOrder), t);
     }
     if (!n.user.pushEnabled || !pushConfigured) continue;
     // Мобильное приложение (Android, iOS)
@@ -60,4 +76,5 @@ export async function sendPush(ids: string[]) {
       }
     }
   }
+  return ids.filter((id) => !found.has(id));
 }

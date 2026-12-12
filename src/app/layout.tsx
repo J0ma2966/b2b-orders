@@ -11,6 +11,7 @@ import { NativePushSync } from "@/components/native/native-push-sync";
 import { getAuth } from "@/lib/auth/current";
 import { nativePushConfigured } from "@/lib/native-push";
 import { ToastHost } from "@/components/ui/toast";
+import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { SeenTracker } from "@/components/shell/seen-tracker";
 import { I18nProvider } from "@/lib/i18n/client";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -34,7 +35,13 @@ export const viewport: Viewport = {
 
 // Язык читается из cookie, поэтому всё содержимое страницы рендерится по запросу
 async function LocaleRoot({ children }: { children: ReactNode }) {
-  return <I18nProvider locale={await getLocale()}>{children}</I18nProvider>;
+  return (
+    <I18nProvider locale={await getLocale()}>
+      {children}
+      {/* Окно «Вы точно хотите…?» (askConfirm): внутри выбора языка, чтобы кнопки «Да/Нет» были переведены */}
+      <ConfirmHost />
+    </I18nProvider>
+  );
 }
 
 // Мобильное приложение: обновить токен push для вошедшего пользователя
@@ -55,7 +62,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <LocaleRoot>{children}</LocaleRoot>
         </Suspense>
         <SwRegister />
-        <TelegramWebApp />
+        {/* Suspense: компонент читает адрес страницы (usePathname) */}
+        <Suspense>
+          <TelegramWebApp />
+        </Suspense>
         <NativeBridge />
         <ToastHost />
         <Suspense>

@@ -49,7 +49,7 @@ export const MOVEMENT_LABEL: Record<StockMovementType, string> = {
   RELEASE: "Освобождение резерва",
   SALE: "Продажа",
   BONUS: "Бонус",
-  FORCED_SALE: "Принудительная продажа",
+  FORCED_SALE: "Обязательная продажа",
   RETURN_UNACCEPTED: "Возврат непринятого",
   TO_RETURNED: "В возвращённые товары",
   REPLACEMENT_OUT: "Выдача по замене",

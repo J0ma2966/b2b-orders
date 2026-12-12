@@ -711,6 +711,10 @@ model Order {
   balanceBefore  Decimal?       @db.Decimal(14, 2)
   balanceAfter   Decimal?       @db.Decimal(14, 2)
 
+  // Обязательная продажа: поставщик отправил магазину запрос подтвердить добавленные позиции.
+  // Пока запрос висит, заказ не идёт дальше; магазин подтверждает или отклоняет (заказ отменяется).
+  forcedRequestedAt DateTime?
+
   // Запрос магазина на отмену во время доставки (ТЗ п. 28)
   cancelRequestedAt     DateTime?
   cancelRequestReason   String?
@@ -761,6 +765,9 @@ model OrderItem {
   bonusPromotion   BonusPromotion? @relation(fields: [bonusPromotionId], references: [id])
   replacements  Replacement[]
   addedByUserId String?
+  // Обязательная продажа: когда магазин согласился на позицию. null — ещё не согласился
+  // (поставщик добавил, запрос не отправлен или ждёт ответа магазина)
+  confirmedAt   DateTime?
   createdAt     DateTime      @default(now())
 
   @@index([orderId])

@@ -7,7 +7,7 @@ import { requireShop } from "@/lib/auth/current";
 import { db } from "@/lib/db";
 import { supplierForShop } from "@/lib/shop-catalog";
 import { writeAudit } from "@/lib/audit";
-import { addToCart, cancelByShop, checkout, checkoutAll, OrderError, removeCartItems, removeOneFromCart, repeatOrder, setCartQty, setCartQtyByUnit } from "@/lib/orders";
+import { addToCart, cancelByShop, checkout, checkoutAll, decideForcedRequest, OrderError, removeCartItems, removeOneFromCart, repeatOrder, setCartQty, setCartQtyByUnit } from "@/lib/orders";
 import { requestCancel } from "@/lib/delivery";
 import { askOwnerToCheckout } from "@/lib/shop-team";
 import { parseAmount } from "@/lib/catalog";
@@ -164,6 +164,22 @@ export async function cancelOrderAction(_prev: FormState, formData: FormData): P
   await writeAudit({ entity: "Order", entityId: orderId, action: "cancel", actorRole: "SHOP", shopId: ctx.shop.id, comment: reason });
   revalidatePath("/shop", "layout");
   return success("Заказ отменён, резерв освобождён");
+}
+
+// Ответ магазина на обязательную продажу: согласиться или отклонить (заказ отменяется целиком)
+export async function forcedDecisionAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireShop();
+  if (ctx.membership.role !== "OWNER") return { error: "Ответить может только владелец магазина" };
+  const orderId = String(formData.get("orderId") ?? "");
+  const accept = formData.get("decision") === "accept";
+  try {
+    await decideForcedRequest(ctx.shop.id, orderId, accept);
+  } catch (e) {
+    return fail(e, formData);
+  }
+  await writeAudit({ entity: "Order", entityId: orderId, action: accept ? "forced.accept" : "forced.reject", actorRole: "SHOP", shopId: ctx.shop.id });
+  revalidatePath("/shop", "layout");
+  return success(accept ? "Вы согласились. Поставщик продолжит работу с заказом" : "Заказ отменён, резерв освобождён");
 }
 
 export async function requestCancelAction(_prev: FormState, formData: FormData): Promise<FormState> {

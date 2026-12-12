@@ -106,7 +106,7 @@ export async function ReportView({ r, scope }: { r: Report; scope: "supplier" | 
           <GroupTable t={t} title={t("Самые продаваемые")} rows={r.products.top} />
           <GroupTable t={t} title={t("Наименее продаваемые")} rows={r.products.least} />
           <GroupTable t={t} title={t("Бонусные (расход по цене)")} rows={r.products.bonus} />
-          <GroupTable t={t} title={t("Принудительные продажи")} rows={r.products.forced} />
+          <GroupTable t={t} title={t("Обязательные продажи")} rows={r.products.forced} />
         </div>
       </section>
       <section className="space-y-3">

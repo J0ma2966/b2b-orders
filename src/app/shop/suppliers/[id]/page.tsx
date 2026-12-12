@@ -6,6 +6,8 @@ import { CartSummaryBar, SupplierHero } from "@/components/shop/supplier-parts";
 import { LoadMore } from "@/components/ui/load-more";
 import { shownFrom } from "@/lib/load-more";
 import { requireShop } from "@/lib/auth/current";
+import { db } from "@/lib/db";
+import { ShopMoneyNote } from "@/components/orders/shop-money";
 import { getT } from "@/lib/i18n/server";
 import { activePromotions, cartQtyByUnit, shopCatalog, supplierForShop, type CatalogFilter } from "@/lib/shop-catalog";
 
@@ -22,11 +24,17 @@ export default async function ShopSupplierPage({ params, searchParams }: PagePro
   // Каталог подгружается по 10 товаров при прокрутке (?n=…)
   const shown = shownFrom(sp);
   const { total, products, categories } = await shopCatalog(supplier.id, { q, categoryId, filter, shopId: ctx.shop.id, skip: 0, take: shown });
-  const [promos, inCart] = await Promise.all([activePromotions(supplier.id), cartQtyByUnit(ctx.shop.id, products.flatMap((p) => p.units.map((u) => u.id)))]);
+  const [promos, inCart, account] = await Promise.all([
+    activePromotions(supplier.id),
+    cartQtyByUnit(ctx.shop.id, products.flatMap((p) => p.units.map((u) => u.id))),
+    // Деньги магазина у поставщика видит владелец (сотруднику счёт не показываем, М6)
+    ctx.membership.role === "OWNER" ? db.shopAccount.findUnique({ where: { shopId_supplierId: { shopId: ctx.shop.id, supplierId: supplier.id } }, select: { balance: true } }) : null,
+  ]);
   const base = `/shop/suppliers/${supplier.id}`;
   return (
     <>
       <SupplierHero supplier={supplier} shop={ctx.shop} subtitle={supplier.description ?? categories.slice(0, 3).map((c) => c.name).join(" · ")} />
+      {account && <ShopMoneyNote balance={Number(account.balance)} viewer="shop" className="mb-4" />}
       {supplier.ordersDisabled && <div className="mb-4"><Alert tone="warning">{t("Поставщик временно не принимает новые заказы.")}</Alert></div>}
       <form className="mb-3 flex gap-2" role="search">
         {categoryId && <input type="hidden" name="c" value={categoryId} />}

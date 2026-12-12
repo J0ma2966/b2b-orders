@@ -27,7 +27,7 @@ export function InvoiceStatusForm({ invoiceId }: { invoiceId: string }) {
     <ActionForm action={action} pending={pending} className="flex flex-wrap items-center justify-end gap-2">
       <FormMessage state={state} />
       <input type="hidden" name="invoiceId" value={invoiceId} />
-      <SubmitButton name="status" value="PAID" variant="secondary" className="min-h-0 py-1" pendingText="…">{t("Оплачен")}</SubmitButton>
+      <SubmitButton name="status" value="PAID" variant="secondary" className="min-h-0 py-1" pendingText="…" confirm="Отметить счёт оплаченным?">{t("Оплачен")}</SubmitButton>
       <SubmitButton name="status" value="CANCELLED" variant="ghost" className="min-h-0 py-1 text-red-600" pendingText="…" confirm="Аннулировать счёт?">{t("Аннулировать")}</SubmitButton>
     </ActionForm>
   );

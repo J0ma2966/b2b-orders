@@ -1,5 +1,5 @@
 // Исправления мобильного приложения от 15.11.2026: числовые поля, артикул, сжатие фото, звёздочки
-// обязательных полей, ввод количества, поиск поставщиков, комментарий и принудительная продажа в заказе,
+// обязательных полей, ввод количества, поиск поставщиков, комментарий и обязательная продажа в заказе,
 // предупреждения у кнопки приёмки, выбор товаров в корзине, перевод «Карта», журнал склада, подгрузка по 10.
 // Запуск на работающем сервере после flow.mjs:
 // DATABASE_URL=… CHROMIUM_PATH=/opt/pw-browsers/chromium node tests/e2e/mobile-fixes.mjs [ru|uz]
@@ -64,6 +64,10 @@ async function phone(phoneNo, password, home, width = 390) {
     isMobile: true,
     hasTouch: true,
     userAgent: "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36",
+  });
+  // Окно «Вы точно…?» (своё, не window.confirm) — сценарий отвечает «Да» сам
+  await ctx.addInitScript(() => {
+    new MutationObserver(() => document.querySelector("[data-testid=confirm-yes]")?.click()).observe(document, { childList: true, subtree: true });
   });
   await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
   const page = await ctx.newPage();
@@ -335,7 +339,7 @@ let placedOrderId = "";
   log("оформление части корзины одного поставщика работает");
 }
 
-// ───── 7–8. Комментарий и принудительная продажа у поставщика, магазина и доставщика; 9. предупреждения у кнопки ─────
+// ───── 7–8. Комментарий и обязательная продажа у поставщика, магазина и доставщика; 9. предупреждения у кнопки ─────
 {
   await sup.goto(`${BASE}/supplier/orders/${placedOrderId}`);
   const comment = sup.locator("[data-testid=order-comment]:visible");
@@ -346,7 +350,7 @@ let placedOrderId = "";
   assert.ok(cb.y + cb.height <= ab.y, "комментарий выше кнопки «Принять заказ»");
   assert.ok(cb.y < 400, `комментарий виден сразу: y=${cb.y}`);
   await shot(sup, "supplier-order-comment");
-  // Принудительная продажа
+  // Обязательная продажа
   const forced = sup.locator("form:has([name=unitId]:visible)");
   await forced.locator("[name=unitId]:visible").selectOption(`fx-u-${sfx}-a5`);
   await forced.locator("[name=qty]:visible").fill("3");
@@ -356,21 +360,26 @@ let placedOrderId = "";
   assert.ok((await notice.innerText()).includes(`Лимонад 05 ${sfx}`));
   await sup.evaluate(() => window.scrollTo(0, 0));
   await shot(sup, "supplier-order-forced", { fullPage: true });
+  // Обязательная продажа — запрос магазину; магазин соглашается
+  await sup.getByRole("button", { name: L("Отправить запрос магазину", "Doʻkonga soʻrov yuborish") }).click();
+  for (let i = 0; i < 50 && sql(`SELECT count(*) FROM "Order" WHERE id = '${placedOrderId}' AND "forcedRequestedAt" IS NOT NULL`) === "0"; i++) await sup.waitForTimeout(200);
   await sup.goto(`${BASE}/supplier/orders?status=PLACED`);
   const row = sup.locator(`a[href="/supplier/orders/${placedOrderId}"]`);
   await row.locator("[data-testid=order-flags]:visible").waitFor();
-  assert.ok((await row.innerText()).includes(L("Принудительная продажа", "Majburiy sotuv")));
+  assert.ok((await row.innerText()).includes(L("Обязательная продажа", "Majburiy sotuv")));
   assert.ok((await row.innerText()).includes("Позвоните за час"));
   await shot(sup, "supplier-orders-flags");
-  log("поставщик: комментарий наверху заказа, принудительная продажа видна в заказе и в списке");
+  log("поставщик: комментарий наверху заказа, обязательная продажа видна в заказе и в списке");
 
   await shop.goto(`${BASE}/shop/orders/${placedOrderId}`);
   await shop.locator("[data-testid=forced-notice]:visible").waitFor();
   await shot(shop, "shop-order-forced", { fullPage: true });
+  await shop.getByRole("button", { name: L("Согласен, принять с этими товарами", "Roziman, shu mahsulotlar bilan qabul qilaman") }).click();
+  for (let i = 0; i < 50 && sql(`SELECT count(*) FROM "OrderItem" WHERE "orderId" = '${placedOrderId}' AND kind = 'FORCED' AND "confirmedAt" IS NULL`) !== "0"; i++) await shop.waitForTimeout(200);
   await shop.goto(`${BASE}/shop/orders`);
   await shop.locator("[data-testid=order-forced]:visible").first().waitFor();
   await shot(shop, "shop-orders-forced");
-  log("магазин: принудительная продажа видна в заказе и в списке");
+  log("магазин: обязательная продажа видна в заказе и в списке");
 
   // Доставка: поставщик везёт сам; магазину работа в долг не разрешена
   sql(`UPDATE "Order" SET status = 'IN_TRANSIT', "courierId" = '${supplierUser}', "acceptedAt" = now(), "assignedAt" = now(), "inTransitAt" = now() WHERE id = '${placedOrderId}'`);

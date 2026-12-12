@@ -28,8 +28,8 @@ export default async function ShopOrdersPage({ searchParams }: PageProps<"/shop/
       take: PAGE_SIZE,
     }),
   ]);
-  // Крупно — заказ, который уже в пути, иначе самый свежий
-  const hero = status === "active" && page === 1 ? (rows.find((o) => o.status === "IN_TRANSIT") ?? rows[0]) : null;
+  // Крупно — заказ, где поставщик ждёт ответа на обязательную продажу, затем тот, что уже в пути, иначе самый свежий
+  const hero = status === "active" && page === 1 ? (rows.find((o) => o.forcedRequestedAt) ?? rows.find((o) => o.status === "IN_TRANSIT") ?? rows[0]) : null;
   const rest = rows.filter((o) => o !== hero);
   // Метки «Изменён поставщиком» / «Есть обновления» гаснут, когда заказ открыт
   const marks = await orderMarks(ctx.auth.user.id, rows.map((o) => o.id));

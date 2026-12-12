@@ -126,7 +126,7 @@ describe.skipIf(!enabled)("сайт в Telegram: бот и уведомлени�
     const a = await user({ telegramChatId: `8${tag}6` });
     const b = await user({ telegramChatId: `8${tag}7` });
     fail = true;
-    await expect(sendPush([(await note(a.id)).id, (await note(b.id)).id])).resolves.toBeUndefined();
+    await expect(sendPush([(await note(a.id)).id, (await note(b.id)).id])).resolves.toEqual([]);
     expect(sent).toHaveLength(2);
   });
 });

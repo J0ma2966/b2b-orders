@@ -8,7 +8,7 @@ import { orderView, ownOrder } from "@/lib/api/supplier";
 
 const schema = z.object({ unitId: z.string().min(1, "Выберите товар"), qty: z.number().positive("Укажите количество").max(999_999_999) });
 
-// Добавить в заказ позицию от поставщика (принудительная продажа): товар резервируется,
+// Добавить в заказ позицию от поставщика (обязательная продажа): товар резервируется,
 // магазин получает уведомление. Ключ Idempotency-Key обязателен: без него повтор запроса
 // добавил бы позицию второй раз.
 export const POST = api<RouteContext<"/api/v1/supplier/orders/[id]/items">>(async (req, { params }) => {

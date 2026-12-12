@@ -28,6 +28,8 @@ export default async function ShopDebtsPage() {
     return { a, balance, limit, usage, aging: states[i].aging };
   });
   const total = rows.reduce((s, r) => s + Math.max(0, r.balance), 0);
+  // Деньги магазина у поставщиков (переплата, предоплата)
+  const prepaid = rows.reduce((s, r) => s + Math.max(0, -r.balance), 0);
   const limited = rows.filter((r) => r.limit);
   const limitTotal = limited.reduce((s, r) => s + r.limit!, 0);
   const limitUsed = limited.reduce((s, r) => s + Math.max(0, r.balance), 0);
@@ -56,6 +58,12 @@ export default async function ShopDebtsPage() {
               <span className="font-display text-[2.4rem] leading-none font-bold tracking-tight tabular-nums">{t.money(total).replace(/\s\S+$/, "")}</span>
               <span className="font-display text-lg font-bold text-white/50">{currency}</span>
             </div>
+            {prepaid > 0 && (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-lime px-4 py-2.5 text-night" data-testid="shop-money">
+                <span className="text-sm font-semibold">{t("Ваши деньги у поставщиков")}</span>
+                <b className="font-display whitespace-nowrap tabular-nums">{t.money(prepaid)}</b>
+              </div>
+            )}
             {limitTotal > 0 && (
               <div className="mt-5">
                 <Progress value={limitUsed / limitTotal} tone="lime" />

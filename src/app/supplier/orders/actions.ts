@@ -5,7 +5,7 @@ import { requireActiveSupplier } from "@/lib/auth/current";
 import { writeAudit } from "@/lib/audit";
 import { parseAmount, parseSignedAmount } from "@/lib/catalog";
 import { correctBalance, decideCancelRequest, resolveProblem } from "@/lib/delivery";
-import { addForcedItem, assignCourier, makeReady, OrderError, removeForcedItem, supplierOrderAction } from "@/lib/orders";
+import { addForcedItem, assignCourier, makeReady, OrderError, removeForcedItem, sendForcedRequest, supplierOrderAction, withdrawForcedRequest } from "@/lib/orders";
 import { db } from "@/lib/db";
 import { ORDER_STATUS_LABEL, SUPPLIER_ACTION_NEEDS_REASON, type SupplierOrderAction } from "@/lib/order-core";
 import { formValues, success, type FormState } from "@/lib/forms";
@@ -69,7 +69,7 @@ export async function addForcedAction(_prev: FormState, formData: FormData): Pro
   }
   await writeAudit({ entity: "Order", entityId: orderId, action: "item.forced_add", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, changes: [{ field: "item", old: null, new: { unitId, qty } }] });
   revalidatePath("/supplier", "layout");
-  return success("Позиция добавлена и зарезервирована");
+  return success("Позиция добавлена и зарезервирована. Когда добавите всё, отправьте запрос магазину");
 }
 
 export async function removeForcedAction(formData: FormData) {
@@ -84,6 +84,22 @@ export async function removeForcedAction(formData: FormData) {
   }
   await writeAudit({ entity: "Order", entityId: orderId, action: "item.forced_remove", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, changes: [{ field: "item", old: itemId, new: null }] });
   revalidatePath("/supplier", "layout");
+}
+
+// Обязательная продажа: отправить магазину запрос на подтверждение или отозвать его
+export async function forcedRequestAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireActiveSupplier();
+  const orderId = String(formData.get("orderId") ?? "");
+  const withdraw = formData.get("op") === "withdraw";
+  try {
+    if (withdraw) await withdrawForcedRequest(ctx.supplier.id, orderId, roleTag(ctx.membership.role));
+    else await sendForcedRequest(ctx.supplier.id, orderId, roleTag(ctx.membership.role));
+  } catch (e) {
+    return fail(e, formData);
+  }
+  await writeAudit({ entity: "Order", entityId: orderId, action: withdraw ? "forced.withdraw" : "forced.request", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id });
+  revalidatePath("/supplier", "layout");
+  return success(withdraw ? "Запрос отозван. Можно изменить позиции" : "Запрос отправлен магазину. Заказ продолжится после его согласия");
 }
 
 export async function cancelRequestDecisionAction(_prev: FormState, formData: FormData): Promise<FormState> {

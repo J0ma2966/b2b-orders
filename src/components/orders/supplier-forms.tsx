@@ -6,8 +6,8 @@ import { Field, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
 import { initialFormState } from "@/lib/forms";
-import { SUPPLIER_ACTION_LABEL, SUPPLIER_ACTION_NEEDS_REASON, type SupplierOrderAction } from "@/lib/order-core";
-import { addForcedAction, assignCourierAction, cancelRequestDecisionAction, orderCorrectionAction, orderStatusAction, readyAndAssignAction, resolveProblemAction } from "@/app/supplier/orders/actions";
+import { SUPPLIER_ACTION_CONFIRM, SUPPLIER_ACTION_LABEL, SUPPLIER_ACTION_NEEDS_REASON, type SupplierOrderAction } from "@/lib/order-core";
+import { addForcedAction, assignCourierAction, forcedRequestAction, cancelRequestDecisionAction, orderCorrectionAction, orderStatusAction, readyAndAssignAction, resolveProblemAction } from "@/app/supplier/orders/actions";
 import { useT } from "@/lib/i18n/client";
 
 export function OrderStatusForm({ orderId, actions }: { orderId: string; actions: SupplierOrderAction[] }) {
@@ -25,7 +25,7 @@ export function OrderStatusForm({ orderId, actions }: { orderId: string; actions
         <ActionForm action={action} pending={pending} className="flex flex-wrap gap-2">
           <input type="hidden" name="orderId" value={orderId} />
           {forward.map((a) => (
-            <SubmitButton key={a} name="action" value={a} pendingText="…">{SUPPLIER_ACTION_LABEL[a]}</SubmitButton>
+            <SubmitButton key={a} name="action" value={a} pendingText="…" confirm={SUPPLIER_ACTION_CONFIRM[a]}>{SUPPLIER_ACTION_LABEL[a]}</SubmitButton>
           ))}
         </ActionForm>
       )}
@@ -46,7 +46,7 @@ export function OrderStatusForm({ orderId, actions }: { orderId: string; actions
             <Input name="reason" defaultValue={state.values?.reason} />
           </Field>
           <div className="flex gap-2">
-            <SubmitButton variant="danger" pendingText="…">{SUPPLIER_ACTION_LABEL[current]}</SubmitButton>
+            <SubmitButton variant="danger" pendingText="…" confirm={SUPPLIER_ACTION_CONFIRM[current]}>{SUPPLIER_ACTION_LABEL[current]}</SubmitButton>
             <button type="button" className="text-sm text-gray-600" onClick={() => setWithReason(null)}>{t("Не нужно")}</button>
           </div>
         </ActionForm>
@@ -77,7 +77,7 @@ export function ReadyAndAssignForm({ orderId, couriers, suggested }: { orderId: 
             ))}
           </Select>
         )}
-        <SubmitButton pendingText="…">{t("Готов и назначить доставщика")}</SubmitButton>
+        <SubmitButton pendingText="…" confirm="Заказ готов? Он уйдёт выбранному доставщику.">{t("Готов и назначить доставщика")}</SubmitButton>
       </div>
     </ActionForm>
   );
@@ -128,7 +128,28 @@ export function ForcedItemForm({ orderId, units }: { orderId: string; units: { i
       <Field label="Количество" name="qty" error={fe.qty}>
         <Input name="qty" inputMode="decimal" defaultValue={state.values?.qty} className="w-32" />
       </Field>
-      <SubmitButton variant="secondary" pendingText="Добавляю…">{t("Добавить как принудительную продажу")}</SubmitButton>
+      <SubmitButton variant="secondary" pendingText="Добавляю…">{t("Добавить как обязательную продажу")}</SubmitButton>
+    </ActionForm>
+  );
+}
+
+// Обязательная продажа: отправить добавленные позиции магазину на согласие или отозвать запрос
+export function ForcedRequestForm({ orderId, pending: waiting }: { orderId: string; pending: boolean }) {
+  const t = useT();
+  const [state, action, pending] = useActionState(forcedRequestAction, initialFormState);
+  return (
+    <ActionForm action={action} pending={pending} className="space-y-2">
+      <FormMessage state={state} />
+      <input type="hidden" name="orderId" value={orderId} />
+      {waiting ? (
+        <SubmitButton name="op" value="withdraw" variant="secondary" pendingText="…" confirm="Отозвать запрос? Магазин больше не увидит его, а вы сможете изменить позиции.">
+          {t("Отозвать запрос")}
+        </SubmitButton>
+      ) : (
+        <SubmitButton name="op" value="send" pendingText="Отправляю…" confirm="Отправить магазину запрос на обязательную продажу? Заказ продолжится только после его согласия, а если магазин откажется — отменится.">
+          {t("Отправить запрос магазину")}
+        </SubmitButton>
+      )}
     </ActionForm>
   );
 }
@@ -146,8 +167,8 @@ export function CancelRequestDecisionForm({ orderId, reason }: { orderId: string
         <Input name="comment" />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <SubmitButton name="decision" value="approve" variant="danger" pendingText="…">{t("Согласовать отмену")}</SubmitButton>
-        <SubmitButton name="decision" value="decline" variant="secondary" pendingText="…">{t("Отказать, доставлять")}</SubmitButton>
+        <SubmitButton name="decision" value="approve" variant="danger" pendingText="…" confirm="Согласовать отмену? Заказ будет отменён.">{t("Согласовать отмену")}</SubmitButton>
+        <SubmitButton name="decision" value="decline" variant="secondary" pendingText="…" confirm="Отказать в отмене? Доставка продолжится.">{t("Отказать, доставлять")}</SubmitButton>
       </div>
     </ActionForm>
   );
@@ -166,8 +187,8 @@ export function ResolveProblemForm({ orderId, note }: { orderId: string; note: s
         <Input name="comment" defaultValue={state.values?.comment} />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <SubmitButton name="resolution" value="continue" pendingText="…">{t("Продолжить доставку")}</SubmitButton>
-        <SubmitButton name="resolution" value="back_to_ready" variant="secondary" pendingText="…">{t("Вернуть на склад")}</SubmitButton>
+        <SubmitButton name="resolution" value="continue" pendingText="…" confirm="Продолжить доставку?">{t("Продолжить доставку")}</SubmitButton>
+        <SubmitButton name="resolution" value="back_to_ready" variant="secondary" pendingText="…" confirm="Вернуть заказ на склад? Он снова станет «Готов к доставке».">{t("Вернуть на склад")}</SubmitButton>
         <SubmitButton name="resolution" value="cancel" variant="danger" pendingText="…" confirm="Отменить заказ и освободить резерв?">{t("Отменить заказ")}</SubmitButton>
       </div>
     </ActionForm>

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/auth/current", () => ({ getAuth: async () => null }));
 
 import { db } from "@/lib/db";
-import { addForcedItem, addToCart, checkout, removeForcedItem } from "@/lib/orders";
+import { addForcedItem, addToCart, checkout, removeForcedItem, sendForcedRequest, withdrawForcedRequest } from "@/lib/orders";
 import { applyStock } from "@/lib/stock";
 import { shopBadges, supplierBadges, unreadBySection } from "@/lib/nav-badges";
 import { nextSku } from "@/lib/sku";
@@ -21,7 +21,7 @@ let extraId = "";
 let shopUserId = "";
 let shop: Awaited<ReturnType<typeof db.shop.create>>;
 
-describe.skipIf(!enabled)("счётчики разделов, принудительная продажа, артикул", () => {
+describe.skipIf(!enabled)("счётчики разделов, обязательная продажа, артикул", () => {
   beforeAll(async () => {
     const t = await db.territory.create({ data: { name: `Район бейджей ${tag}`, type: "DISTRICT" } });
     const supplier = await db.supplier.create({
@@ -47,7 +47,7 @@ describe.skipIf(!enabled)("счётчики разделов, принудите
     await db.$disconnect();
   });
 
-  it("поставщик добавил товар в заказ: магазин получает уведомление «изменён», счётчик «Заказы» растёт", async () => {
+  it("поставщик отправил запрос на обязательную продажу: магазин получает уведомление «изменён», счётчик «Заказы» растёт", async () => {
     await addToCart(shop, supplierId, unitId, 2);
     const r = await checkout(shop, supplierId, delivery);
     expect(r.placed).toBe(true);
@@ -57,20 +57,25 @@ describe.skipIf(!enabled)("счётчики разделов, принудите
     let badges = await shopBadges(shopUserId, shop.id, SHOP_NAV.map((i) => i.href), SHOP_MOBILE_NAV.map((i) => i.href));
     expect(badges.bottom["/shop/cart"]).toBe(0);
 
+    // Добавленная позиция — черновик поставщика: магазину пока ничего не приходит
     await addForcedItem(supplierId, orderId, extraId, 1, "SUPPLIER_ADMIN");
+    expect(await db.notification.count({ where: { userId: shopUserId, entityId: orderId } })).toBe(0);
+    await sendForcedRequest(supplierId, orderId, "SUPPLIER_ADMIN");
     const notes = await db.notification.findMany({ where: { userId: shopUserId, entityId: orderId } });
     expect(notes).toHaveLength(1);
     expect(notes[0].type).toBe(ORDER_CHANGED);
-    expect(notes[0].title).toContain("поставщик добавил товар");
+    expect(notes[0].title).toContain("подтвердите обязательную продажу");
     expect(notes[0].link).toBe(`/shop/orders/${orderId}`);
 
     badges = await shopBadges(shopUserId, shop.id, SHOP_NAV.map((i) => i.href), SHOP_MOBILE_NAV.map((i) => i.href));
     expect(badges.bottom["/shop/orders"]).toBe(1);
 
-    // Убрал позицию — ещё одно уведомление того же типа
+    // Пока запрос у магазина, позицию не убрать; отозвал запрос — ещё одно уведомление того же типа
     const item = await db.orderItem.findFirstOrThrow({ where: { orderId, kind: "FORCED" } });
-    await removeForcedItem(supplierId, item.id, "SUPPLIER_ADMIN");
+    await expect(removeForcedItem(supplierId, item.id, "SUPPLIER_ADMIN")).rejects.toThrow("Запрос уже у магазина");
+    await withdrawForcedRequest(supplierId, orderId, "SUPPLIER_ADMIN");
     expect(await db.notification.count({ where: { userId: shopUserId, entityId: orderId, type: ORDER_CHANGED } })).toBe(2);
+    await removeForcedItem(supplierId, item.id, "SUPPLIER_ADMIN");
 
     // Магазин открыл заказ — уведомления прочитаны, счётчик погас
     await db.notification.updateMany({ where: { userId: shopUserId, link: `/shop/orders/${orderId}` }, data: { readAt: new Date() } });

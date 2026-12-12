@@ -47,7 +47,7 @@ export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
 
 export const ITEM_KIND_LABEL: Record<OrderItemKind, string> = {
   REGULAR: "Обычная продажа",
-  FORCED: "Принудительная продажа",
+  FORCED: "Обязательная продажа",
   BONUS: "Бонус",
 };
 
@@ -86,6 +86,15 @@ export const SUPPLIER_ACTION_LABEL: Record<SupplierOrderAction, string> = {
   cancel: "Отменить заказ",
 };
 
+// Вопрос в окне подтверждения перед действием поставщика
+export const SUPPLIER_ACTION_CONFIRM: Record<SupplierOrderAction, string> = {
+  accept: "Принять заказ?",
+  assemble: "Начать сборку заказа?",
+  ready: "Заказ собран и готов к доставке?",
+  reject: "Отклонить заказ? Резерв снимется, магазин получит уведомление.",
+  cancel: "Отменить заказ? Резерв снимется, магазин получит уведомление.",
+};
+
 export const SUPPLIER_ACTION_NEEDS_REASON: SupplierOrderAction[] = ["reject", "cancel"];
 
 export function supplierOrderTransition(action: SupplierOrderAction, from: OrderStatus): OrderStatus | null {
@@ -107,13 +116,27 @@ export function canAssignCourier(status: OrderStatus) {
   return status === "READY" || status === "ASSIGNED";
 }
 
-// Принудительную продажу можно добавить до передачи доставщику (ТЗ п. 24).
-// Тип уведомления магазину: поставщик изменил состав заказа (принудительная продажа).
+// Обязательную продажу можно добавить до передачи доставщику (ТЗ п. 24).
+// Тип уведомления магазину: поставщик изменил состав заказа (обязательная продажа).
 // Пока уведомление не прочитано, на карточке заказа у магазина стоит метка «Изменён».
 export const ORDER_CHANGED = "order.changed";
 
 export function canEditForced(status: OrderStatus) {
   return ["PLACED", "ACCEPTED", "ASSEMBLING", "READY"].includes(status);
+}
+
+// Обязательная продажа — встречный запрос магазину. Позиции, на которые магазин ещё не согласился:
+// пока они есть, заказ не принимается, не собирается и не уходит доставщику.
+export function unconfirmedForced<T extends { kind: OrderItemKind; confirmedAt: Date | null }>(items: T[]) {
+  return items.filter((i) => i.kind === "FORCED" && !i.confirmedAt);
+}
+
+// Состояние обязательной продажи в заказе: none — нечего подтверждать, draft — поставщик добавил
+// позиции, но ещё не отправил запрос, pending — запрос у магазина
+export type ForcedState = "none" | "draft" | "pending";
+export function forcedState(order: { forcedRequestedAt: Date | null; items: { kind: OrderItemKind; confirmedAt: Date | null }[] }): ForcedState {
+  if (unconfirmedForced(order.items).length === 0) return "none";
+  return order.forcedRequestedAt ? "pending" : "draft";
 }
 
 // Дробное количество — только для весовых и объёмных единиц.
@@ -191,9 +214,17 @@ export function orderEventText(e: { type: string; fromStatus: OrderStatus | null
     case "courier.unassigned":
       return "Доставщик снят с заказа";
     case "item.forced_added":
-      return `Добавлена принудительная продажа: ${line()}`;
+      return `Добавлена обязательная продажа: ${line()}`;
     case "item.forced_removed":
-      return `Убрана принудительная продажа: ${line()}`;
+      return `Убрана обязательная продажа: ${line()}`;
+    case "forced.requested":
+      return "Поставщик отправил магазину запрос на обязательную продажу";
+    case "forced.withdrawn":
+      return "Поставщик отозвал запрос на обязательную продажу";
+    case "forced.accepted":
+      return "Магазин согласился на обязательную продажу";
+    case "forced.rejected":
+      return "Магазин отклонил обязательную продажу, заказ отменён";
     case "delivery.confirmed":
       return `Получение подтверждено по QR, получено ${d.received}`;
     case "delivery.problem":

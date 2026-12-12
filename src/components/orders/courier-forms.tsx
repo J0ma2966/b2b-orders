@@ -51,7 +51,7 @@ export function StartDeliveryForm({ orderId }: { orderId: string }) {
     <ActionForm action={action} pending={pending} className="space-y-2">
       <FormMessage state={state} />
       <input type="hidden" name="orderId" value={orderId} />
-      <SubmitButton className="min-h-14 w-full rounded-xl text-lg font-bold" pendingText="…">{t("🚚 Выехал к магазину")}</SubmitButton>
+      <SubmitButton className="min-h-14 w-full rounded-xl text-lg font-bold" pendingText="…" confirm="Выехали к магазину? Магазин получит уведомление.">{t("🚚 Выехал к магазину")}</SubmitButton>
     </ActionForm>
   );
 }
@@ -91,7 +91,7 @@ export function ProblemForm({ orderId, allowNotDelivered }: { orderId: string; a
       </Field>
       <PhotoInput name="photos" label="Фото" error={state.fieldErrors?.photos} hint="До 3 фото: закрытая дверь, вывеска" max={3} />
       <div className="flex flex-wrap gap-2">
-        <SubmitButton variant="secondary" name="kind" value="problem" pendingText="…">{t("Сообщить поставщику")}</SubmitButton>
+        <SubmitButton variant="secondary" name="kind" value="problem" pendingText="…" confirm="Сообщить поставщику о проблеме?">{t("Сообщить поставщику")}</SubmitButton>
         {allowNotDelivered && (
           <SubmitButton variant="danger" name="kind" value="not_delivered" pendingText="…" confirm="Отметить заказ как недоставленный? Товар вернётся на склад.">
             {t("Не доставлен")}
@@ -215,7 +215,7 @@ export function AcceptanceForm({ orderId, userId, title, items, balanceBefore, t
               <input type="hidden" name="itemId" value={i.id} />
               <div className="font-medium">
                 {i.name}
-                {i.kind !== "REGULAR" && <span className={cn("ml-1 rounded px-1.5 py-0.5 text-xs font-semibold", i.kind === "BONUS" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-700")}>{i.kind === "BONUS" ? t("бонус") : t("принудительная продажа")}</span>}
+                {i.kind !== "REGULAR" && <span className={cn("ml-1 rounded px-1.5 py-0.5 text-xs font-semibold", i.kind === "BONUS" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-700")}>{i.kind === "BONUS" ? t("бонус") : t("обязательная продажа")}</span>}
               </div>
               <div className="text-sm text-gray-500">{t("заказано {qty} {unit}", { qty: i.qty, unit: t(i.unitLabel) })}</div>
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -309,7 +309,7 @@ export function AcceptanceForm({ orderId, userId, title, items, balanceBefore, t
         {Number.isFinite(receivedNum) && receivedNum < minimum && <Alert tone="error">{t("Получено меньше, чем нужно: не хватает {sum}", { sum: t.money(Math.round((minimum - receivedNum) * 100) / 100) })}</Alert>}
         <FormMessage state={shown} />
       </div>
-      <SubmitButton className="min-h-14 w-full rounded-xl text-lg font-bold" pendingText="Подтверждаю…">{t("Подтвердить получение")}</SubmitButton>
+      <SubmitButton className="min-h-14 w-full rounded-xl text-lg font-bold" pendingText="Подтверждаю…" confirm="Подтвердить получение? Суммы и количество проверены?">{t("Подтвердить получение")}</SubmitButton>
     </ActionForm>
   );
 }

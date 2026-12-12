@@ -53,6 +53,10 @@ async function open(phone, home, mobile = true) {
       ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
       : { viewport: { width: 1360, height: 2400 }, deviceScaleFactor: 1 },
   );
+  // Окно «Вы точно…?» (своё, не window.confirm) — сценарий отвечает «Да» сам
+  await ctx.addInitScript(() => {
+    new MutationObserver(() => document.querySelector("[data-testid=confirm-yes]")?.click()).observe(document, { childList: true, subtree: true });
+  });
   await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
   const page = await ctx.newPage();
   await page.goto(`${BASE}/login`);

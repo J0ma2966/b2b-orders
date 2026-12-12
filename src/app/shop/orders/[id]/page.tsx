@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { Alert, Card, DefinitionList, PageHeader } from "@/components/ui";
 import QRCode from "qrcode";
 import { OrderFinance, OrderHistory, OrderItems, OrderStatusBadge } from "@/components/orders/order-view";
-import { CancelOrderForm, ConfirmReceiptQr, RepeatOrderForm, RequestCancelForm } from "@/components/orders/shop-forms";
+import { CancelOrderForm, ConfirmReceiptQr, ForcedDecisionForm, RepeatOrderForm, RequestCancelForm } from "@/components/orders/shop-forms";
 import { ForcedNotice } from "@/components/orders/order-notes";
+import { ShopMoneyNote } from "@/components/orders/shop-money";
 import { db } from "@/lib/db";
 import { requireShop } from "@/lib/auth/current";
 import { getT } from "@/lib/i18n/server";
 import { formatPhone } from "@/lib/phone";
-import { CLOSED, ORDER_CHANGED, PAYMENT_LABEL, RECEIVED, shopCanCancel, shopCanRequestCancel } from "@/lib/order-core";
+import { CLOSED, forcedState, ORDER_CHANGED, PAYMENT_LABEL, RECEIVED, shopCanCancel, shopCanRequestCancel } from "@/lib/order-core";
 import { FlashToast } from "@/components/ui/toast";
 import { orderEvents } from "@/lib/orders";
 import { isTracked, OrderTracker } from "@/components/shop/order-tracker";
@@ -35,8 +36,9 @@ export default async function ShopOrderPage({ params, searchParams }: PageProps<
   const placedEvent = events.find((e) => e.fromStatus === "DRAFT");
   const qr = order.status === "IN_TRANSIT" && order.qrToken && !order.qrUsedAt ? await QRCode.toDataURL(`B2B-ORDER:${order.qrToken}`, { width: 512, margin: 1 }) : null;
   const owner = ctx.membership.role === "OWNER";
+  const forced = CLOSED.includes(order.status) ? "none" : forcedState(order);
   // Общий долг перед поставщиком сотруднику не показываем (М6)
-  const account = owner && RECEIVED.includes(order.status) ? await db.shopAccount.findUnique({ where: { shopId_supplierId: { shopId: order.shopId, supplierId: order.supplierId } } }) : null;
+  const account = owner ? await db.shopAccount.findUnique({ where: { shopId_supplierId: { shopId: order.shopId, supplierId: order.supplierId } } }) : null;
   return (
     <>
       <PageHeader
@@ -69,7 +71,11 @@ export default async function ShopOrderPage({ params, searchParams }: PageProps<
         )}
         {sp.placed && <Alert tone="success">{t("Заказ оформлен, товар зарезервирован. Поставщик получил уведомление.")}</Alert>}
         {sp.placed && placedEvent?.comment && <Alert tone="warning">{placedEvent.comment}</Alert>}
-        <ForcedNotice items={order.items} viewer="shop" />
+        <ForcedNotice items={order.items} viewer="shop" state={forced} requestedAt={order.forcedRequestedAt} className={forced === "pending" ? "ring-2 ring-amber-400" : undefined}>
+          {forced === "pending" &&
+            (owner ? <ForcedDecisionForm orderId={order.id} /> : <p className="text-sm text-gray-600">{t("Ответить может владелец магазина.")}</p>)}
+        </ForcedNotice>
+        {account && !CLOSED.includes(order.status) && <ShopMoneyNote balance={Number(account.balance)} viewer="shop" />}
         {order.cancelReason && (
           <Alert tone="error">
             {t(order.cancelledBy === "SHOP" ? "Вы отменили заказ {date}. Причина: {reason}" : order.cancelledBy === "PLATFORM" ? "Заказ отменён автоматически {date}. Причина: {reason}" : "Поставщик отменил заказ {date}. Причина: {reason}", { date: t.dateTime(order.cancelledAt), reason: order.cancelReason })}
@@ -98,7 +104,7 @@ export default async function ShopOrderPage({ params, searchParams }: PageProps<
         <div className="grid gap-4 lg:grid-cols-5">
           <div className="space-y-4 lg:col-span-3">
             <OrderItems items={order.items} total={order.total} />
-            <OrderFinance o={order} currentBalance={account ? Number(account.balance) : undefined} />
+            <OrderFinance o={order} currentBalance={account && RECEIVED.includes(order.status) ? Number(account.balance) : undefined} />
             <Card>
               <h2 className="mb-3 font-semibold">{t("История")}</h2>
               <OrderHistory events={events} />

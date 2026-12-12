@@ -39,6 +39,10 @@ async function open(width, height, mobile) {
     hasTouch: mobile,
     ...(mobile ? { userAgent: "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36" } : {}),
   });
+  // Окно «Вы точно…?» (своё, не window.confirm) — сценарий отвечает «Да» сам
+  await ctx.addInitScript(() => {
+    new MutationObserver(() => document.querySelector("[data-testid=confirm-yes]")?.click()).observe(document, { childList: true, subtree: true });
+  });
   await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
   const page = await ctx.newPage();
   await page.goto(`${BASE}/login`);

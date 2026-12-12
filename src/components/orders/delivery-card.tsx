@@ -6,6 +6,7 @@ import { formatPhone } from "@/lib/phone";
 import { ITEM_KIND_LABEL } from "@/lib/order-core";
 import { OrderStatusBadge } from "./order-view";
 import { OrderComment, OrderFlags } from "./order-notes";
+import { ShopMoneyNote } from "./shop-money";
 import type { OrderItemKind, OrderStatus } from "@/generated/prisma/enums";
 import { getT } from "@/lib/i18n/server";
 
@@ -69,7 +70,8 @@ export async function ActionTiles({ phone, lat, lng, open }: { phone: string | n
 }
 
 // Главная карточка: доставка, которой доставщик занят сейчас
-export async function DeliveryHero({ o, replacements = 0 }: { o: Delivery; replacements?: number }) {
+// balance — счёт магазина у поставщика: меньше нуля — у поставщика деньги магазина
+export async function DeliveryHero({ o, replacements = 0, balance = 0 }: { o: Delivery; replacements?: number; balance?: number }) {
   const t = await getT();
   const count = o.items.length;
   return (
@@ -86,6 +88,7 @@ export async function DeliveryHero({ o, replacements = 0 }: { o: Delivery; repla
           {o.contactPhone && `, ${formatPhone(o.contactPhone)}`}
         </p>
       )}
+      <ShopMoneyNote balance={balance} viewer="courier" className="mt-3" />
       <OrderComment text={o.comment} className="mt-3" />
       {o.items.some((i) => i.kind === "FORCED") && <OrderFlags forced className="mt-3" />}
       {replacements > 0 && <p className="mt-2 text-sm font-medium text-yellow-700">{t("🔁 Замен для этого магазина: {n}", { n: replacements })}</p>}
@@ -105,7 +108,9 @@ export async function DeliveryHero({ o, replacements = 0 }: { o: Delivery; repla
 // Строка очереди: следующие доставки, история
 export async function DeliveryRow({
   o,
+  balance = 0,
 }: {
+  balance?: number;
   o: Pick<Delivery, "id" | "number" | "status" | "deliveryAddress" | "deliveryDate" | "total" | "shop"> & { comment?: string | null; items?: { kind: OrderItemKind }[] };
 }) {
   const t = await getT();
@@ -119,6 +124,7 @@ export async function DeliveryRow({
         <div className="truncate text-sm text-gray-500">{o.deliveryAddress}</div>
         {o.deliveryDate && <div className="mt-0.5 text-xs text-gray-500">📅 {t.date(o.deliveryDate)}</div>}
         <OrderFlags comment={o.comment} forced={o.items?.some((i) => i.kind === "FORCED")} />
+        <ShopMoneyNote balance={balance} viewer="courier" compact className="mt-1" />
       </div>
       <div className="shrink-0 text-right">
         <div className="font-bold tabular-nums">{t.money(o.total)}</div>

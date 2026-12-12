@@ -32,7 +32,7 @@ export function HandoverForm({ courierId, onHand }: { courierId: string; onHand:
           {diff > 0 ? t("Расхождение: не хватает {sum}", { sum: t.money(diff) }) : t("Расхождение: сдано больше на {sum}", { sum: t.money(-diff) })}
         </p>
       )}
-      <SubmitButton pendingText="…">{t("Принял наличные")}</SubmitButton>
+      <SubmitButton pendingText="…" confirm="Подтвердить, что наличные от доставщика получены?">{t("Принял наличные")}</SubmitButton>
     </ActionForm>
   );
 }
