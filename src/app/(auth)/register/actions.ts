@@ -20,6 +20,8 @@ import {
   createShopWithOwner,
   createSupplierWithOwner,
   phoneConfirmationRequired,
+  ORG_LIMIT_ERROR,
+  orgRegistrationLimited,
   registrationRateLimited,
   RegistrationError,
   type NewAccount,
@@ -56,6 +58,7 @@ async function resolveAccount(formData: FormData) {
   const auth = await getAuth();
   if (auth) {
     if (auth.isImpersonating) return { error: { error: "Недоступно в режиме «от имени»" } as FormState };
+    if (await orgRegistrationLimited(auth.user.id)) return { error: { error: ORG_LIMIT_ERROR, values: formValues(formData) } as FormState };
     return { userId: auth.user.id, existing: true as const };
   }
   const parsed = parseForm(accountSchema, formData);

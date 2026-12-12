@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { nextSku } from "@/lib/sku";
-import { PRODUCT_PHOTO_BYTES } from "@/lib/image-compress";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { diffFields, writeAudit } from "@/lib/audit";
 import { applyStock, StockError } from "@/lib/stock";
@@ -14,7 +13,7 @@ import { OrderError } from "@/lib/orders";
 import { changeUnitPrice } from "@/lib/pricing";
 import { isSuspiciousDrop } from "@/lib/stock-core";
 import { validQty } from "@/lib/order-core";
-import { realFiles, saveImage, UploadError } from "@/lib/storage";
+import { realFiles, saveProductPhoto, UploadError } from "@/lib/storage";
 import { parseAmount, parseAttributes, parseSignedAmount, UNIT_KINDS } from "@/lib/catalog";
 import { formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
 import type { UnitKind } from "@/generated/prisma/enums";
@@ -34,7 +33,7 @@ async function loadOwnProduct(productId: string) {
 
 async function savePhotos(formData: FormData) {
   const paths: string[] = [];
-  for (const f of realFiles(formData, "photos", MAX_PHOTOS)) paths.push(await saveImage(f, "products", PRODUCT_PHOTO_BYTES));
+  for (const f of realFiles(formData, "photos", MAX_PHOTOS)) paths.push(await saveProductPhoto(f));
   return paths;
 }
 

@@ -92,9 +92,10 @@ export function parseBearer(header: string | null) {
 
 // Сессия текущего запроса: cookie сайта или токен мобильного API (Authorization: Bearer).
 // Благодаря второму общий код (журнал остатков, аудит, события заказа) в обработчиках
-// /api/v1 сам знает, кто действует.
+// /api/v1 сам знает, кто действует. Токен из заголовка важнее cookie: API проверяет права по
+// токену, и журнал должен записать того же человека, даже если клиент прислал и чужую cookie.
 export async function readSession() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? parseBearer((await headers()).get("authorization"));
+  const token = parseBearer((await headers()).get("authorization")) ?? (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return findSessionByToken(token);
 }
