@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
-import { hashPassword, MIN_PASSWORD_LENGTH, verifyPassword } from "@/lib/auth/password";
+import { hashPassword, MIN_PASSWORD_LENGTH, verifyLoginPassword, verifyPassword } from "@/lib/auth/password";
 import { canResetWithoutCurrent, createSession, destroySession, requestMeta } from "@/lib/auth/session";
 import { homePathFor, requireAuth } from "@/lib/auth/current";
 import { syncLocaleOnLogin } from "@/lib/i18n/server";
@@ -29,7 +29,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   if (!attemptId) return { error: "Слишком много неудачных попыток. Попробуйте через 15 минут.", values };
 
   const user = await db.user.findUnique({ where: { phone } });
-  const ok = user ? await verifyPassword(parsed.data.password, user.passwordHash) : false;
+  const ok = await verifyLoginPassword(parsed.data.password, user);
   await finishLoginAttempt(attemptId, ok && user?.status === "ACTIVE");
   if (!user || !ok) return { error: "Неверный телефон или пароль", values };
   if (user.status !== "ACTIVE") return { error: "Учётная запись заблокирована. Обратитесь к администратору.", values };

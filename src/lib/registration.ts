@@ -28,6 +28,17 @@ const REGISTRATIONS_PER_HOUR = 10;
 // Защита от массовой регистрации ботами: не больше 10 новых учётных записей в час с одного адреса.
 // Локальные адреса не ограничиваем: это проверка в своей сети или прокси без X-Forwarded-For —
 // тогда у всех один адрес, и лимит закрыл бы регистрацию для всех.
+// Вошедший пользователь добавляет ещё одну организацию (магазин или заявку поставщика): у этой
+// ветки нет кода подтверждения, поэтому без лимита любой сотрудник мог создавать сотни
+// организаций с фото по 10 МБ подряд и заполнить диск сервера.
+const ORGS_PER_DAY = 5;
+export const ORG_LIMIT_ERROR = "Слишком много новых организаций за сутки. Попробуйте завтра.";
+
+export async function orgRegistrationLimited(userId: string) {
+  const recent = await db.auditLog.count({ where: { action: "register", actorUserId: userId, createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } } });
+  return recent >= ORGS_PER_DAY;
+}
+
 export async function registrationRateLimited(ip: string | null) {
   if (!ip || isLocalNetworkHost(ip.replace(/^::ffff:/, ""))) return false;
   const recent = await db.auditLog.count({ where: { action: "register", ip, createdAt: { gte: new Date(Date.now() - 3600_000) } } });

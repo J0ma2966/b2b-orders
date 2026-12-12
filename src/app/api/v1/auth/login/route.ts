@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
-import { verifyPassword } from "@/lib/auth/password";
+import { verifyLoginPassword } from "@/lib/auth/password";
 import { issueSession } from "@/lib/auth/session";
 import { finishLoginAttempt, reserveLoginAttempt } from "@/lib/auth/login-attempts";
 import { ApiError, api, json, readBody, requestMetaOf } from "@/lib/api/http";
@@ -25,7 +25,7 @@ export const POST = api(async (req) => {
   if (!attemptId) throw new ApiError(429, "too_many_attempts", "Слишком много неудачных попыток. Попробуйте через 15 минут.");
 
   const user = await db.user.findUnique({ where: { phone } });
-  const ok = user ? await verifyPassword(body.password, user.passwordHash) : false;
+  const ok = await verifyLoginPassword(body.password, user);
   await finishLoginAttempt(attemptId, ok && user?.status === "ACTIVE");
   if (!user || !ok) throw new ApiError(401, "invalid_credentials", "Неверный телефон или пароль");
   if (user.status !== "ACTIVE") throw new ApiError(403, "account_blocked", "Учётная запись заблокирована. Обратитесь к администратору.");
