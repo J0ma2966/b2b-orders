@@ -730,7 +730,7 @@ export async function sendForcedRequest(supplierId: string, orderId: string, act
     await addEvent(tx, order.id, { type: "forced.requested", actorRole, data: { items: items.length } }, actor);
     await notifyShop(
       order.shopId,
-      { ...shopNote(order, "подтвердите обязательную продажу", `${forcedLines(items)}\nСумма заказа ${formatMoney(order.total)}`), type: ORDER_CHANGED },
+      { ...shopNote(order, "подтвердите обязательную продажу", [forcedLines(items), `Сумма заказа ${formatMoney(order.total)}`].join("\n")), type: ORDER_CHANGED },
       tx,
     );
   });
