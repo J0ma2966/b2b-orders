@@ -67,7 +67,7 @@ export function ProductFields({
           {t("Можно заменить по заявке")}
         </label>
       </div>
-      <PhotoInput name="photos" label="Фотографии" error={e.photos} hint="До 8 фото, JPG/PNG/WEBP. Большие фото сжимаются до 1 МБ автоматически" max={8} compressTo={PRODUCT_PHOTO_BYTES} />
+      <PhotoInput name="photos" label="Фотографии" error={e.photos} hint="До 8 фото. Подойдёт любое фото с телефона — оно само уменьшится до 100 КБ без потери чёткости" max={8} compressTo={PRODUCT_PHOTO_BYTES} />
     </div>
   );
 }

@@ -1941,7 +1941,7 @@ const uz: Record<string, string> = {
   "Убрано из корзины: {0}": "Savatdan olib tashlandi: {0}",
   "Выберите товары для оформления": "Rasmiylashtirish uchun mahsulotlarni tanlang",
   "Присвоится автоматически": "Avtomatik beriladi",
-  "До 8 фото, JPG/PNG/WEBP. Большие фото сжимаются до 1 МБ автоматически": "8 tagacha foto, JPG/PNG/WEBP. Katta fotolar avtomatik 1 MB gacha siqiladi",
+  "До 8 фото. Подойдёт любое фото с телефона — оно само уменьшится до 100 КБ без потери чёткости": "8 tagacha foto. Telefondagi istalgan foto boʻladi — u tiniqligini yoʻqotmasdan oʻzi 100 KB gacha kichraytiriladi",
   "— обязательные поля": "— toʻldirilishi shart boʻlgan maydonlar",
   "принудительная продажа": "majburiy sotuv",
   "Получено меньше, чем нужно: не хватает {sum}": "Kerakligidan kam olindi: {sum} yetmayapti",

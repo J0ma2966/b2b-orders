@@ -5,8 +5,7 @@ import { db } from "@/lib/db";
 import type { T } from "@/lib/i18n/core";
 import { UNIT_KINDS, unitName } from "@/lib/catalog";
 import { allowsFraction, validQty } from "@/lib/order-core";
-import { PRODUCT_PHOTO_BYTES } from "@/lib/image-compress";
-import { saveImage, UploadError } from "@/lib/storage";
+import { saveProductPhoto, UploadError } from "@/lib/storage";
 import { fileUrl } from "@/lib/storage-url";
 import { MOVEMENT_LABEL } from "@/lib/stock-core";
 import type { SupplierAuth } from "./auth";
@@ -228,7 +227,7 @@ export async function readProductBody<S extends z.ZodType>(req: Request, schema:
 
 export async function savePhotos(photos: File[]) {
   const paths: string[] = [];
-  for (const f of photos) paths.push(await saveImage(f, "products", PRODUCT_PHOTO_BYTES));
+  for (const f of photos) paths.push(await saveProductPhoto(f));
   return paths;
 }
 
