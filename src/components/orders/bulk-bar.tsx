@@ -31,8 +31,8 @@ export function BulkBar({ couriers }: { couriers: { id: string; name: string }[]
           <input type="checkbox" className="size-4" onChange={(e) => boxes().forEach((b) => (b.checked = e.target.checked))} />
           {t("Все")}
         </label>
-        <SubmitButton name="op" value="accept" variant="secondary" pendingText="…">{t("Принять")}</SubmitButton>
-        <SubmitButton name="op" value="ready" variant="secondary" pendingText="…">{t("Готово")}</SubmitButton>
+        <SubmitButton name="op" value="accept" variant="secondary" pendingText="…" confirm="Принять выбранные заказы?">{t("Принять")}</SubmitButton>
+        <SubmitButton name="op" value="ready" variant="secondary" pendingText="…" confirm="Отметить выбранные заказы готовыми к доставке?">{t("Готово")}</SubmitButton>
         {couriers.length > 0 && (
           <span className="flex items-center gap-1">
             <Select name="courierId" defaultValue="" className="min-h-0 w-auto py-1.5" aria-label={t("Доставщик")}>
@@ -41,7 +41,7 @@ export function BulkBar({ couriers }: { couriers: { id: string; name: string }[]
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </Select>
-            <SubmitButton name="op" value="assign" variant="secondary" pendingText="…">{t("Назначить")}</SubmitButton>
+            <SubmitButton name="op" value="assign" variant="secondary" pendingText="…" confirm="Назначить доставщика на выбранные заказы?">{t("Назначить")}</SubmitButton>
           </span>
         )}
         <button type="button" className="px-2 text-brand-600" onClick={() => open("/documents/supplier/shipping")}>{t("Печать накладных")}</button>

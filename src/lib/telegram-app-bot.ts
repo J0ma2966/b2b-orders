@@ -106,14 +106,27 @@ export async function handleAppBotUpdate(update: TgUpdate) {
 }
 
 // Уведомление в чат бота программы. Чат остановлен/удалён — отвязываем, остальным не мешает.
+// true — сообщение доставлено.
 export async function sendAppBotMessage(chatId: string, payload: Record<string, unknown>) {
   try {
     await appBotCall("sendMessage", { chat_id: chatId, ...payload });
+    return true;
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.warn("[telegram-app]", message);
     if (chatIsGone(message)) await db.user.updateMany({ where: { telegramAppChatId: chatId }, data: { telegramAppChatId: null } }).catch(() => null);
+    return false;
   }
+}
+
+// Подключить чат бота программы к пользователю без сообщений в чат (один чат — один пользователь).
+// Нужен, когда известно, что человек уже открыл бота: уведомление дошло до его чата или он открыл
+// сайт кнопкой этого бота (подпись Telegram проверена).
+export async function attachAppChat(userId: string, chatId: string) {
+  await db.$transaction([
+    db.user.updateMany({ where: { telegramAppChatId: chatId, NOT: { id: userId } }, data: { telegramAppChatId: null } }),
+    db.user.update({ where: { id: userId }, data: { telegramAppChatId: chatId } }),
+  ]);
 }
 
 // Файл в чат бота программы (sendDocument). Нужен сайту внутри Telegram: встроенное окно

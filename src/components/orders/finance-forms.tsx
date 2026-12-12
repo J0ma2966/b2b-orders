@@ -111,7 +111,7 @@ export function DebtPaymentForm({ shopId, today, balance, overdueAmount = 0 }: {
           <Input name="comment" defaultValue={state.values?.comment} />
         </Field>
       </div>
-      <SubmitButton className="w-full py-3.5 text-[15px]">{t("Подтвердить оплату")}</SubmitButton>
+      <SubmitButton className="w-full py-3.5 text-[15px]" confirm="Записать оплату? Долг магазина изменится.">{t("Подтвердить оплату")}</SubmitButton>
     </ActionForm>
   );
 }

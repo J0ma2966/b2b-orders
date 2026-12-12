@@ -14,6 +14,7 @@ import {
   actorRoleText,
   allowsFraction,
   CLOSED,
+  forcedState,
   isoWeekday,
   tashkentDay,
   lineTotal,
@@ -420,6 +421,12 @@ export async function orderView(ctx: ShopAuth, orderId: string, t: T) {
     cancelRequestReason: order.cancelRequestReason,
     problemReason: order.problemReason,
     problemNote: order.problemNote,
+    // Обязательная продажа: none — нечего подтверждать, draft — поставщик ещё не отправил запрос,
+    // pending — запрос ждёт ответа магазина (POST …/forced, decision accept | reject)
+    forcedState: CLOSED.includes(order.status) ? "none" : forcedState(order),
+    forcedRequestedAt: iso(order.forcedRequestedAt),
+    // Сколько денег магазина у поставщика (переплата, предоплата) — только владельцу
+    prepaid: ctx.isOwner ? await shopPrepaid(order.shopId, order.supplierId) : null,
     // Содержимое QR, который магазин показывает доставщику при получении (пока заказ в пути)
     qrPayload: order.status === "IN_TRANSIT" && order.qrToken && !order.qrUsedAt ? `B2B-ORDER:${order.qrToken}` : null,
     items: order.items.map((i) => ({
@@ -435,6 +442,8 @@ export async function orderView(ctx: ShopAuth, orderId: string, t: T) {
       deliveredQty: numOrNull(i.deliveredQty),
       acceptedQty: numOrNull(i.acceptedQty),
       promotion: i.bonusPromotion?.name ?? null,
+      // Для FORCED: магазин согласился (null — ещё нет)
+      confirmedAt: iso(i.confirmedAt),
     })),
     // Итог приёмки и оплаты — после получения заказа
     receipt: received
@@ -462,8 +471,15 @@ export async function orderView(ctx: ShopAuth, orderId: string, t: T) {
       cancel: ctx.isOwner && shopCanCancel(order.status),
       requestCancel: ctx.isOwner && shopCanRequestCancel(order.status),
       repeat: true,
+      forcedDecision: ctx.isOwner && !CLOSED.includes(order.status) && forcedState(order) === "pending",
     },
   };
+}
+
+// Деньги магазина у поставщика: >0 — сколько; 0 — нет (долг или ровно)
+export async function shopPrepaid(shopId: string, supplierId: string) {
+  const a = await db.shopAccount.findUnique({ where: { shopId_supplierId: { shopId, supplierId } }, select: { balance: true } });
+  return a ? Math.max(0, -num(a.balance)) : 0;
 }
 
 // ───────────── Долги ─────────────

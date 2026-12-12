@@ -44,12 +44,13 @@ const SYSTEM = { userId: null, onBehalfOfUserId: null };
 const HOUR = 3_600_000;
 const ago = (now: Date, hours: number) => new Date(now.getTime() - hours * HOUR);
 
-// Л2: заказ без ответа поставщика — напоминание, затем автоотмена с освобождением резерва
+// Л2: заказ без ответа поставщика — напоминание, затем автоотмена с освобождением резерва.
+// Заказ, по которому поставщик отправил магазину запрос на обязательную продажу, ждёт магазин.
 async function stalePlaced(now: Date, s: JobSettings) {
   let reminded = 0;
   let cancelled = 0;
   if (s.placedRemindHours > 0) {
-    const rows = await db.order.findMany({ where: { status: "PLACED", staleRemindedAt: null, placedAt: { lt: ago(now, s.placedRemindHours) } }, take: 200 });
+    const rows = await db.order.findMany({ where: { status: "PLACED", staleRemindedAt: null, forcedRequestedAt: null, placedAt: { lt: ago(now, s.placedRemindHours) } }, take: 200 });
     for (const o of rows) {
       const { count } = await db.order.updateMany({ where: { id: o.id, status: "PLACED", staleRemindedAt: null }, data: { staleRemindedAt: now } });
       if (count === 0) continue;
@@ -60,7 +61,7 @@ async function stalePlaced(now: Date, s: JobSettings) {
     }
   }
   if (s.placedAutoCancelHours > 0) {
-    const rows = await db.order.findMany({ where: { status: "PLACED", placedAt: { lt: ago(now, s.placedAutoCancelHours) } }, select: { id: true }, take: 200 });
+    const rows = await db.order.findMany({ where: { status: "PLACED", forcedRequestedAt: null, placedAt: { lt: ago(now, s.placedAutoCancelHours) } }, select: { id: true }, take: 200 });
     for (const { id } of rows) if (await autoCancel(id, "PLACED", `Поставщик не ответил за ${s.placedAutoCancelHours} ч`)) cancelled++;
   }
   return { reminded, cancelled };
@@ -90,6 +91,8 @@ async function autoCancel(orderId: string, expected: "PLACED" | "DELIVERY_PROBLE
   return db.$transaction(async (tx) => {
     const order = await lockOrder(tx, orderId);
     if (order.status !== expected) return false;
+    // Поставщик ответил встречным запросом (обязательная продажа) — ждём магазин, не отменяем
+    if (expected === "PLACED" && order.forcedRequestedAt) return false;
     await releaseAll(tx, order, SYSTEM, "Автоотмена");
     await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED_BY_SUPPLIER", cancelledAt: new Date(), cancelledBy: "PLATFORM", cancelReason: reason, qrToken: null } });
     await addEvent(tx, order.id, { type: "status.auto_cancel", from: order.status, to: "CANCELLED_BY_SUPPLIER", comment: reason, actorRole: "SYSTEM" }, SYSTEM);

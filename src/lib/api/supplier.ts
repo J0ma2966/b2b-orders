@@ -12,6 +12,7 @@ import {
   canAssignCourier,
   canEditForced,
   CLOSED,
+  forcedState,
   lineTotal,
   ORDER_STATUS_LABEL,
   orderEventText,
@@ -148,8 +149,22 @@ export async function orderView(ctx: SupplierAuth, orderId: string, t: T) {
     assignable ? suggestedCourier(supplierId, order.shop.territoryId, order.deliveryDate) : null,
     db.shopAccount.findUnique({ where: { shopId_supplierId: { shopId: order.shopId, supplierId } } }),
   ]);
+  const summary = orderSummary(order, t, ctx.supplier.skipAssembly);
+  const forced = open ? forcedState(order) : "none";
+  // Обязательная продажа не согласована — заказ дальше не идёт, позиции меняются только до отправки запроса
+  const held = forced !== "none";
   return {
-    ...orderSummary(order, t, ctx.supplier.skipAssembly),
+    ...summary,
+    can: {
+      ...summary.can,
+      accept: summary.can.accept && !held,
+      assemble: summary.can.assemble && !held,
+      ready: summary.can.ready && !held,
+      assignCourier: summary.can.assignCourier && !held,
+      editForced: summary.can.editForced && forced !== "pending",
+      sendForcedRequest: canEditForced(order.status) && forced === "draft",
+      withdrawForcedRequest: forced === "pending",
+    },
     // Ставка комиссии платформы на момент оформления, %; null — не начислялась
     commissionRate: numOrNull(order.commissionRate),
     deliveryAddress: order.deliveryAddress,
@@ -172,6 +187,10 @@ export async function orderView(ctx: SupplierAuth, orderId: string, t: T) {
     problemReason: order.problemReason,
     problemNote: order.problemNote,
     problemPhotos: order.problemPhotoPaths.map((p) => fileUrl(p)!),
+    // Обязательная продажа: none — нечего подтверждать, draft — позиции добавлены, запрос не отправлен
+    // (POST …/forced-request), pending — ждём ответа магазина. Пока не none, заказ дальше не идёт.
+    forcedState: forced,
+    forcedRequestedAt: iso(order.forcedRequestedAt),
     items: order.items.map((i) => ({
       id: i.id,
       unitId: i.productUnitId,
@@ -185,6 +204,8 @@ export async function orderView(ctx: SupplierAuth, orderId: string, t: T) {
       deliveredQty: numOrNull(i.deliveredQty),
       acceptedQty: numOrNull(i.acceptedQty),
       promotion: i.bonusPromotion?.name ?? null,
+      // Для FORCED: магазин согласился (null — ещё нет)
+      confirmedAt: iso(i.confirmedAt),
     })),
     // Деньги магазина у этого поставщика и сколько нужно получить при доставке
     payment: {

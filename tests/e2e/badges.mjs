@@ -94,11 +94,16 @@ await unitSelect.waitFor();
 const firstUnit = await unitSelect.locator("option").nth(1).getAttribute("value");
 await unitSelect.selectOption(firstUnit);
 await sup.locator('input[name="qty"]').last().fill("1");
-await sup.getByRole("button", { name: L("Добавить как принудительную продажу", "Majburiy sotuv sifatida qoʻshish") }).click();
+await sup.getByRole("button", { name: L("Добавить как обязательную продажу", "Majburiy sotuv sifatida qoʻshish") }).click();
 // Ждём, пока позиция появится в заказе
 for (let i = 0; i < 50 && sql(`SELECT count(*) FROM "OrderItem" WHERE "orderId" = '${orderId}' AND kind = 'FORCED'`) === "0"; i++) await sup.waitForTimeout(200);
 assert.notEqual(sql(`SELECT count(*) FROM "OrderItem" WHERE "orderId" = '${orderId}' AND kind = 'FORCED'`), "0", "принудительная позиция не добавилась");
 log("поставщик добавил товар в заказ");
+// Запрос магазину (окно «Вы точно…?» — «Да»)
+await sup.getByRole("button", { name: L("Отправить запрос магазину", "Doʻkonga soʻrov yuborish") }).click();
+await sup.getByTestId("confirm-yes").click();
+for (let i = 0; i < 50 && sql(`SELECT count(*) FROM "Order" WHERE id = '${orderId}' AND "forcedRequestedAt" IS NOT NULL`) === "0"; i++) await sup.waitForTimeout(200);
+log("запрос на обязательную продажу отправлен");
 
 // 3. Магазин: счётчик «Заказы», метка «Изменён» на карточке, после открытия заказа гаснут
 await shop.goto(`${BASE}/shop/orders`);

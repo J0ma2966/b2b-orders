@@ -63,8 +63,8 @@ export function DecideReplacementForm({ id }: { id: string }) {
         <Input name="comment" defaultValue={state.values?.comment} />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <SubmitButton name="decision" value="approve" pendingText="…">{t("Согласовать и зарезервировать")}</SubmitButton>
-        <SubmitButton name="decision" value="reject" variant="danger" pendingText="…">{t("Отклонить")}</SubmitButton>
+        <SubmitButton name="decision" value="approve" pendingText="…" confirm="Согласовать замену? Новый товар зарезервируется.">{t("Согласовать и зарезервировать")}</SubmitButton>
+        <SubmitButton name="decision" value="reject" variant="danger" pendingText="…" confirm="Отклонить заявку на замену?">{t("Отклонить")}</SubmitButton>
       </div>
     </ActionForm>
   );

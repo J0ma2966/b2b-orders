@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/auth/current", () => ({ getAuth: async () => null }));
 
 import { db } from "@/lib/db";
-import { addForcedItem, addToCart, cancelByShop, checkout, OrderError, removeOneFromCart, supplierOrderAction } from "@/lib/orders";
+import { addForcedItem, addToCart, cancelByShop, checkout, decideForcedRequest, OrderError, removeOneFromCart, sendForcedRequest, supplierOrderAction } from "@/lib/orders";
 import { cartQtyByUnit } from "@/lib/shop-catalog";
 import { applyStock } from "@/lib/stock";
 
@@ -129,19 +129,49 @@ describe.skipIf(!enabled)("заказы: оформление, резерв, б�
     expect(await unitAvail(giftId)).toEqual({ physical: 1, reserved: 1 });
   });
 
-  it("принудительная продажа невозможна без остатка и резервируется при наличии", async () => {
+  it("обязательная продажа невозможна без остатка и резервируется при наличии", async () => {
     const order = await db.order.findFirstOrThrow({ where: { supplierId, status: "PLACED" }, orderBy: { placedAt: "desc" } });
     await expect(addForcedItem(supplierId, order.id, snackId, 3, "SUPPLIER_ADMIN")).rejects.toBeInstanceOf(OrderError);
     await addForcedItem(supplierId, order.id, snackId, 1, "SUPPLIER_ADMIN");
     const after = await db.order.findUniqueOrThrow({ where: { id: order.id } });
     expect(Number(after.total)).toBe(30000 + 9000);
     expect(await unitAvail(snackId)).toEqual({ physical: 2, reserved: 1 });
-    // Отмена поставщиком освобождает всё, включая бонус и принудительную позицию
+    // Пока магазин не согласился, заказ не принимается
+    await expect(supplierOrderAction(supplierId, order.id, "accept", null, "SUPPLIER_ADMIN")).rejects.toThrow("отправьте магазину запрос");
+    await sendForcedRequest(supplierId, order.id, "SUPPLIER_ADMIN");
+    await expect(supplierOrderAction(supplierId, order.id, "accept", null, "SUPPLIER_ADMIN")).rejects.toThrow("Ждём ответа магазина");
+    await decideForcedRequest(order.shopId, order.id, true);
+    // Отмена поставщиком освобождает всё, включая бонус и обязательную позицию
     await supplierOrderAction(supplierId, order.id, "accept", null, "SUPPLIER_ADMIN");
     await supplierOrderAction(supplierId, order.id, "cancel", "склад закрыт", "SUPPLIER_ADMIN");
     expect(await unitAvail(snackId)).toEqual({ physical: 2, reserved: 0 });
     expect(await unitAvail(giftId)).toEqual({ physical: 1, reserved: 0 });
     expect(await unitAvail(waterId)).toEqual({ physical: 10, reserved: 0 });
+  });
+
+  it("обязательная продажа: магазин отклонил — заказ отменён целиком, резерв снят, поставщику уведомление", async () => {
+    const shop = await newShop(301);
+    const admin = await db.user.create({ data: { phone: `+99897${String(Date.now()).slice(-7)}`, passwordHash: "x", fullName: "Админ" } });
+    await db.supplierMember.create({ data: { supplierId, userId: admin.id, role: "ADMIN" } });
+    await addToCart(shop, supplierId, waterId, 2);
+    const r = (await checkout(shop, supplierId, delivery)) as { orderId: string };
+    await addForcedItem(supplierId, r.orderId, snackId, 1, "SUPPLIER_ADMIN");
+    // Ответить без запроса нельзя; после запроса заказ не принимается, пока магазин не ответит
+    await expect(decideForcedRequest(shop.id, r.orderId, false)).rejects.toBeInstanceOf(OrderError);
+    await sendForcedRequest(supplierId, r.orderId, "SUPPLIER_ADMIN");
+    await expect(supplierOrderAction(supplierId, r.orderId, "accept", null, "SUPPLIER_ADMIN")).rejects.toThrow("Ждём ответа магазина");
+    // Чужой магазин ответить не может
+    await expect(decideForcedRequest("other-shop", r.orderId, true)).rejects.toThrow("Заказ не найден");
+    expect(await decideForcedRequest(shop.id, r.orderId, false)).toBe("rejected");
+    const after = await db.order.findUniqueOrThrow({ where: { id: r.orderId }, include: { events: true } });
+    expect(after.status).toBe("CANCELLED_BY_SHOP");
+    expect(after.forcedRequestedAt).toBeNull();
+    expect(after.cancelReason).toContain("отклонил обязательную продажу");
+    expect(after.events.map((e) => e.type)).toContain("forced.rejected");
+    expect(await unitAvail(snackId)).toEqual({ physical: 2, reserved: 0 });
+    expect(await db.notification.count({ where: { userId: admin.id, entityId: r.orderId, title: { contains: "отклонил обязательную продажу" } } })).toBe(1);
+    // Повторный ответ не проходит
+    await expect(decideForcedRequest(shop.id, r.orderId, true)).rejects.toBeInstanceOf(OrderError);
   });
 
   it("недоступный поставщик и заблокированный магазин не оформляют", async () => {

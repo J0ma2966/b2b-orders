@@ -6,7 +6,7 @@ import { Badge, Card, DefinitionList } from "@/components/ui";
 import { formatQty } from "@/lib/catalog";
 import { getT } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/core";
-import { actorRoleText, ITEM_KIND_LABEL, PAYMENT_LABEL, lineTotal, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL, orderEventText } from "@/lib/order-core";
+import { actorRoleText, CLOSED, ITEM_KIND_LABEL, PAYMENT_LABEL, lineTotal, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL, orderEventText } from "@/lib/order-core";
 import type { OrderItemKind, OrderStatus } from "@/generated/prisma/enums";
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
@@ -27,7 +27,7 @@ type ItemView = {
 
 const KIND_ORDER: OrderItemKind[] = ["REGULAR", "FORCED", "BONUS"];
 
-// Позиции заказа: принудительные продажи и бонусы отдельными блоками с отметкой (ТЗ п. 23–24).
+// Позиции заказа: обязательные продажи и бонусы отдельными блоками с отметкой (ТЗ п. 23–24).
 export async function OrderItems({ items, total, action }: { items: ItemView[]; total: { toString(): string }; action?: (item: ItemView) => ReactNode }) {
   const t = await getT();
   return (
@@ -116,9 +116,10 @@ type OrderRow = {
   total: { toString(): string };
   placedAt: Date | null;
   deliveryDate?: Date | null;
-  // Пометки в строке: комментарий магазина и принудительная продажа (если страница их загрузила)
+  // Пометки в строке: комментарий магазина и обязательная продажа (если страница их загрузила)
   comment?: string | null;
   items?: { kind: OrderItemKind }[];
+  forcedRequestedAt?: Date | null;
 };
 
 // Список заказов для любой роли; party — кого показать в строке (магазин или поставщик).
@@ -154,7 +155,7 @@ export async function OrdersList<R extends OrderRow>({
                   {t.dateTime(o.placedAt)} · {t.money(o.total)}
                 </div>
                 {extra?.(o)}
-                <OrderFlags comment={o.comment} forced={o.items?.some((i) => i.kind === "FORCED")} />
+                <OrderFlags comment={o.comment} forced={o.items?.some((i) => i.kind === "FORCED")} waiting={!!o.forcedRequestedAt && !CLOSED.includes(o.status)} />
               </div>
               <span className="shrink-0"><OrderStatusBadge status={o.status} /></span>
             </Link>

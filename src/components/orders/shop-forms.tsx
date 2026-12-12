@@ -8,7 +8,7 @@ import { Button, Field, Input, Select, Textarea, cn } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
 import { initialFormState } from "@/lib/forms";
-import { addToCartAction, removeOneFromCartAction, askOwnerAction, cancelOrderAction, checkoutAction, checkoutAllAction, repeatOrderAction, requestCancelAction, setCartQtyAction, setCartQtyByUnitAction, toggleFavoriteAction } from "@/app/shop/orders/actions";
+import { addToCartAction, removeOneFromCartAction, askOwnerAction, cancelOrderAction, checkoutAction, forcedDecisionAction, checkoutAllAction, repeatOrderAction, requestCancelAction, setCartQtyAction, setCartQtyByUnitAction, toggleFavoriteAction } from "@/app/shop/orders/actions";
 import { useT } from "@/lib/i18n/client";
 import { FixedBottom } from "@/components/ui/fixed-bottom";
 import { tapHaptic } from "@/lib/native";
@@ -358,7 +358,7 @@ export function CheckoutForm({ supplierId, defaults, dates, itemIds }: { supplie
       <Field label="Комментарий" name="comment">
         <Textarea name="comment" defaultValue={v.comment} placeholder={t("Например: звонить за час, вход со двора")} />
       </Field>
-      <SubmitButton pendingText="Оформляю…" className="w-full">{t("Оформить заказ")}</SubmitButton>
+      <SubmitButton pendingText="Оформляю…" className="w-full" confirm="Оформить заказ? Товар зарезервируется, поставщик получит заказ.">{t("Оформить заказ")}</SubmitButton>
     </ActionForm>
   );
 }
@@ -379,6 +379,27 @@ export function CancelOrderForm({ orderId }: { orderId: string }) {
   );
 }
 
+// Ответ на обязательную продажу: согласиться (заказ идёт дальше) или отклонить (заказ отменяется целиком)
+export function ForcedDecisionForm({ orderId }: { orderId: string }) {
+  const t = useT();
+  const [state, action, pending] = useActionState(forcedDecisionAction, initialFormState);
+  if (state.ok) return <FormMessage state={state} />;
+  return (
+    <ActionForm action={action} pending={pending} className="space-y-2" data-testid="forced-decision">
+      <FormMessage state={state} />
+      <input type="hidden" name="orderId" value={orderId} />
+      <div className="flex flex-wrap gap-2">
+        <SubmitButton name="decision" value="accept" pendingText="…" confirm="Согласиться? Эти товары войдут в заказ и в сумму к оплате.">
+          {t("Согласен, принять с этими товарами")}
+        </SubmitButton>
+        <SubmitButton name="decision" value="reject" variant="danger" pendingText="…" confirm="Отклонить? Весь заказ будет отменён, товар вернётся поставщику на склад.">
+          {t("Отклонить и отменить заказ")}
+        </SubmitButton>
+      </div>
+    </ActionForm>
+  );
+}
+
 export function RequestCancelForm({ orderId }: { orderId: string }) {
   const t = useT();
   const [state, action, pending] = useActionState(requestCancelAction, initialFormState);
@@ -391,7 +412,7 @@ export function RequestCancelForm({ orderId }: { orderId: string }) {
       <Field label="Причина" name="reason" error={state.fieldErrors?.reason}>
         <Input name="reason" defaultValue={state.values?.reason} />
       </Field>
-      <SubmitButton variant="secondary" pendingText="Отправляю…">{t("Попросить отмену")}</SubmitButton>
+      <SubmitButton variant="secondary" pendingText="Отправляю…" confirm="Попросить поставщика отменить заказ?">{t("Попросить отмену")}</SubmitButton>
     </ActionForm>
   );
 }
@@ -502,7 +523,7 @@ export function CheckoutAllForm({ count, total, defaults, itemIds }: { count: nu
       <Field label="Комментарий" name="comment" hint="Дата доставки у каждого поставщика — ближайшая доступная">
         <Textarea name="comment" defaultValue={v.comment} />
       </Field>
-      <SubmitButton pendingText="Оформляю…" className="w-full sm:w-auto">{t("Оформить все ({n}) на {sum}", { n: count, sum: total })}</SubmitButton>
+      <SubmitButton pendingText="Оформляю…" className="w-full sm:w-auto" confirm="Оформить все заказы? Товар зарезервируется, поставщики получат заказы.">{t("Оформить все ({n}) на {sum}", { n: count, sum: total })}</SubmitButton>
     </ActionForm>
   );
 }

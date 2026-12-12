@@ -25,12 +25,15 @@ export async function HomeHero({ shop, userId, q }: { shop: Shop; userId: string
   const limited = accounts.filter((a) => a.creditAllowed && a.creditLimit !== null);
   const left = limited.reduce((s, a) => s + (creditLeft({ creditAllowed: true, creditLimit: Number(a.creditLimit), overdue: false }, Number(a.balance)) ?? 0), 0);
   const debt = accounts.reduce((s, a) => s + Math.max(0, Number(a.balance)), 0);
+  const prepaid = accounts.reduce((s, a) => s + Math.max(0, -Number(a.balance)), 0);
   const money =
     limited.length > 0
       ? { label: t("Осталось по лимиту в долг"), value: t.money(left), href: "/shop/debts" }
       : debt > 0
         ? { label: t("Ваш долг поставщикам"), value: t.money(debt), href: "/shop/debts" }
-        : active > 0
+        : prepaid > 0
+          ? { label: t("Ваши деньги у поставщиков"), value: t.money(prepaid), href: "/shop/debts" }
+          : active > 0
           ? { label: t("Заказы в работе"), value: String(active), href: "/shop/orders" }
           : null;
   // «Что сегодня *закажем*?» — слово между звёздочками выделено

@@ -8,11 +8,16 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 const geo = { latitude: 41.2856, longitude: 69.2034 };
 
 async function ctx(mobile = false) {
-  return browser.newContext({
+  const c = await browser.newContext({
     geolocation: geo,
     permissions: ["geolocation"],
     ...(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } }),
   });
+  // Окно «Вы точно…?» (своё, не window.confirm) — сценарий отвечает «Да» сам
+  await c.addInitScript(() => {
+    new MutationObserver(() => document.querySelector("[data-testid=confirm-yes]")?.click()).observe(document, { childList: true, subtree: true });
+  });
+  return c;
 }
 const R = () => String(Math.floor(1000000 + Math.random() * 8999999));
 const SUP_PHONE = "90" + R(), SHOP_PHONE = "97" + R(), FAR_PHONE = "91" + R(), COUR_PHONE = "93" + R(), INN = "3" + R() + "1";
@@ -327,7 +332,7 @@ const orderId = orderUrlShop.split("/").pop();
 log("заказ оформлен:", await shop.locator("h1:visible").innerText(), "| бонус:", await visible(shop, "Бонус").count() > 0);
 await shot(shop, "17-shop-order-placed-mobile");
 
-// Поставщик: новый заказ, принять, собрать, принудительная продажа, готов, доставщик
+// Поставщик: новый заказ, принять, собрать, обязательная продажа (запрос → магазин согласен), готов, доставщик
 await sup.goto(`${BASE}/supplier`);
 await sup.waitForTimeout(800);
 log("плитка новых заказов:", (await sup.locator("a[href='/supplier/orders?status=PLACED']").first().innerText()).replace(/\n/g, " "));
@@ -340,9 +345,20 @@ for (const b of ["Принять заказ", "Начать сборку"]) {
 log("статус после сборки:", await visible(sup, "Статус: Собирается").count() > 0);
 await sup.locator("[name=unitId]").selectOption({ index: 2 });
 await sup.locator("[name=qty]:visible").fill("1");
-await sup.getByRole("button", { name: "Добавить как принудительную продажу" }).click();
+await sup.getByRole("button", { name: "Добавить как обязательную продажу" }).click();
 await sup.waitForTimeout(1500);
-log("принудительная продажа:", await visible(sup, "Позиция добавлена и зарезервирована").count() > 0);
+log("обязательная продажа:", await visible(sup, "Позиция добавлена и зарезервирована").count() > 0);
+await sup.getByRole("button", { name: "Отправить запрос магазину" }).click();
+await sup.waitForTimeout(1500);
+log("запрос отправлен:", await visible(sup, "Запрос отправлен магазину").count() > 0);
+await shop.goto(`${BASE}/shop/orders/${orderId}`);
+await shop.waitForTimeout(1000);
+await shot(shop, "17b-shop-forced-request-mobile");
+await shop.getByRole("button", { name: "Согласен, принять с этими товарами" }).click();
+await shop.waitForTimeout(1500);
+log("магазин согласился:", await visible(shop, "Вы согласились").count() > 0);
+await sup.reload();
+await sup.waitForTimeout(1000);
 await sup.getByRole("button", { name: "Готов к доставке" }).click();
 await sup.waitForTimeout(1500);
 await sup.locator("[name=courierId]").selectOption({ label: "Бобур Доставщик · в работе 0" });

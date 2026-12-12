@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Alert, Card, DefinitionList, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { OrderFinance, OrderHistory, OrderItems, OrderStatusBadge } from "@/components/orders/order-view";
-import { AssignCourierForm, CancelRequestDecisionForm, CorrectionForm, ForcedItemForm, OrderStatusForm, ReadyAndAssignForm, ResolveProblemForm } from "@/components/orders/supplier-forms";
+import { AssignCourierForm, CancelRequestDecisionForm, CorrectionForm, ForcedItemForm, ForcedRequestForm, OrderStatusForm, ReadyAndAssignForm, ResolveProblemForm } from "@/components/orders/supplier-forms";
 import { ForcedNotice, OrderComment } from "@/components/orders/order-notes";
 import { paymentDue, supplierDebtStates } from "@/lib/accounts";
 import { DebtFlag, DebtTag, NO_DEBT } from "@/components/supplier/debt";
@@ -12,7 +12,7 @@ import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { formatQty, unitName } from "@/lib/catalog";
 import { formatPhone } from "@/lib/phone";
-import { availableSupplierOrderActions, canAssignCourier, canEditForced, CLOSED, PAYMENT_LABEL, RECEIVED } from "@/lib/order-core";
+import { availableSupplierOrderActions, canAssignCourier, canEditForced, CLOSED, forcedState, PAYMENT_LABEL, RECEIVED, SUPPLIER_ACTION_NEEDS_REASON } from "@/lib/order-core";
 import { orderEvents, suggestedCourier } from "@/lib/orders";
 import { SHOP_STATUS_COLOR, SHOP_STATUS_LABEL } from "@/lib/statuses";
 import { Badge } from "@/components/ui";
@@ -30,8 +30,11 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
   });
   if (!order || order.supplierId !== ctx.supplier.id || order.status === "DRAFT") notFound();
   const editable = canEditForced(order.status);
-  const assignable = canAssignCourier(order.status);
-  const quickReady = ctx.supplier.skipAssembly && (order.status === "ACCEPTED" || order.status === "ASSEMBLING");
+  // Обязательная продажа ждёт отправки или ответа магазина: заказ дальше не идёт
+  const forced = CLOSED.includes(order.status) ? "none" : forcedState(order);
+  const held = forced !== "none";
+  const assignable = canAssignCourier(order.status) && !held;
+  const quickReady = !held && ctx.supplier.skipAssembly && (order.status === "ACCEPTED" || order.status === "ASSEMBLING");
   const [events, couriers, units] = await Promise.all([
     orderEvents(order.id),
     assignable || quickReady
@@ -45,7 +48,7 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
         })
       : [],
   ]);
-  const actions = availableSupplierOrderActions(order.status);
+  const actions = availableSupplierOrderActions(order.status).filter((a) => !held || SUPPLIER_ACTION_NEEDS_REASON.includes(a));
   const received = RECEIVED.includes(order.status);
   const account = await db.shopAccount.findUnique({ where: { shopId_supplierId: { shopId: order.shopId, supplierId: order.supplierId } } });
   const open = !CLOSED.includes(order.status);
@@ -74,7 +77,9 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
       />
       <div className="space-y-4">
         <OrderComment text={order.comment} />
-        <ForcedNotice items={order.items} viewer="supplier" />
+        <ForcedNotice items={order.items} viewer="supplier" state={forced} requestedAt={order.forcedRequestedAt}>
+          {held && editable && <ForcedRequestForm orderId={order.id} pending={forced === "pending"} />}
+        </ForcedNotice>
         {order.cancelReason && (
           <Alert tone="error">
             {t(order.cancelledBy === "SHOP" ? "Магазин отменил заказ {date}. Причина: {reason}" : order.cancelledBy === "PLATFORM" ? "Заказ отменён автоматически {date}. Причина: {reason}" : "Заказ отменён поставщиком {date}. Причина: {reason}", { date: t.dateTime(order.cancelledAt), reason: order.cancelReason })}
@@ -121,7 +126,7 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
               items={order.items}
               total={order.total}
               action={(i) =>
-                editable && i.kind === "FORCED" ? (
+                editable && forced !== "pending" && i.kind === "FORCED" ? (
                   <form action={removeForcedAction} className="mt-1">
                     <input type="hidden" name="itemId" value={i.id} />
                     <input type="hidden" name="orderId" value={order.id} />
@@ -138,10 +143,10 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
                 <CorrectionForm orderId={order.id} shopId={order.shopId} />
               </Card>
             )}
-            {editable && (
+            {editable && forced !== "pending" && (
               <Card>
-                <h2 className="mb-1 font-semibold">{t("Принудительная продажа")}</h2>
-                <p className="mb-3 text-sm text-gray-500">{t("Позиция появится в заказе отдельно с отметкой, войдёт в сумму и сразу зарезервируется. Магазин получит уведомление.")}</p>
+                <h2 className="mb-1 font-semibold">{t("Обязательная продажа")}</h2>
+                <p className="mb-3 text-sm text-gray-500">{t("Добавьте товары, которые магазин должен взять вместе с заказом, и отправьте ему запрос. Товар сразу резервируется. Магазин согласится или откажется; при отказе заказ отменится.")}</p>
                 <ForcedItemForm
                   orderId={order.id}
                   units={units.map((u) => ({

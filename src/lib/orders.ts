@@ -23,6 +23,7 @@ import {
   sameDay,
   shopCanCancel,
   supplierOrderTransition,
+  unconfirmedForced,
   validQty,
   type SupplierOrderAction,
 } from "./order-core";
@@ -573,12 +574,13 @@ export async function supplierOrderAction(supplierId: string, orderId: string, a
     if (order.supplierId !== supplierId || order.status === "DRAFT") throw new OrderError("Заказ не найден");
     const to = supplierOrderTransition(action, order.status);
     if (!to) throw new OrderError(`Действие недоступно в статусе «${ORDER_STATUS_LABEL[order.status]}»`);
+    if (action !== "reject" && action !== "cancel") assertNoForcedWaiting(order);
     const now = new Date();
     const data: Prisma.OrderUpdateInput = { status: to };
     if (action === "accept") data.acceptedAt = now;
     if (action === "reject" || action === "cancel") {
       await releaseAll(tx, order, actor, action === "reject" ? "Заказ отклонён поставщиком" : "Заказ отменён поставщиком");
-      Object.assign(data, { cancelledAt: now, cancelledBy: "SUPPLIER" satisfies CancelSide, cancelReason: reason });
+      Object.assign(data, { cancelledAt: now, cancelledBy: "SUPPLIER" satisfies CancelSide, cancelReason: reason, forcedRequestedAt: null });
     }
     await tx.order.update({ where: { id: order.id }, data });
     await addEvent(tx, order.id, { type: "status", from: order.status, to, comment: reason, actorRole }, actor);
@@ -597,7 +599,7 @@ export async function cancelByShop(shopId: string, orderId: string, reason: stri
     if (order.shopId !== shopId || order.status === "DRAFT") throw new OrderError("Заказ не найден");
     if (!shopCanCancel(order.status)) throw new OrderError("Заказ уже в доставке, отменить его можно только по согласованию с поставщиком");
     await releaseAll(tx, order, actor, "Заказ отменён магазином");
-    await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED_BY_SHOP", cancelledAt: new Date(), cancelledBy: "SHOP", cancelReason: reason } });
+    await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED_BY_SHOP", cancelledAt: new Date(), cancelledBy: "SHOP", cancelReason: reason, forcedRequestedAt: null } });
     await addEvent(tx, order.id, { type: "status", from: order.status, to: "CANCELLED_BY_SHOP", comment: reason, actorRole: "SHOP" }, actor);
     const n = { type: "order.cancelled", title: `Заказ №${order.number} отменён магазином`, body: reason, entity: "Order", entityId: order.id };
     await notifySupplierStaff(order.supplierId, { ...n, link: `/supplier/orders/${order.id}` }, ["OWNER", "ADMIN"], tx);
@@ -618,6 +620,7 @@ export async function assignCourier(supplierId: string, orderId: string, courier
       if (order.courierId) await notifyUsers([order.courierId], { type: "order.unassigned", title: `Заказ №${order.number} снят с вас`, link: "/courier", entity: "Order", entityId: order.id }, tx);
       return;
     }
+    assertNoForcedWaiting(order);
     const courier = await tx.supplierMember.findFirst({ where: { supplierId, userId: courierUserId, ...delivererWhere }, include: { user: true } });
     if (!courier) throw new OrderError("Доставщик не найден");
     if (order.courierId === courierUserId) return;
@@ -653,7 +656,7 @@ export async function suggestedCourier(supplierId: string, shopTerritoryId: stri
   return member ? courierId : null;
 }
 
-// Принудительная продажа (ТЗ п. 24): отдельная позиция, сразу резервируется.
+// Обязательная продажа (ТЗ п. 24): отдельная позиция, сразу резервируется.
 export async function addForcedItem(supplierId: string, orderId: string, unitId: string, qty: number, actorRole: string) {
   const actor = await currentActor();
   const unit = await orderableUnit(unitId, supplierId);
@@ -664,14 +667,14 @@ export async function addForcedItem(supplierId: string, orderId: string, unitId:
       const order = await lockOrder(tx, orderId);
       if (order.supplierId !== supplierId) throw new OrderError("Заказ не найден");
       if (!canEditForced(order.status)) throw new OrderError("Позиции можно добавлять до передачи заказа доставщику");
-      await applyStock(tx, { unitId: unit.id, type: "RESERVE", qty, reason: "Принудительная продажа", relatedEntity: "Order", relatedId: order.id }, actor);
+      if (order.forcedRequestedAt) throw new OrderError("Запрос уже у магазина. Дождитесь ответа или отзовите запрос, чтобы изменить позиции");
+      await applyStock(tx, { unitId: unit.id, type: "RESERVE", qty, reason: "Обязательная продажа", relatedEntity: "Order", relatedId: order.id }, actor);
       const item = await tx.orderItem.create({
         data: { orderId: order.id, productUnitId: unit.id, kind: "FORCED", productName: unit.product.name, unitLabel: unitName(unit), price: unit.price!, qty, addedByUserId: actor.userId },
       });
-      const total = await recalcTotal(tx, order.id);
+      await recalcTotal(tx, order.id);
       await addEvent(tx, order.id, { type: "item.forced_added", actorRole, data: { itemId: item.id, name: item.productName, unit: item.unitLabel, qty, price: num(unit.price) } }, actor);
-      // Магазин получает push и метку «Изменён» на карточке заказа (пока не откроет заказ)
-      await notifyShop(order.shopId, { ...shopNote(order, "поставщик добавил товар", `${unit.product.name} — ${formatQty(qty)} ${unitName(unit)}, сумма заказа ${formatMoney(total)}`), type: ORDER_CHANGED }, tx);
+      // Магазину пока ничего не уходит: поставщик собирает позиции и отправляет их одним запросом
     });
   } catch (e) {
     if (e instanceof StockError) throw new OrderError("Недостаточно доступного остатка");
@@ -688,11 +691,95 @@ export async function removeForcedItem(supplierId: string, itemId: string, actor
     const item = order.items.find((i) => i.id === itemId);
     if (order.supplierId !== supplierId || !item || item.kind !== "FORCED") throw new OrderError("Позиция не найдена");
     if (!canEditForced(order.status)) throw new OrderError("Позицию уже нельзя убрать");
-    await applyStock(tx, { unitId: item.productUnitId, type: "RELEASE", qty: num(item.qty), reason: "Принудительная продажа убрана", relatedEntity: "Order", relatedId: order.id }, actor);
+    if (order.forcedRequestedAt) throw new OrderError("Запрос уже у магазина. Дождитесь ответа или отзовите запрос, чтобы изменить позиции");
+    await applyStock(tx, { unitId: item.productUnitId, type: "RELEASE", qty: num(item.qty), reason: "Обязательная продажа убрана", relatedEntity: "Order", relatedId: order.id }, actor);
     await tx.orderItem.delete({ where: { id: item.id } });
     await recalcTotal(tx, order.id);
     await addEvent(tx, order.id, { type: "item.forced_removed", actorRole, data: { name: item.productName, unit: item.unitLabel, qty: num(item.qty) } }, actor);
-    await notifyShop(order.shopId, { ...shopNote(order, "поставщик убрал товар", `${item.productName} — ${formatQty(item.qty)} ${item.unitLabel}`), type: ORDER_CHANGED }, tx);
+    // Убрана уже согласованная позиция — магазину это важно знать; неотправленный черновик его не касается
+    if (item.confirmedAt) await notifyShop(order.shopId, { ...shopNote(order, "поставщик убрал товар", `${item.productName} — ${formatQty(item.qty)} ${item.unitLabel}`), type: ORDER_CHANGED }, tx);
+  });
+}
+
+// ───────────── Обязательная продажа: встречный запрос магазину ─────────────
+
+// Заказ с позициями, на которые магазин ещё не согласился, дальше не идёт
+function assertNoForcedWaiting(order: { forcedRequestedAt: Date | null; items: { kind: "REGULAR" | "FORCED" | "BONUS"; confirmedAt: Date | null }[] }) {
+  if (unconfirmedForced(order.items).length === 0) return;
+  throw new OrderError(
+    order.forcedRequestedAt
+      ? "Ждём ответа магазина на обязательную продажу"
+      : "Сначала отправьте магазину запрос на обязательную продажу или уберите добавленные позиции",
+  );
+}
+
+const forcedLines = (items: { productName: string; unitLabel: string; qty: Prisma.Decimal }[]) =>
+  items.map((i) => `${i.productName} — ${formatQty(i.qty)} ${i.unitLabel}`).join("\n");
+
+// Поставщик отправляет магазину добавленные позиции на подтверждение
+export async function sendForcedRequest(supplierId: string, orderId: string, actorRole: string) {
+  const actor = await currentActor();
+  await db.$transaction(async (tx) => {
+    const order = await lockOrder(tx, orderId);
+    if (order.supplierId !== supplierId || order.status === "DRAFT") throw new OrderError("Заказ не найден");
+    if (!canEditForced(order.status)) throw new OrderError("Заказ уже передан доставщику");
+    if (order.forcedRequestedAt) throw new OrderError("Запрос уже отправлен магазину");
+    const items = unconfirmedForced(order.items);
+    if (items.length === 0) throw new OrderError("Сначала добавьте товары обязательной продажи");
+    await tx.order.update({ where: { id: order.id }, data: { forcedRequestedAt: new Date() } });
+    await addEvent(tx, order.id, { type: "forced.requested", actorRole, data: { items: items.length } }, actor);
+    await notifyShop(
+      order.shopId,
+      { ...shopNote(order, "подтвердите обязательную продажу", `${forcedLines(items)}\nСумма заказа ${formatMoney(order.total)}`), type: ORDER_CHANGED },
+      tx,
+    );
+  });
+}
+
+// Поставщик отзывает запрос, чтобы поправить позиции (магазин ещё не ответил)
+export async function withdrawForcedRequest(supplierId: string, orderId: string, actorRole: string) {
+  const actor = await currentActor();
+  await db.$transaction(async (tx) => {
+    const order = await lockOrder(tx, orderId);
+    if (order.supplierId !== supplierId) throw new OrderError("Заказ не найден");
+    if (!order.forcedRequestedAt) throw new OrderError("Запроса нет или магазин уже ответил");
+    await tx.order.update({ where: { id: order.id }, data: { forcedRequestedAt: null } });
+    await addEvent(tx, order.id, { type: "forced.withdrawn", actorRole }, actor);
+    await notifyShop(order.shopId, { ...shopNote(order, "поставщик отозвал запрос на обязательную продажу"), type: ORDER_CHANGED }, tx);
+  });
+}
+
+// Ответ магазина: согласен — позиции входят в заказ и заказ идёт дальше; отклонил — заказ отменяется целиком
+export async function decideForcedRequest(shopId: string, orderId: string, accept: boolean) {
+  const actor = await currentActor();
+  return db.$transaction(async (tx) => {
+    const order = await lockOrder(tx, orderId);
+    if (order.shopId !== shopId || order.status === "DRAFT") throw new OrderError("Заказ не найден");
+    const items = unconfirmedForced(order.items);
+    if (!order.forcedRequestedAt || items.length === 0) throw new OrderError("Поставщик уже изменил запрос. Обновите страницу");
+    const now = new Date();
+    const supplierLink = `/supplier/orders/${order.id}`;
+    if (accept) {
+      await tx.orderItem.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: { confirmedAt: now } });
+      await tx.order.update({ where: { id: order.id }, data: { forcedRequestedAt: null } });
+      await addEvent(tx, order.id, { type: "forced.accepted", actorRole: "SHOP" }, actor);
+      await notifySupplierStaff(
+        order.supplierId,
+        { type: "order.forced", title: `Заказ №${order.number}: магазин согласился на обязательную продажу`, body: forcedLines(items), link: supplierLink, entity: "Order", entityId: order.id },
+        ["OWNER", "ADMIN"],
+        tx,
+      );
+      return "accepted" as const;
+    }
+    const reason = "Магазин отклонил обязательную продажу";
+    await releaseAll(tx, order, actor, reason);
+    await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED_BY_SHOP", forcedRequestedAt: null, cancelledAt: now, cancelledBy: "SHOP", cancelReason: reason } });
+    await addEvent(tx, order.id, { type: "forced.rejected", actorRole: "SHOP" }, actor);
+    await addEvent(tx, order.id, { type: "status", from: order.status, to: "CANCELLED_BY_SHOP", comment: reason, actorRole: "SHOP" }, actor);
+    const n = { type: "order.cancelled", title: `Заказ №${order.number} отменён: магазин отклонил обязательную продажу`, body: forcedLines(items), entity: "Order", entityId: order.id };
+    await notifySupplierStaff(order.supplierId, { ...n, link: supplierLink }, ["OWNER", "ADMIN"], tx);
+    if (order.courierId) await notifyUsers([order.courierId], { ...n, link: "/courier" }, tx);
+    return "rejected" as const;
   });
 }
 

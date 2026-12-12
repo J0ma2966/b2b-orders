@@ -80,17 +80,19 @@ type TrackRow = {
   supplier: { displayName: string };
   // Принудительные позиции заказа (если страница их загрузила) — для постоянной пометки в списке
   items?: { kind: string }[];
+  // Поставщик ждёт ответа магазина на обязательную продажу
+  forcedRequestedAt?: Date | null;
 };
 
 const hasForced = (o: TrackRow) => !!o.items?.some((i) => i.kind === "FORCED");
 
-// Постоянная пометка «в заказе есть принудительная продажа» (не гаснет после просмотра)
-async function ForcedMark({ dark }: { dark?: boolean }) {
+// Постоянная пометка «в заказе есть обязательная продажа» (не гаснет после просмотра)
+async function ForcedMark({ dark, waiting }: { dark?: boolean; waiting?: boolean }) {
   const t = await getT();
   return (
-    <span data-testid="order-forced" className={cn("inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold", dark ? "bg-coral text-white" : "bg-red-100 text-red-800")}>
+    <span data-testid="order-forced" className={cn("inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold", waiting ? "bg-amber-300 text-night" : dark ? "bg-coral text-white" : "bg-red-100 text-red-800")}>
       <TriangleAlert className="size-3.5 shrink-0" strokeWidth={2.4} aria-hidden />
-      <span className="truncate">{t("Принудительная продажа")}</span>
+      <span className="truncate">{t(waiting ? "Обязательная продажа: нужен ваш ответ" : "Обязательная продажа")}</span>
     </span>
   );
 }
@@ -160,7 +162,7 @@ export async function ActiveOrderCard({ o, mark }: { o: HeroOrder; mark?: Mark }
           {(mark || hasForced(o)) && (
             <div className="mb-2 flex flex-wrap gap-1.5">
               <OrderMark mark={mark} dark />
-              {hasForced(o) && <ForcedMark dark />}
+              {hasForced(o) && <ForcedMark dark waiting={!!o.forcedRequestedAt} />}
             </div>
           )}
           <div className="truncate text-sm text-white/60">№ {o.number} · {o.supplier.displayName}</div>
@@ -211,7 +213,7 @@ export async function OrderRows({ rows, marks }: { rows: TrackRow[]; marks: Map<
                 {(mark || hasForced(o)) && (
                   <span className="mb-0.5 flex flex-wrap gap-1.5">
                     <OrderMark mark={mark} />
-                    {hasForced(o) && <ForcedMark />}
+                    {hasForced(o) && <ForcedMark waiting={!!o.forcedRequestedAt} />}
                   </span>
                 )}
                 <span className="block truncate font-display text-[17px] leading-tight font-bold">{o.supplier.displayName}</span>

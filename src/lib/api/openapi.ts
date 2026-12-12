@@ -363,6 +363,16 @@ const shopPaths = {
       responses: { 200: ok(obj({ result: { type: "string", enum: ["cancelled", "requested"] }, order: ref("Order") })), ...errors(400, 401, 403, 404, 409, 422) },
     },
   },
+  "/shop/orders/{id}/forced": {
+    post: {
+      summary: "Магазин: ответ на обязательную продажу",
+      description: "Только владелец, когда forcedState = pending. accept — товары поставщика входят в заказ, заказ идёт дальше; reject — заказ отменяется целиком, резерв снимается.",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(false)],
+      requestBody: body({ type: "object", required: ["decision"], properties: { decision: { type: "string", enum: ["accept", "reject"] } } }),
+      responses: { 200: ok(obj({ result: { type: "string", enum: ["accepted", "rejected"] }, order: ref("Order") })), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
   "/shop/orders/{id}/repeat": {
     post: {
       summary: "Магазин: повторить заказ (товары в корзину по текущим ценам)",
@@ -736,11 +746,27 @@ const supplierPaths = {
   "/supplier/orders/{id}/items": {
     post: {
       summary: "Поставщик: добавить в заказ свою позицию",
-      description: "Товар резервируется, магазин получает уведомление. Доступно до передачи доставщику.",
+      description: "Обязательная продажа: товар резервируется, позиция ждёт согласия магазина. Когда всё добавлено — POST /supplier/orders/{id}/forced-request. Доступно до передачи доставщику и пока запрос не у магазина.",
       security: auth,
       parameters: [pathParam("id"), idempotencyHeader(true)],
       requestBody: body({ type: "object", required: ["unitId", "qty"], properties: { unitId: str, qty: numT } }),
       responses: { 201: supplierOrder, ...errors(400, 401, 403, 404, 409, 422) },
+    },
+  },
+  "/supplier/orders/{id}/forced-request": {
+    post: {
+      summary: "Поставщик: отправить магазину запрос на обязательную продажу",
+      description: "Добавленные позиции уходят магазину на согласие (forcedState draft → pending). Пока магазин не ответит, заказ не принимается, не собирается и не назначается доставщику; отказ магазина отменяет заказ.",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(false)],
+      responses: { 200: supplierOrder, ...errors(401, 403, 404, 409, 422) },
+    },
+    delete: {
+      summary: "Поставщик: отозвать запрос на обязательную продажу",
+      description: "Пока магазин не ответил. После этого позиции снова можно менять.",
+      security: auth,
+      parameters: [pathParam("id"), idempotencyHeader(false)],
+      responses: { 200: supplierOrder, ...errors(401, 403, 404, 409, 422) },
     },
   },
   "/supplier/orders/{id}/items/{itemId}": {

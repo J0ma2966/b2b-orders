@@ -11,6 +11,7 @@ import { requireDeliverer } from "@/lib/auth/current";
 import { allowsFraction, RECEIVED } from "@/lib/order-core";
 import { getT } from "@/lib/i18n/server";
 import { accountState } from "@/lib/accounts";
+import { ShopMoneyNote } from "@/components/orders/shop-money";
 
 export default async function CourierOrderPage({ params }: PageProps<"/courier/orders/[id]">) {
   const t = await getT();
@@ -40,6 +41,7 @@ export default async function CourierOrderPage({ params }: PageProps<"/courier/o
         )}
       </div>
       <div className="space-y-4">
+        <ShopMoneyNote balance={balance} viewer="courier" />
         <OrderComment text={order.comment} />
         <ForcedNotice items={order.items} viewer="courier" />
         <DeliveryActions o={order} />

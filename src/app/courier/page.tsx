@@ -36,6 +36,11 @@ export default async function CourierHome() {
     _count: true,
   });
   const repl = new Map(replacementsByShop.map((r) => [r.shopId, r._count]));
+  // Деньги магазинов у поставщика (переплата): доставщик учитывает их при оплате на месте
+  const shopIds = [...new Set([...route, ...later].map((o) => o.shopId))];
+  const prepaid = new Map(
+    (await db.shopAccount.findMany({ where: { supplierId: ctx.supplier.id, shopId: { in: shopIds }, balance: { lt: 0 } }, select: { shopId: true, balance: true } })).map((a) => [a.shopId, Number(a.balance)]),
+  );
   const cash = await courierCash(ctx.supplier.id, ctx.auth.user.id);
   const handsOver = handsOverCash(ctx.membership.role);
   // В пути — первой, затем по маршруту
@@ -67,7 +72,7 @@ export default async function CourierHome() {
         </Link>
       )}
       {route.length === 0 && later.length === 0 && <EmptyState>{t("Назначенных доставок пока нет")}</EmptyState>}
-      {current && <DeliveryHero o={current} replacements={repl.get(current.shopId)} />}
+      {current && <DeliveryHero o={current} replacements={repl.get(current.shopId)} balance={prepaid.get(current.shopId)} />}
       {queue.length > 0 && (
         <section className="mt-6 space-y-2">
           <div className="flex items-baseline justify-between gap-3">
@@ -88,7 +93,7 @@ export default async function CourierHome() {
             <div key={o.id} className="flex items-center gap-2">
               <span className="w-5 shrink-0 text-center text-sm font-bold text-gray-500 tabular-nums">{i + 2}</span>
               <div className="min-w-0 flex-1">
-                <DeliveryRow o={o} />
+                <DeliveryRow o={o} balance={prepaid.get(o.shopId)} />
               </div>
               <form action={moveRouteAction} className="flex shrink-0 flex-col gap-1">
                 <input type="hidden" name="orderId" value={o.id} />
@@ -105,7 +110,7 @@ export default async function CourierHome() {
           {[...laterByDay.entries()].map(([key, list]) => (
             <div key={key} className="space-y-2">
               <h3 className="pt-1 text-sm font-bold">{dayWithDate(t, new Date(key))} · {list.length}</h3>
-              {list.map((o) => <DeliveryRow key={o.id} o={o} />)}
+              {list.map((o) => <DeliveryRow key={o.id} o={o} balance={prepaid.get(o.shopId)} />)}
             </div>
           ))}
         </section>
