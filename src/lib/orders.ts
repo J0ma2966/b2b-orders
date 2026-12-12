@@ -273,8 +273,11 @@ export async function removeOneFromCart(shopId: string, unitId: string) {
 // Больше остатка заказать нельзя — количество урезается до доступного (clamped = true).
 // Меньше минимума поставщика тоже нельзя — количество поднимается до минимума (raised = true).
 export async function setCartQtyByUnit(shop: { id: string; territoryId: string; isBlocked: boolean }, supplierId: string, unitId: string, qty: number) {
-  const unit = await db.productUnit.findUnique({ where: { id: unitId }, select: { physicalQty: true, reservedQty: true, kind: true, minOrderQty: true } });
-  if (!unit) throw new OrderError("Товар недоступен для заказа");
+  const unit = await db.productUnit.findUnique({ where: { id: unitId }, select: { physicalQty: true, reservedQty: true, kind: true, minOrderQty: true, product: { select: { supplierId: true } } } });
+  if (!unit || unit.product.supplierId !== supplierId) throw new OrderError("Товар недоступен для заказа");
+  // Остаток в ответе (урезали до N, «доступно только N») — только для поставщика, который возит
+  // этому магазину: иначе по id единицы можно было узнать остатки любого поставщика
+  if (qty > 0 && !(await supplierForShop(shop.territoryId, supplierId))) throw new OrderError("Поставщик недоступен");
   const available = Math.max(0, num(unit.physicalQty) - num(unit.reservedQty));
   const fit = validQty(unit.kind, available) ? available : Math.floor(available);
   let want = Math.min(qty, fit);

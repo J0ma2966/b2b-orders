@@ -8,6 +8,8 @@ import { normalizePhone } from "@/lib/phone";
 import {
   assertPhoneFree,
   confirmRegistrationPhone,
+  ORG_LIMIT_ERROR,
+  orgRegistrationLimited,
   phoneConfirmationRequired,
   registrationRateLimited,
   RegistrationError,
@@ -66,6 +68,7 @@ type Who = { kind: "existing"; userId: string; sessionId: string } | { kind: "ne
 export async function resolveRegistrant(req: Request, fields: Record<string, unknown>): Promise<Who> {
   if (req.headers.get("authorization")) {
     const auth = await apiAuth(req);
+    if (await orgRegistrationLimited(auth.user.id)) throw new ApiError(429, "too_many_registrations", ORG_LIMIT_ERROR);
     return { kind: "existing", userId: auth.user.id, sessionId: auth.session.id };
   }
   const d = parseFields(fields, accountSchema);
