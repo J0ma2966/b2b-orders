@@ -1,6 +1,8 @@
 import { CrumbName } from "@/components/shell/crumb-name";
 import { notFound } from "next/navigation";
-import { AlertTriangle, Banknote, CalendarClock, PenLine, Phone, Wallet } from "lucide-react";
+import Link from "next/link";
+import { RemindDebtButton } from "@/components/supplier/remind-debt";
+import { AlertTriangle, Banknote, FileText, CalendarClock, PenLine, Phone, Wallet } from "lucide-react";
 import { Alert, Badge, Card, cn, DefinitionList } from "@/components/ui";
 import { CountUp } from "@/components/ui/count-up";
 import { Sheet } from "@/components/ui/sheet";
@@ -112,6 +114,14 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
             >
               <CorrectionForm shopId={shop.id} />
             </Sheet>
+          </div>
+
+          {/* Акт сверки за период и напоминание о долге */}
+          <div className="grid grid-cols-2 gap-2">
+            <Link href={`/documents/supplier/reconciliation/${shop.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-surface px-3 text-sm font-medium ring-1 ring-gray-300 hover:bg-gray-50" data-testid="recon-link">
+              <FileText className="size-4" aria-hidden /> {t("Акт сверки")}
+            </Link>
+            {balance > 0 ? <RemindDebtButton shopId={shop.id} className="w-full" /> : <span />}
           </div>
 
           <div className="grid grid-cols-3 gap-2">

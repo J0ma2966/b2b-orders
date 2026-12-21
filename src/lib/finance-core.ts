@@ -148,3 +148,41 @@ export function debtSummary(accounts: { balance: number; tone: DebtTone }[]) {
 export function orderValue(total: number, correctionTotal: number) {
   return Math.max(0, total + correctionTotal);
 }
+
+// ───────────── Акт сверки с магазином (этап 2) ─────────────
+
+export type ReconEntry = { amount: number; occurredAt: Date };
+
+// Сальдо на начало периода — сумма всех операций до него (а не balanceAfter: оплату могут провести задним числом),
+// начислено и оплачено за период, сальдо на конец. Плюс — магазин должен, минус — переплата.
+export function reconcile<E extends ReconEntry>(entries: E[], from: Date, to: Date) {
+  let opening = 0;
+  const rows: (E & { balance: number })[] = [];
+  const sorted = [...entries].sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+  for (const e of sorted) if (e.occurredAt < from) opening = r2(opening + e.amount);
+  let balance = opening;
+  let charged = 0;
+  let paid = 0;
+  for (const e of sorted) {
+    if (e.occurredAt < from || e.occurredAt >= to) continue;
+    balance = r2(balance + e.amount);
+    if (e.amount > 0) charged = r2(charged + e.amount);
+    else paid = r2(paid - e.amount);
+    rows.push({ ...e, balance });
+  }
+  return { opening, charged, paid, closing: balance, rows };
+}
+
+// ───────────── Касса доставщика по дням (этап 2) ─────────────
+
+// Взял (наличные от магазинов), сдал (поставщику), осталось на руках на конец дня.
+// Остаток считаем назад от текущего: вчера = сегодня − взял сегодня + сдал сегодня.
+// days — дни от новых к старым («2026-12-21», …); took/handed — суммы по этим дням.
+export function cashByDay(days: string[], took: Map<string, number>, handed: Map<string, number>, onHandNow: number) {
+  let left = onHandNow;
+  return days.map((day) => {
+    const row = { day, took: took.get(day) ?? 0, handed: handed.get(day) ?? 0, left: r2(left) };
+    left = r2(left - row.took + row.handed);
+    return row;
+  });
+}

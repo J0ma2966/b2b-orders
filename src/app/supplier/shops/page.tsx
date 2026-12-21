@@ -11,7 +11,7 @@ import { formatPhone } from "@/lib/phone";
 import { getT } from "@/lib/i18n/server";
 
 const TONES: DebtTone[] = ["overdue", "due", "prepay"];
-const FILTERS = ["overdue", "due", "prepay", "none", "credit"] as const;
+const FILTERS = ["overdue", "due", "prepay", "none", "new", "blocked", "credit"] as const;
 
 // Магазины поставщика и задолженность (ТЗ п. 73): сначала просроченные (красный), затем долги в срок (жёлтый),
 // переплаты (зелёный) и магазины без долга
@@ -28,7 +28,6 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
       where: {
         OR: [{ orders: { some: { supplierId: ctx.supplier.id, status: { not: "DRAFT" } } } }, { accounts: { some: { supplierId: ctx.supplier.id } } }],
         ...(q && { name: { contains: q, mode: "insensitive" as const } }),
-        ...(filter === "credit" && { accounts: { some: { supplierId: ctx.supplier.id, creditAllowed: true } } }),
       },
       include: {
         accounts: { where: { supplierId: ctx.supplier.id } },
@@ -47,6 +46,7 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
       if ((TONES as string[]).includes(filter) || filter === "none") return state.tone === filter;
       return true;
     })
+    .filter(({ shop }) => (filter !== "new" || shop.status === "NEW") && (filter !== "credit" || !!shop.accounts[0]?.creditAllowed) && (filter !== "blocked" || shop.isBlocked))
     .sort((a, b) => DEBT_TONE_ORDER[a.state.tone] - DEBT_TONE_ORDER[b.state.tone] || Math.abs(b.state.balance) - Math.abs(a.state.balance));
   const link = (status: string) => {
     const p = new URLSearchParams();
@@ -55,49 +55,39 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
     const s = p.toString();
     return `/supplier/shops${s ? `?${s}` : ""}`;
   };
-  const chips: [string, string, string | null][] = [
-    ["", t("Все"), null],
-    ["overdue", t(TONE_LABEL.overdue), TONE.overdue.dot],
-    ["due", t(TONE_LABEL.due), TONE.due.dot],
-    ["prepay", t(TONE_LABEL.prepay), TONE.prepay.dot],
-    ["none", t(TONE_LABEL.none), null],
-    ["credit", t("Работают в долг"), null],
+  const all = shops.map((s) => ({ shop: s, state: states.get(s.id) ?? { ...NO_DEBT, shopId: s.id } }));
+  const filters: { key: string; label: string; tone: DebtTone | null; count: number; amount: number | null }[] = [
+    ...TONES.map((k) => ({ key: k, label: TONE_LABEL[k], tone: k, count: sum[k].shops, amount: sum[k].amount })),
+    { key: "none", label: TONE_LABEL.none, tone: null, count: all.filter((r) => r.state.tone === "none").length, amount: null },
+    { key: "new", label: "Новые магазины", tone: null, count: all.filter((r) => r.shop.status === "NEW").length, amount: null },
+    { key: "blocked", label: "Заблокированные", tone: null, count: all.filter((r) => r.shop.isBlocked).length, amount: null },
   ];
   return (
     <>
       <PageHeader title="Магазины и долги" subtitle={t("Магазины должны: {sum}", { sum: t.money(sum.owed) })} actions={<ExportLink href="/api/export/supplier/debts" />} />
       <div className="stagger space-y-3">
-        <div className="grid grid-cols-3 gap-2">
-          {TONES.map((k) => {
-            const Icon = TONE_ICON[k];
-            return (
-              <Link key={k} href={link(filter === k ? "" : k)} className={cn("block rounded-2xl px-3 py-2.5 ring-1", TONE[k].soft)} data-testid={`sum-${k}`}>
-                <span className="flex min-h-[2lh] items-start gap-1 text-[11px] leading-tight font-semibold">
-                  <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
-                  {t(TONE_LABEL[k])}
-                </span>
-                <span className="mt-1 block truncate text-[15px] font-bold tabular-nums">{t.money(sum[k].amount).replace(/\s\S+$/, "")}</span>
-                <span className="block text-[11px] opacity-75">{t("{n} маг.", { n: sum[k].shops })}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0" aria-label={t("Фильтр")}>
-          {chips.map(([v, label, dot]) => {
-            const on = filter === v || (v === "" && filter === "");
+        {/* Одна строка фильтров без повторов: у каждого — число магазинов, у долгов — ещё и сумма */}
+        <nav className="grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label={t("Фильтр")} data-testid="shop-filters">
+          {filters.map((f) => {
+            const on = filter === f.key;
+            const Icon = f.tone ? TONE_ICON[f.tone] : null;
             return (
               <Link
-                key={v || "all"}
-                href={link(v)}
+                key={f.key}
+                href={link(on ? "" : f.key)}
                 aria-current={on ? "page" : undefined}
+                data-testid={`sum-${f.key}`}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold ring-1",
-                  on ? "bg-brand-600 text-on-brand shadow-[0_4px_12px_-2px_rgb(109_40_217/0.35)] ring-brand-600" : "bg-surface text-gray-700 ring-gray-200",
+                  "flex flex-col rounded-2xl px-3 py-2.5 ring-1",
+                  on ? "bg-brand-600 text-on-brand ring-brand-600 shadow-[0_4px_12px_-2px_rgb(109_40_217/0.35)]" : f.tone ? TONE[f.tone].soft : "bg-surface text-gray-700 ring-gray-200",
                 )}
               >
-                {dot && <span className={cn("size-2 rounded-full", dot)} aria-hidden />}
-                {label}
+                <span className="flex min-h-[2lh] items-start gap-1 text-[11px] leading-tight font-semibold">
+                  {Icon && <Icon className="mt-px size-3.5 shrink-0" aria-hidden />}
+                  {t(f.label)}
+                </span>
+                <span className="mt-1 block text-[15px] font-bold tabular-nums">{t("{n} маг.", { n: f.count })}</span>
+                {f.amount !== null && <span className="block truncate text-[11px] tabular-nums opacity-80">{t.money(f.amount)}</span>}
               </Link>
             );
           })}

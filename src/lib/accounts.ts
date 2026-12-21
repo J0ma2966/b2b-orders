@@ -128,3 +128,4 @@ export async function supplierDebtStates(supplierId: string, opts: { shopIds?: s
   });
   return new Map(states.map((s) => [s.shopId, s]));
 }
+

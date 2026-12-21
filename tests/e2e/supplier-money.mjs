@@ -1,0 +1,50 @@
+// Этап 2: магазины и деньги — фильтры по долгу одной строкой, экран «Деньги», касса доставщиков по дням,
+// акт сверки и «Напомнить о долге» в карточке магазина.
+// DATABASE_URL=… TEST_PASSWORD=… CHROMIUM_PATH=/opt/pw-browsers/chromium node tests/e2e/supplier-money.mjs [ru|uz]
+import assert from "node:assert/strict";
+import { DESKTOP, L, PHONE, log, one, setup, sql } from "./lib/supplier.mjs";
+
+const OUT = process.env.E2E_OUT ?? "/tmp/supplier-stages/2-money";
+const { browser, supplierId, login, shot, go } = await setup(OUT);
+const debtor = one(`SELECT "shopId" FROM "ShopAccount" WHERE "supplierId" = '${supplierId}' AND balance > 0 ORDER BY balance DESC LIMIT 1`);
+assert.ok(debtor, "нужен магазин с долгом");
+// Напоминание — не чаще раза в сутки: убираем прошлое, чтобы сценарий повторялся
+sql(`DELETE FROM "Notification" WHERE type = 'debt.reminder'`);
+
+const phone = await login(PHONE);
+await go(phone, "/supplier/money");
+for (const id of ["money-owed", "money-overdue", "money-couriers", "money-received"]) await phone.getByTestId(id).waitFor();
+assert.ok((await phone.getByTestId("debtors").locator("li").count()) > 0, "список должников");
+await shot(phone, "01-telefon-dengi");
+await shot(phone, "01b-telefon-dengi-polnostyu", true);
+
+await go(phone, "/supplier/shops");
+assert.equal(await phone.getByTestId("shop-filters").locator("a").count(), 6, "6 фильтров без повторов");
+await shot(phone, "02-telefon-magaziny");
+
+await go(phone, `/supplier/shops/${debtor}`);
+await phone.getByTestId("remind-debt").click();
+await phone.getByText(L("Напоминание отправлено магазину", "Eslatma doʻkonga yuborildi")).waitFor();
+assert.equal(one(`SELECT count(*) FROM "Notification" WHERE type = 'debt.reminder'`) !== "0", true);
+await phone.getByTestId("remind-debt").click();
+await phone.getByText(L("Сегодня уже напоминали", "Bugun allaqachon eslatilgan")).waitFor();
+await shot(phone, "03-telefon-magazin-napomnit");
+
+await go(phone, "/supplier/cash");
+assert.ok((await phone.getByTestId("cash-days").count()) > 0, "касса по дням");
+await shot(phone, "04-telefon-kassa-po-dnyam", true);
+await phone.context().close();
+
+const desk = await login(DESKTOP);
+await go(desk, "/supplier/money");
+await shot(desk, "05-kompyuter-dengi");
+await go(desk, `/documents/supplier/reconciliation/${debtor}?from=2026-11-01`);
+await desk.getByTestId("recon-closing").waitFor();
+const closing = (await desk.getByTestId("recon-closing").locator("td").last().innerText()).replace(/\D/g, "");
+const balance = one(`SELECT round(balance)::text FROM "ShopAccount" WHERE "shopId" = '${debtor}' AND "supplierId" = '${supplierId}'`);
+assert.equal(closing, balance, "сальдо акта = долг магазина");
+await shot(desk, "06-kompyuter-akt-sverki", true);
+await go(desk, "/supplier/cash");
+await shot(desk, "07-kompyuter-kassa");
+await browser.close();
+log("готово:", OUT);

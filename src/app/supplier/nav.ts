@@ -59,8 +59,9 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
     label: "Магазины и деньги",
     short: "Деньги",
     icon: "💰",
-    href: "/supplier/shops",
+    href: "/supplier/money",
     items: [
+      { href: "/supplier/money", label: "Деньги", icon: "💰" },
       { href: "/supplier/shops", label: "Магазины и долги", icon: "🏪" },
       { href: "/supplier/cash", label: "Касса доставщиков", icon: "💵" },
       { href: "/supplier/reports", label: "Отчёты", icon: "📈" },
