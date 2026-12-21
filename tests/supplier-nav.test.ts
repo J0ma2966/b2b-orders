@@ -37,5 +37,9 @@ describe("меню поставщика: 5 групп и «Где я»", () => {
     expect(has("COURIERS", "/supplier/delivery")).toBe(false);
     expect(has("COURIERS", "/supplier/cash")).toBe(true);
     expect(has(null, "/supplier/cash") && has(null, "/supplier/delivery")).toBe(true);
+    // Дилеры — только у завода, который продаёт через дилеров
+    expect(has("DEALERS", "/supplier/dealers")).toBe(true);
+    expect(has(null, "/supplier/dealers") || has("COURIERS", "/supplier/dealers") || has("SELF", "/supplier/dealers")).toBe(false);
+    expect(supplierWhere("/supplier/dealers/d1")).toMatchObject({ back: "/supplier/dealers", crumbs: expect.arrayContaining([{ label: "Дилер", href: "/supplier/dealers/d1" }]) });
   });
 });

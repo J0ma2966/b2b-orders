@@ -63,6 +63,8 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
     href: "/supplier/money",
     items: [
       { href: "/supplier/money", label: "Деньги", icon: "💰" },
+      // Только у завода с дилерами («Как вы продаёте?» → «Через дилеров»)
+      { href: "/supplier/dealers", label: "Дилеры", icon: "🤝" },
       { href: "/supplier/shops", label: "Магазины и долги", tile: "Магазины", icon: "🏪" },
       { href: "/supplier/cash", label: "Касса доставщиков", tile: "Касса", icon: "💵" },
       { href: "/supplier/reports", label: "Отчёты", icon: "📈" },
@@ -89,14 +91,15 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
 // Скрытый раздел по-прежнему открывается по ссылке (уведомление, закладка), его просто нет в меню.
 const HIDDEN: Record<SalesMode, string[]> = {
   // Развозит сам: доставщиков нет — нет и их кассы
-  SELF: ["/supplier/cash"],
+  SELF: ["/supplier/cash", "/supplier/dealers"],
   // Развозят доставщики (или дилеры): «Мои доставки» — режим, когда владелец развозит сам
-  COURIERS: ["/supplier/delivery"],
+  COURIERS: ["/supplier/delivery", "/supplier/dealers"],
   DEALERS: ["/supplier/delivery"],
 };
 
 export function supplierGroups(mode: SalesMode | null | undefined): NavGroup[] {
-  const hidden = mode ? HIDDEN[mode] : [];
+  // Дилеры — только когда выбран ответ «Через дилеров»
+  const hidden = mode ? HIDDEN[mode] : ["/supplier/dealers"];
   return SUPPLIER_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !hidden.includes(i.href)) }));
 }
 
@@ -128,6 +131,7 @@ const DEEP: [RegExp, string][] = [
   [/^\/supplier\/catalog\/[^/]+$/, "Товар"],
   [/^\/supplier\/stock\/[^/]+$/, "Товар на складе"],
   [/^\/supplier\/team\/[^/]+$/, "Сотрудник"],
+  [/^\/supplier\/dealers\/[^/]+$/, "Дилер"],
   [/^\/supplier\/replacements\/[^/]+$/, "Замена"],
   [/^\/supplier\/territory\/couriers$/, "Доставщики по районам"],
   [/^\/supplier\/territory\/days$/, "Дни доставки"],
