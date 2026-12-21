@@ -1,5 +1,6 @@
 "use server";
 
+import { ALL_TILES } from "./tiles";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -18,7 +19,6 @@ import { INN_TAKEN, resubmitSupplier, saveOrderTerms, saveSalesMode, saveSupplie
 import { saveCourierSchedule, saveCourierSplit, saveSchedule } from "@/lib/delivery-schedule";
 import { createMinOrderLimit, deleteMinOrderLimit, updateMinOrderLimit } from "@/lib/min-order";
 import { parseSalesMode } from "@/lib/sales-mode";
-import { SUPPLIER_NAV } from "./nav";
 import { coord, formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
 
 const roleTag = actorRoleTag;
@@ -409,7 +409,7 @@ export async function deleteMinOrderLimitAction(_prev: FormState, formData: Form
 // «Настроить плитки»: что показывать на главной (личная настройка сотрудника, меню не меняется)
 export async function saveHomeTilesAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
-  const all = SUPPLIER_NAV.map((i) => i.href).filter((h) => h !== "/supplier");
+  const all = ALL_TILES.map((i) => i.href);
   const shown = new Set(formData.getAll("show").map(String));
   const hiddenTiles = all.filter((h) => !shown.has(h));
   await db.supplierMember.update({ where: { id: ctx.membership.id }, data: { hiddenTiles } });

@@ -73,20 +73,28 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
       take: PAGE_SIZE,
     }),
   ]);
+  // С плитки «Заканчиваются» — экран одной цели: только эти товары и кнопка «Приход товара»
+  const focused = !!stock;
   return (
     <>
       <PageHeader
-        title="Товары"
+        title={stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : "Товары"}
+        subtitle={focused ? t("Пора докупить: {n}", { n: total }) : undefined}
         actions={
-          <>
+          focused ? undefined : <>
             <ButtonLink href="/supplier/catalog/import" variant="secondary">{t("Загрузить из Excel")}</ButtonLink>
             <ButtonLink href="/supplier/income" variant="secondary">{t("+ Приход")}</ButtonLink>
             <ButtonLink href="/supplier/catalog/new">{t("+ Товар")}</ButtonLink>
           </>
         }
       />
+      {focused && (
+        <Link href="/supplier/income" className="mb-4 flex h-12 items-center justify-center rounded-2xl bg-brand-600 text-[15px] font-semibold text-on-brand shadow-sm" data-testid="go-income">
+          {t("Приход товара")}
+        </Link>
+      )}
       {/* Склад одним взглядом: сколько товара в деньгах и что пора докупить */}
-      <div className="mb-4 grid grid-cols-2 gap-2 min-[380px]:grid-cols-3 lg:grid-cols-4" data-testid="stock-summary">
+      {!focused && <div className="mb-4 grid grid-cols-2 gap-2 min-[380px]:grid-cols-3 lg:grid-cols-4" data-testid="stock-summary">
         <div className="col-span-2 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200 min-[380px]:col-span-3 lg:col-span-1">
           <div className="text-xs font-medium text-amber-800">{t("Склад на сумму")}</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-amber-950" data-testid="stock-value">{t.money(totals.value)}</div>
@@ -109,16 +117,18 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
             <span className="mt-0.5 text-xl font-bold tabular-nums sm:text-2xl">{n}</span>
           </Link>
         ))}
-      </div>
-      <FilterBar
-        q={q}
-        status={filter}
-        allLabel="Все категории"
-        statuses={[...categories.map((c) => [c.id, c.name] as [string, string]), ["archived", "🗄 Удалённые из каталога"]]}
-        placeholder="Название, бренд, артикул"
-      />
+      </div>}
+      {!focused && (
+        <FilterBar
+          q={q}
+          status={filter}
+          allLabel="Все категории"
+          statuses={[...categories.map((c) => [c.id, c.name] as [string, string]), ["archived", "🗄 Удалённые из каталога"]]}
+          placeholder="Название, бренд, артикул"
+        />
+      )}
       {products.length === 0 ? (
-        <EmptyState>{q || filter ? t("Ничего не найдено") : t("Каталог пуст. Добавьте первый товар.")}</EmptyState>
+        <EmptyState>{focused && !q ? t("Всего хватает") : q || filter ? t("Ничего не найдено") : t("Каталог пуст. Добавьте первый товар.")}</EmptyState>
       ) : (
         <Card className="p-0 sm:p-0">
           <ul className="divide-y divide-gray-100">

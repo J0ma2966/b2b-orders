@@ -103,14 +103,18 @@ export function DebtPaymentForm({ shopId, today, balance, overdueAmount = 0 }: {
           </b>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="Дата" name="date" error={fe.date}>
-          <Input name="date" type="date" defaultValue={state.values?.date ?? today} />
-        </Field>
-        <Field label="Комментарий" name="comment">
-          <Input name="comment" defaultValue={state.values?.comment} />
-        </Field>
-      </div>
+      {/* Дата и комментарий нужны редко — спрятаны, по умолчанию оплата сегодняшним днём */}
+      <details className="group rounded-xl ring-1 ring-gray-200 open:p-3" open={!!fe.date}>
+        <summary className="cursor-pointer list-none px-3.5 py-2.5 text-sm text-gray-600 group-open:p-0 group-open:pb-2">{t("Другая дата или комментарий")}</summary>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Дата" name="date" error={fe.date}>
+            <Input name="date" type="date" defaultValue={state.values?.date ?? today} />
+          </Field>
+          <Field label="Комментарий" name="comment">
+            <Input name="comment" defaultValue={state.values?.comment} />
+          </Field>
+        </div>
+      </details>
       <SubmitButton className="w-full py-3.5 text-[15px]" confirm="Записать оплату? Долг магазина изменится.">{t("Подтвердить оплату")}</SubmitButton>
     </ActionForm>
   );

@@ -26,6 +26,9 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
   const counts = Object.fromEntries(ORDER_BUCKETS.map((b) => [b.key, b.statuses.reduce((n, st) => n + (byStatus.get(st) ?? 0), 0)])) as Record<OrderBucket, number>;
   const status = typeof sp.status === "string" ? sp.status : (ORDER_BUCKETS.find((b) => b.key !== "closed" && counts[b.key] > 0)?.key ?? "closed");
   const bucket = bucketOf(status);
+  // Открыт с плитки главной (?status=…) — экран одной цели: только этот список, без ряда кнопок
+  const focused = typeof sp.status === "string";
+  const searchable = !focused || status === "all" || bucket === "closed";
   const n = Number(q.replace(/^№/, ""));
   const where: Prisma.OrderWhereInput = {
     supplierId: ctx.supplier.id,
@@ -83,9 +86,13 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
   );
   return (
     <>
-      <PageHeader title="Заказы" actions={<><Link href="/documents/supplier/picking" className="text-sm text-brand-600">{t("Лист сборки")}</Link><ExportLink href={`/api/export/supplier/orders?status=${status}`} /></>} />
+      <PageHeader
+        title={focused ? (FOCUS_TITLE[bucket ?? "all"] ?? "Заказы") : "Заказы"}
+        subtitle={focused ? t(FOCUS_HINT[bucket ?? "all"] ?? "Нажмите на заказ, чтобы открыть его") : undefined}
+        actions={focused ? undefined : <><Link href="/documents/supplier/picking" className="text-sm text-brand-600">{t("Лист сборки")}</Link><ExportLink href={`/api/export/supplier/orders?status=${status}`} /></>}
+      />
       {/* 6 кнопок с цифрами: «Проблемы» первой, красной, если есть */}
-      <nav className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label={t("Заказы")} data-testid="order-buckets">
+      {!focused && <nav className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label={t("Заказы")} data-testid="order-buckets">
         {ORDER_BUCKETS.map((b) => {
           const on = bucket === b.key;
           const hot = b.key === "problems" && counts.problems > 0;
@@ -105,8 +112,8 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
             </Link>
           );
         })}
-      </nav>
-      <form action="/supplier/orders" role="search" className="mb-3 flex gap-2">
+      </nav>}
+      {searchable && <form action="/supplier/orders" role="search" className="mb-3 flex gap-2">
         <input type="hidden" name="status" value={status} />
         <input
           name="q"
@@ -116,10 +123,10 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
           aria-label={t("Номер или магазин")}
           className="block w-full rounded-2xl border-0 bg-surface px-4 py-2.5 text-base ring-1 ring-gray-200 placeholder:text-gray-400 focus:ring-2 focus:ring-brand-500 focus:outline-none sm:max-w-sm sm:text-sm"
         />
-        <Link href="/supplier/orders?status=all" className={cn("shrink-0 self-center text-sm", status === "all" ? "font-semibold text-brand-700" : "text-brand-600")}>{t("Все заказы")}</Link>
-      </form>
+        {!focused && <Link href="/supplier/orders?status=all" className={cn("shrink-0 self-center text-sm", status === "all" ? "font-semibold text-brand-700" : "text-brand-600")}>{t("Все заказы")}</Link>}
+      </form>}
       {rows.length === 0 ? (
-        <EmptyState>{t("Заказов не найдено")}</EmptyState>
+        <EmptyState>{focused && !q ? t(FOCUS_EMPTY[bucket ?? "all"] ?? "Заказов нет") : t("Заказов не найдено")}</EmptyState>
       ) : (
         <>
           {/* Массовые действия — только там, где они нужны: новые, сборка, готовые */}
@@ -157,4 +164,29 @@ const BUCKET_ON: Record<OrderBucket, string> = {
   ready: "bg-teal-600 text-white ring-teal-600",
   transit: "bg-sky-600 text-white ring-sky-600",
   closed: "bg-gray-600 text-white ring-gray-600",
+};
+
+// Экран с плитки главной: заголовок, подсказка «что здесь делать» и пустое состояние
+const FOCUS_TITLE: Record<string, string> = {
+  new: "Новые заказы",
+  work: "В сборке",
+  ready: "Готовы к отправке",
+  transit: "В пути",
+  problems: "Проблемы",
+  closed: "Закрытые заказы",
+  all: "Все заказы",
+};
+const FOCUS_HINT: Record<string, string> = {
+  new: "Откройте заказ, проверьте и примите его",
+  work: "Откройте заказ и отметьте, что он собран",
+  ready: "Откройте заказ и передайте его доставщику",
+  transit: "Заказы у доставщиков, по каждому доставщику отдельно",
+  problems: "Откройте заказ и решите, что делать",
+};
+const FOCUS_EMPTY: Record<string, string> = {
+  new: "Новых заказов нет",
+  work: "Сейчас ничего не собирается",
+  ready: "Готовых к отправке заказов нет",
+  transit: "Сейчас в пути ничего нет",
+  problems: "Проблем нет",
 };

@@ -21,8 +21,8 @@ export type NavGroup = {
 export const SUPPLIER_GROUPS: NavGroup[] = [
   {
     key: "today",
-    label: "Сегодня",
-    short: "Сегодня",
+    label: "Главная",
+    short: "Главная",
     icon: "🏠",
     href: "/supplier",
     items: [{ href: "/supplier", label: "Главная", icon: "📊" }],
@@ -63,11 +63,16 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
     href: "/supplier/money",
     items: [
       { href: "/supplier/money", label: "Деньги", icon: "💰" },
+      { href: "/supplier/pay", label: "Принять оплату", icon: "💵" },
+      { href: "/supplier/act", label: "Акт сверки", icon: "🧾" },
       // Только у завода с дилерами («Как вы продаёте?» → «Через дилеров»)
       { href: "/supplier/dealers", label: "Дилеры", icon: "🤝" },
       { href: "/supplier/shops", label: "Магазины и долги", tile: "Магазины", icon: "🏪" },
       { href: "/supplier/cash", label: "Касса доставщиков", tile: "Касса", icon: "💵" },
-      { href: "/supplier/reports", label: "Отчёты", icon: "📈" },
+      { href: "/supplier/reports", label: "Продажи", icon: "📈" },
+      { href: "/supplier/reports/couriers", label: "Отчёт по доставщикам", icon: "🚚" },
+      { href: "/supplier/reports/shops", label: "Отчёт по магазинам", icon: "🏪" },
+      { href: "/supplier/reports/products", label: "Отчёт по товарам", icon: "📦" },
       { href: "/supplier/commission", label: "Комиссия платформы", tile: "Комиссия", icon: "🧮" },
     ],
   },
@@ -91,7 +96,7 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
 // Скрытый раздел по-прежнему открывается по ссылке (уведомление, закладка), его просто нет в меню.
 const HIDDEN: Record<SalesMode, string[]> = {
   // Развозит сам: доставщиков нет — нет и их кассы
-  SELF: ["/supplier/cash", "/supplier/dealers"],
+  SELF: ["/supplier/cash", "/supplier/dealers", "/supplier/reports/couriers"],
   // Развозят доставщики (или дилеры): «Мои доставки» — режим, когда владелец развозит сам
   COURIERS: ["/supplier/delivery", "/supplier/dealers"],
   DEALERS: ["/supplier/delivery"],
@@ -132,6 +137,7 @@ const DEEP: [RegExp, string][] = [
   [/^\/supplier\/stock\/[^/]+$/, "Товар на складе"],
   [/^\/supplier\/team\/[^/]+$/, "Сотрудник"],
   [/^\/supplier\/dealers\/[^/]+$/, "Дилер"],
+  [/^\/supplier\/pay\/[^/]+$/, "Магазин"],
   [/^\/supplier\/replacements\/[^/]+$/, "Замена"],
   [/^\/supplier\/territory\/couriers$/, "Доставщики по районам"],
   [/^\/supplier\/territory\/days$/, "Дни доставки"],

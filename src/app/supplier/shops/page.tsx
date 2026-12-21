@@ -62,12 +62,25 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
     { key: "new", label: "Новые магазины", tone: null, count: all.filter((r) => r.shop.status === "NEW").length, amount: null },
     { key: "blocked", label: "Заблокированные", tone: null, count: all.filter((r) => r.shop.isBlocked).length, amount: null },
   ];
+  // Открыт с плитки главной (?status=…) — экран одной цели, без ряда фильтров
+  const focused = !!filter;
+  const title = focused ? (FOCUS_TITLE[filter] ?? "Магазины") : "Магазины";
+  const focusSum = filter === "debt" ? sum.owed : filter === "overdue" ? sum.overdue.amount : null;
   return (
     <>
-      <PageHeader title="Магазины и долги" subtitle={t("Магазины должны: {sum}", { sum: t.money(sum.owed) })} actions={<ExportLink href="/api/export/supplier/debts" />} />
+      <PageHeader
+        title={title}
+        subtitle={focusSum !== null ? t("Всего: {sum}", { sum: t.money(focusSum) }) : !focused ? t("Магазины должны: {sum}", { sum: t.money(sum.owed) }) : undefined}
+        actions={focused ? undefined : <ExportLink href="/api/export/supplier/debts" />}
+      />
       <div className="stagger space-y-3">
+        {(filter === "debt" || filter === "overdue") && (
+          <Link href="/supplier/pay" className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-brand-600 text-[15px] font-semibold text-on-brand shadow-sm" data-testid="go-pay">
+            {t("Принять оплату")}
+          </Link>
+        )}
         {/* Одна строка фильтров без повторов: у каждого — число магазинов, у долгов — ещё и сумма */}
-        <nav className="grid grid-cols-2 gap-2 min-[380px]:grid-cols-3 sm:grid-cols-6" aria-label={t("Фильтр")} data-testid="shop-filters">
+        {!focused && <nav className="grid grid-cols-2 gap-2 min-[380px]:grid-cols-3 sm:grid-cols-6" aria-label={t("Фильтр")} data-testid="shop-filters">
           {filters.map((f) => {
             const on = filter === f.key;
             const Icon = f.tone ? TONE_ICON[f.tone] : null;
@@ -91,7 +104,7 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
               </Link>
             );
           })}
-        </nav>
+        </nav>}
 
         <form action="/supplier/shops" role="search" className="relative">
           {filter && <input type="hidden" name="status" value={filter} />}
@@ -139,3 +152,14 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
     </>
   );
 }
+
+const FOCUS_TITLE: Record<string, string> = {
+  debt: "Долги магазинов",
+  overdue: "Просрочили оплату",
+  due: "Должны, срок не прошёл",
+  prepay: "Предоплата",
+  none: "Без долга",
+  new: "Новые магазины",
+  blocked: "Заблокированные",
+  credit: "Работают в долг",
+};

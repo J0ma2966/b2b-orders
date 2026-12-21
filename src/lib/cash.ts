@@ -87,3 +87,12 @@ export async function courierCashDays(supplierId: string, courierId: string, onH
   ]);
   return cashByDay(days, new Map(took.map((r) => [r.day, r.sum])), new Map(handed.map((r) => [r.day, r.sum])), onHandNow);
 }
+
+// Наличные у всех доставщиков вместе (главная): получено наличными минус сданное
+export async function cashOnHandTotal(supplierId: string) {
+  const [got, handed] = await Promise.all([
+    db.order.aggregate({ where: { supplierId, courierId: { not: null }, receivedMethod: "CASH", receivedAmount: { not: null } }, _sum: { receivedAmount: true } }),
+    db.cashHandover.aggregate({ where: { supplierId }, _sum: { amount: true } }),
+  ]);
+  return r2(num(got._sum.receivedAmount) - num(handed._sum.amount));
+}

@@ -1,19 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { tileBadges } from "@/app/supplier/tiles";
+import { ALL_TILES, tileBadges, tileGroups } from "@/app/supplier/tiles";
 
 const zero = { placed: 0, problems: 0, cancelRequests: 0, overdueDebts: 0, ready: 0, myDeliveries: 0, replacements: 0, lowStock: 0, overdueCommission: 0 };
 const later = new Date("2027-03-01T00:00:00Z");
+const hrefs = (mode: Parameters<typeof tileGroups>[0]) => tileGroups(mode).flatMap((g) => g.tiles.map((t) => t.href));
 
-describe("значки на плитках главной", () => {
-  it("проблемы заказов — красный, иначе новые — жёлтый", () => {
-    expect(tileBadges({ ...zero, placed: 3, problems: 1 }, later)["/supplier/orders"]).toEqual({ tone: "red", n: 1 });
-    expect(tileBadges({ ...zero, placed: 3 }, later)["/supplier/orders"]).toEqual({ tone: "amber", n: 3 });
+describe("плитки главной", () => {
+  it("каждая плитка — свой адрес", () => {
+    expect(new Set(ALL_TILES.map((t) => t.href)).size).toBe(ALL_TILES.length);
   });
-  it("без дел значков нет; новые разделы — «новое» до февраля", () => {
+  it("значки: новые и проблемы — красные, готовые и замены — жёлтые", () => {
+    const b = tileBadges({ ...zero, placed: 3, problems: 1, cancelRequests: 1, ready: 2, replacements: 4 }, later);
+    expect(b["/supplier/orders?status=new"]).toEqual({ tone: "red", n: 3 });
+    expect(b["/supplier/orders?status=problems"]).toEqual({ tone: "red", n: 2 });
+    expect(b["/supplier/orders?status=ready"]).toEqual({ tone: "amber", n: 2 });
+    expect(b["/supplier/replacements?status=NEW"]).toEqual({ tone: "amber", n: 4 });
+  });
+  it("без дел значков нет; новые плитки — «новое» до февраля", () => {
     expect(tileBadges(zero, later)).toEqual({});
-    expect(tileBadges(zero, new Date("2026-12-21T00:00:00Z"))["/supplier/income"]).toEqual({ tone: "green", text: "новое" });
+    expect(tileBadges(zero, new Date("2026-12-21T00:00:00Z"))["/supplier/pay"]).toEqual({ tone: "green", text: "новое" });
   });
-  it("просроченные долги — красный на «Магазины и долги»", () => {
-    expect(tileBadges({ ...zero, overdueDebts: 2, lowStock: 4 }, later)).toMatchObject({ "/supplier/shops": { tone: "red", n: 2 }, "/supplier/catalog": { tone: "amber", n: 4 } });
+  it("просроченные долги — красный на «Долги магазинов», мало товара — жёлтый на «Заканчиваются»", () => {
+    expect(tileBadges({ ...zero, overdueDebts: 2, lowStock: 4 }, later)).toMatchObject({
+      "/supplier/shops?status=debt": { tone: "red", n: 2 },
+      "/supplier/catalog?stock=low": { tone: "amber", n: 4 },
+    });
+  });
+  it("плитки по ответу «Как вы продаёте?»", () => {
+    expect(hrefs("SELF")).toContain("/supplier/delivery");
+    expect(hrefs("SELF")).not.toContain("/supplier/cash");
+    expect(hrefs("COURIERS")).toContain("/supplier/cash");
+    expect(hrefs("COURIERS")).not.toContain("/supplier/dealers");
+    expect(hrefs("DEALERS")).toContain("/supplier/dealers");
+    expect(hrefs(null)).not.toContain("/supplier/dealers");
+    expect(tileGroups("COURIERS", ["/supplier/map"]).flatMap((g) => g.tiles.map((t) => t.href))).not.toContain("/supplier/map");
   });
 });

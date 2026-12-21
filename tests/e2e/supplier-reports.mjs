@@ -1,5 +1,6 @@
-// Этап 4: отчёты — обзор с графиком, каждая доставка (когда заказан, когда и кто доставил),
-// карточки доставщиков с историей заказов.
+// Отчёты — отдельные экраны с плиток: «Продажи» (график), «По доставщикам» (карточки и история
+// заказов доставщика: когда заказан, когда и кто доставил), «По магазинам», «По товарам».
+// Без вкладок и рядов кнопок: период День/Неделя/Месяц, свой период — под кнопкой.
 // DATABASE_URL=… TEST_PASSWORD=… CHROMIUM_PATH=/opt/pw-browsers/chromium node tests/e2e/supplier-reports.mjs [ru|uz]
 import assert from "node:assert/strict";
 import { DESKTOP, PHONE, log, one, setup } from "./lib/supplier.mjs";
@@ -9,13 +10,24 @@ const { browser, supplierId, login, shot, go } = await setup(OUT);
 const delivered = Number(one(`SELECT count(*) FROM "Order" WHERE "supplierId" = '${supplierId}' AND status IN ('COMPLETED','PARTIALLY_ACCEPTED') AND "courierId" IS NOT NULL`));
 assert.ok(delivered > 0, "нужны доставленные заказы");
 
+// За последний год: свой период
+const day = (d) => d.toISOString().slice(0, 10);
+const YEAR = `period=custom&from=${day(new Date(Date.now() - 365 * 864e5))}&to=${day(new Date())}`;
 const phone = await login(PHONE);
-await go(phone, "/supplier/reports?period=year");
+await go(phone, `/supplier/reports?${YEAR}`);
 await phone.getByTestId("sales-chart").waitFor();
-assert.equal(await phone.getByTestId("report-tabs").locator("a").count(), 4);
+assert.equal(await phone.getByTestId("report-tabs").count(), 0, "без вкладок");
+assert.equal(await phone.getByTestId("report-period").locator("a").count(), 3, "День / Неделя / Месяц");
 await shot(phone, "01-telefon-obzor", true);
 
-await go(phone, "/supplier/reports?period=year&tab=couriers");
+await go(phone, `/supplier/reports/shops?${YEAR}`);
+assert.ok((await phone.getByTestId("shops-report").locator("li").count()) > 0, "отчёт по магазинам");
+await shot(phone, "02a-telefon-magaziny", true);
+await go(phone, `/supplier/reports/products?${YEAR}`);
+assert.ok((await phone.getByTestId("products-report").locator("li").count()) > 0, "отчёт по товарам");
+await shot(phone, "02b-telefon-tovary", true);
+
+await go(phone, `/supplier/reports/couriers?${YEAR}`);
 await phone.getByTestId("courier-cards").waitFor();
 await shot(phone, "02-telefon-dostavshiki", true);
 await phone.getByTestId("courier-history").first().click();
@@ -33,10 +45,10 @@ await shot(phone, "03-telefon-istoriya-dostavshika", true);
 await phone.context().close();
 
 const desk = await login(DESKTOP);
-await go(desk, "/supplier/reports?period=year");
-await shot(desk, "04-kompyuter-obzor");
-await go(desk, "/supplier/reports?period=year&tab=deliveries");
-await desk.getByTestId("deliveries").waitFor();
-await shot(desk, "05-kompyuter-dostavki");
+await go(desk, `/supplier/reports?${YEAR}`);
+await shot(desk, "04-kompyuter-prodazhi");
+await go(desk, `/supplier/reports/couriers?${YEAR}`);
+await desk.getByTestId("courier-cards").waitFor();
+await shot(desk, "05-kompyuter-dostavshiki");
 await browser.close();
-log("этап 4: OK", shown, total);
+log("отчёты: OK", shown, total);

@@ -112,19 +112,20 @@ export function GroupBarNav({ groups, badges }: { groups: NavGroup[]; badges?: N
 
 // «Где я» над каждой внутренней страницей: большая кнопка «Назад» (на шаг вверх), путь
 // «Главная › Группа › Раздел › Страница» в цвете группы, а на телефоне — разделы группы кнопками.
-export function WhereAmI({ groups, badges }: { groups: NavGroup[]; badges?: NavBadges }) {
+export function WhereAmI({ groups }: { groups: NavGroup[]; badges?: NavBadges }) {
   const pathname = usePathname() ?? "";
   const t = useT();
   const where = supplierWhere(pathname);
   const named = useCrumbName(pathname);
-  if (!where || !where.back) return null;
+  if (!where || !where.back || !groups.length) return null;
   const tone = GROUP_TONE[where.group.key];
-  const group = groups.find((g) => g.key === where.group.key);
-  const sections = group?.items ?? [];
-  const active = activeHref(pathname, groups);
-  const deep = where.crumbs.length > 3 || (where.crumbs.length === 3 && where.section?.href === where.group.href);
+  const n = where.crumbs.length;
+  // На телефоне — один пункт: группа, а на вложенной странице — раздел, из которого пришли
+  // (название самого экрана крупно ниже)
+  const deep = n > 3 || (n === 3 && where.section?.href === where.group.href);
+  const onPhone = (i: number) => (deep ? i === n - 2 : i === 1);
   return (
-    <div className="mb-4 space-y-3" data-testid="where-am-i" data-group={where.group.key}>
+    <div className="mb-4" data-testid="where-am-i" data-group={where.group.key}>
       <div className="flex items-center gap-3">
         <Link
           href={where.back}
@@ -137,46 +138,21 @@ export function WhereAmI({ groups, badges }: { groups: NavGroup[]; badges?: NavB
         </Link>
         <ol className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-sm whitespace-nowrap [scrollbar-width:none]" aria-label={t("Где я")}>
           {where.crumbs.map((c, i) => {
-            const last = i === where.crumbs.length - 1;
+            const last = i === n - 1;
             return (
-              <li key={c.href + i} className={cn("flex items-center gap-1", i === 0 && "hidden sm:flex")}>
-                {i === 1 && <span className={cn("size-2.5 shrink-0 rounded-full", tone.dot)} aria-hidden />}
+              <li key={c.href + i} className={cn("flex items-center gap-1", !onPhone(i) && "hidden sm:flex")}>
+                {onPhone(i) && <span className={cn("size-2.5 shrink-0 rounded-full", tone.dot)} aria-hidden />}
                 {last ? (
                   <span className={cn("font-semibold", tone.text)} aria-current="page">{named ?? t(c.label)}</span>
                 ) : (
-                  <Link href={c.href} className="text-gray-500 hover:text-gray-800">{t(c.label)}</Link>
+                  <Link href={c.href} className={cn(onPhone(i) ? cn("font-medium", tone.text) : "text-gray-500", "hover:text-gray-800")}>{t(c.label)}</Link>
                 )}
-                {!last && <ChevronRight className="size-3.5 shrink-0 text-gray-300" aria-hidden />}
+                {!last && <ChevronRight className={cn("size-3.5 shrink-0 text-gray-300", "hidden sm:block")} aria-hidden />}
               </li>
             );
           })}
         </ol>
       </div>
-      {/* Разделы группы — на телефоне и планшете (на компьютере они в меню слева). На вложенных страницах
-          и на странице «Настройки» (она сама — список разделов) не нужны */}
-      {sections.length > 1 && !deep && pathname !== "/supplier/more" && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] lg:hidden" data-testid="group-sections">
-          {sections.map((s) => {
-            const on = s.href === active;
-            return (
-              <Link
-                key={s.href}
-                href={s.href}
-                transitionTypes={["tab"]}
-                aria-current={on ? "page" : undefined}
-                className={cn(
-                  "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm",
-                  on ? cn(tone.solid, "font-semibold shadow-sm") : "bg-surface text-gray-700 ring-1 ring-gray-200",
-                )}
-              >
-                <Icon emoji={s.icon} className="size-4" />
-                {t(s.label)}
-                <Count n={badges?.[s.href] ?? 0} className={on ? "bg-white text-red-600" : undefined} />
-              </Link>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

@@ -43,7 +43,7 @@ await page.waitForURL(`${BASE}/supplier`, { timeout: 15000 });
 // Нижняя панель: пока страница догружается потоком, в DOM бывает и её заглушка — берём видимую
 const bottom = page.locator("nav.fixed:visible").last();
 await bottom.waitFor();
-for (const label of [L("Сегодня", "Bugun"), L("Заказы", "Buyurtmalar"), L("Склад", "Ombor"), L("Деньги", "Pul"), L("Настройки", "Sozlamalar")]) {
+for (const label of [L("Главная", "Bosh sahifa"), L("Заказы", "Buyurtmalar"), L("Склад", "Ombor"), L("Деньги", "Pul"), L("Настройки", "Sozlamalar")]) {
   await bottom.getByText(label, { exact: true }).waitFor({ timeout: 5000 }).catch(() => assert.fail(`в нижней панели нет «${label}»`));
 }
 // Длинное верхнее меню на телефоне скрыто — разделы в нижней панели и «Ещё»
