@@ -1,3 +1,4 @@
+import { CrumbName } from "@/components/shell/crumb-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
@@ -41,6 +42,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const linkable = units.filter((u) => !u.baseUnitId);
   return (
     <>
+      <CrumbName name={product.name} />
       <PageHeader
         title={product.name}
         subtitle={

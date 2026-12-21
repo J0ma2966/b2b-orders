@@ -74,7 +74,6 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
     icon: "⚙️",
     href: "/supplier/more",
     items: [
-      { href: "/supplier/more", label: "Все настройки", icon: "⚙️" },
       { href: "/supplier/profile", label: "Профиль компании", icon: "🏢" },
       { href: "/supplier/team", label: "Сотрудники и доставщики", icon: "👥" },
       { href: "/supplier/audit", label: "Журнал действий", icon: "🧾" },
@@ -152,6 +151,9 @@ function sectionOf(pathname: string) {
 export function supplierWhere(pathname: string): Where | null {
   const path = pathname.replace(/\/+$/, "") || "/";
   const hit = sectionOf(path);
+  // Страница группы без своего пункта в меню («Настройки» — /supplier/more)
+  const hub = !hit ? SUPPLIER_GROUPS.find((g) => g.href === path) : undefined;
+  if (hub) return { group: hub, section: null, crumbs: [{ label: "Главная", href: "/supplier" }, { label: hub.label, href: hub.href }], back: "/supplier" };
   if (!hit) return null;
   const { group, item } = hit;
   if (group.key === "today") return { group, section: item, crumbs: [], back: null };
@@ -163,6 +165,7 @@ export function supplierWhere(pathname: string): Where | null {
   if (item.href !== group.href) crumbs.push({ label: item.label, href: item.href });
   const deep = path !== item.href ? DEEP.find(([re]) => re.test(path)) : undefined;
   if (path !== item.href) crumbs.push({ label: deep?.[1] ?? item.label, href: path });
-  const back = crumbs[crumbs.length - 2]?.href ?? "/supplier";
+  // Из раздела — на главную (а не в соседний раздел группы), со страницы внутри раздела — в раздел
+  const back = path === item.href ? "/supplier" : (crumbs[crumbs.length - 2]?.href ?? "/supplier");
   return { group, section: item, crumbs, back };
 }

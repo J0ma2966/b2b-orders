@@ -1,3 +1,4 @@
+import { CrumbName } from "@/components/shell/crumb-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert, Card, PageHeader } from "@/components/ui";
@@ -21,6 +22,7 @@ export default async function MemberSchedulePage({ params }: PageProps<"/supplie
   const names = new Map(view.deliverers.map((d) => [d.id, d.name]));
   return (
     <>
+      <CrumbName name={t.person(member.user.fullName)} />
       <PageHeader
         title={t.person(member.user.fullName)}
         subtitle={

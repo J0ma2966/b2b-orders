@@ -1,3 +1,4 @@
+import { CrumbName } from "@/components/shell/crumb-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, PageHeader } from "@/components/ui";
@@ -39,6 +40,7 @@ export default async function StockJournalPage({ params }: PageProps<"/supplier/
   };
   return (
     <>
+      <CrumbName name={unit.product.name} />
       <PageHeader
         title={`${unit.product.name} · ${t(unitName(unit))}`}
         subtitle={<Link href={`/supplier/catalog/${unit.productId}`} className="text-brand-600">{t("← К товару")}</Link>}

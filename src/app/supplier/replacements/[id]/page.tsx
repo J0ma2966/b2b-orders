@@ -1,3 +1,4 @@
+import { CrumbName } from "@/components/shell/crumb-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, DefinitionList, PageHeader } from "@/components/ui";
@@ -24,6 +25,7 @@ export default async function SupplierReplacementPage({ params }: PageProps<"/su
   const available = Number(r.productUnit.physicalQty) - Number(r.productUnit.reservedQty);
   return (
     <>
+      <CrumbName name={t("Замена №{n}", { n: r.number })} />
       <PageHeader
         title={t("Замена №{n}", { n: r.number })}
         subtitle={<Badge color={REPLACEMENT_STATUS_COLOR[r.status]}>{REPLACEMENT_STATUS_LABEL[r.status]}</Badge>}

@@ -9,6 +9,7 @@ import { useT } from "@/lib/i18n/client";
 import { supplierWhere, type NavGroup } from "@/app/supplier/nav";
 import type { NavBadges } from "./nav-links";
 import { GROUP_TONE } from "./group-tone";
+import { useCrumbName } from "./crumb-name";
 
 function isOn(pathname: string, href: string) {
   return href === "/supplier" ? pathname === "/supplier" : pathname === href || pathname.startsWith(href + "/");
@@ -41,7 +42,7 @@ export function GroupSideNav({ groups, badges }: { groups: NavGroup[]; badges?: 
       {groups.map((g) => {
         const tone = GROUP_TONE[g.key];
         const single = g.items.length === 1;
-        const groupOn = g.items.some((i) => i.href === active);
+        const groupOn = g.items.some((i) => i.href === active) || pathname === g.href;
         return (
           <section key={g.key} data-group={g.key}>
             <Link
@@ -95,7 +96,7 @@ export function GroupBarNav({ groups, badges }: { groups: NavGroup[]; badges?: N
     <nav className="flex gap-1.5 overflow-x-auto px-3 pb-2">
       {groups.map((g) => {
         const tone = GROUP_TONE[g.key];
-        const on = g.items.some((i) => i.href === active);
+        const on = g.items.some((i) => i.href === active) || pathname === g.href;
         const n = g.items.reduce((s, i) => s + (badges?.[i.href] ?? 0), 0);
         return (
           <Link key={g.key} href={g.href} className={cn("flex shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-sm", on ? cn(tone.soft, tone.text, "font-semibold") : "text-gray-700 hover:bg-gray-100")}>
@@ -115,6 +116,7 @@ export function WhereAmI({ groups, badges }: { groups: NavGroup[]; badges?: NavB
   const pathname = usePathname() ?? "";
   const t = useT();
   const where = supplierWhere(pathname);
+  const named = useCrumbName(pathname);
   if (!where || !where.back) return null;
   const tone = GROUP_TONE[where.group.key];
   const group = groups.find((g) => g.key === where.group.key);
@@ -140,7 +142,7 @@ export function WhereAmI({ groups, badges }: { groups: NavGroup[]; badges?: NavB
               <li key={c.href + i} className={cn("flex items-center gap-1", i === 0 && "hidden sm:flex")}>
                 {i === 1 && <span className={cn("size-2.5 shrink-0 rounded-full", tone.dot)} aria-hidden />}
                 {last ? (
-                  <span className={cn("font-semibold", tone.text)} aria-current="page">{t(c.label)}</span>
+                  <span className={cn("font-semibold", tone.text)} aria-current="page">{named ?? t(c.label)}</span>
                 ) : (
                   <Link href={c.href} className="text-gray-500 hover:text-gray-800">{t(c.label)}</Link>
                 )}

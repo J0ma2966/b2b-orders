@@ -1,3 +1,4 @@
+import { CrumbName } from "@/components/shell/crumb-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert, Card, DefinitionList, PageHeader } from "@/components/ui";
@@ -65,6 +66,7 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
   const myDelivery = order.courierId === ctx.auth.user.id && ["ASSIGNED", "IN_TRANSIT", "DELIVERY_PROBLEM"].includes(order.status);
   return (
     <>
+      <CrumbName name={t("Заказ №{n}", { n: order.number })} />
       <PageHeader
         title={t("Заказ №{n}", { n: order.number })}
         subtitle={
