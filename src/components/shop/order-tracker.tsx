@@ -234,6 +234,14 @@ const CHIP: Record<string, string> = {
   red: "bg-red-100 text-red-800",
   blue: "bg-tile-blue/50 text-night",
   gray: "bg-page text-gray-600",
+  // Цвета шагов из кабинета поставщика — в палитре витрины магазина
+  violet: "bg-tile-blue/50 text-night",
+  indigo: "bg-tile-blue/50 text-night",
+  amber: "bg-coral-soft text-red-900",
+  teal: "bg-coral-soft text-red-900",
+  cyan: "bg-coral-soft text-red-900",
+  sky: "bg-coral-soft text-red-900",
+  orange: "bg-coral-soft text-red-900",
 };
 
 export async function StatusChip({ status }: { status: OrderStatus }) {

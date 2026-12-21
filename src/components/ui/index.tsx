@@ -113,6 +113,14 @@ const badgeColors = {
   yellow: "bg-yellow-100 text-yellow-800",
   red: "bg-red-100 text-red-800",
   blue: "bg-brand-100 text-brand-700",
+  // Цвета статусов заказа: у каждого шага свой (order-core.ts, ORDER_STATUS_COLOR)
+  violet: "bg-violet-100 text-violet-800",
+  indigo: "bg-indigo-100 text-indigo-800",
+  amber: "bg-amber-100 text-amber-900",
+  teal: "bg-teal-100 text-teal-800",
+  cyan: "bg-cyan-100 text-cyan-800",
+  sky: "bg-sky-100 text-sky-800",
+  orange: "bg-orange-100 text-orange-800",
 };
 
 export function Badge({ color = "gray", children }: { color?: keyof typeof badgeColors; children: ReactNode }) {

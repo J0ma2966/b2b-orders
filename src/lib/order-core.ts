@@ -21,21 +21,23 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 export const ORDER_STATUS_COLOR = {
+  // Каждый шаг своим цветом: новый — фиолетовый, принят — индиго, сборка — янтарный, готов — бирюзовый,
+  // назначен — голубой, в пути — небесный, получен — зелёный, проблема — красный, отменён — серый
   DRAFT: "gray",
-  PLACED: "blue",
-  ACCEPTED: "blue",
-  ASSEMBLING: "yellow",
-  READY: "yellow",
-  ASSIGNED: "yellow",
-  IN_TRANSIT: "yellow",
+  PLACED: "violet",
+  ACCEPTED: "indigo",
+  ASSEMBLING: "amber",
+  READY: "teal",
+  ASSIGNED: "cyan",
+  IN_TRANSIT: "sky",
   DELIVERED: "green",
   COMPLETED: "green",
-  CANCELLED_BY_SHOP: "red",
-  CANCELLED_BY_SUPPLIER: "red",
-  REJECTED: "red",
+  CANCELLED_BY_SHOP: "gray",
+  CANCELLED_BY_SUPPLIER: "gray",
+  REJECTED: "gray",
   NOT_DELIVERED: "red",
-  PARTIALLY_ACCEPTED: "yellow",
-  NEEDS_CONFIRMATION: "yellow",
+  PARTIALLY_ACCEPTED: "orange",
+  NEEDS_CONFIRMATION: "orange",
   DELIVERY_PROBLEM: "red",
 } as const satisfies Record<OrderStatus, string>;
 
@@ -267,7 +269,26 @@ export const ORDER_FILTERS: [string, string][] = [
   ...(Object.entries(ORDER_STATUS_LABEL) as [OrderStatus, string][]).filter(([s]) => s !== "DRAFT"),
 ];
 
+// Список заказов поставщика: 6 кнопок с цифрами. «Проблемы» первыми — их нужно решить раньше всего.
+export type OrderBucket = "problems" | "new" | "work" | "ready" | "transit" | "closed";
+export const ORDER_BUCKETS: { key: OrderBucket; label: string; statuses: OrderStatus[] }[] = [
+  { key: "problems", label: "Проблемы", statuses: ["DELIVERY_PROBLEM", "NEEDS_CONFIRMATION"] },
+  { key: "new", label: "Новые", statuses: ["PLACED"] },
+  { key: "work", label: "Собираются", statuses: ["ACCEPTED", "ASSEMBLING"] },
+  { key: "ready", label: "Готовы", statuses: ["READY"] },
+  { key: "transit", label: "В пути", statuses: ["ASSIGNED", "IN_TRANSIT"] },
+  { key: "closed", label: "Закрытые", statuses: CLOSED },
+];
+
+// Старые ссылки (?status=PLACED, READY…) подсвечивают свою кнопку
+export function bucketOf(value: string): OrderBucket | null {
+  const b = ORDER_BUCKETS.find((x) => x.key === value || x.statuses.includes(value as OrderStatus));
+  return b?.key ?? null;
+}
+
 export function orderStatusFilter(value: string): { not: OrderStatus } | { in: OrderStatus[] } | OrderStatus {
+  const bucket = ORDER_BUCKETS.find((b) => b.key === value);
+  if (bucket) return { in: bucket.statuses };
   if (value === "active") return { in: (Object.keys(ORDER_STATUS_LABEL) as OrderStatus[]).filter((s) => s !== "DRAFT" && !CLOSED.includes(s)) };
   if (value === "closed") return { in: CLOSED };
   if (value in ORDER_STATUS_LABEL && value !== "DRAFT") return value as OrderStatus;

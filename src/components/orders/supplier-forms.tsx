@@ -10,12 +10,13 @@ import { SUPPLIER_ACTION_CONFIRM, SUPPLIER_ACTION_LABEL, SUPPLIER_ACTION_NEEDS_R
 import { addForcedAction, assignCourierAction, forcedRequestAction, cancelRequestDecisionAction, orderCorrectionAction, orderStatusAction, readyAndAssignAction, resolveProblemAction } from "@/app/supplier/orders/actions";
 import { useT } from "@/lib/i18n/client";
 
-export function OrderStatusForm({ orderId, actions }: { orderId: string; actions: SupplierOrderAction[] }) {
+// part: "next" — только шаг вперёд (большая кнопка в карточке заказа), "rare" — отклонить/отменить (под «Ещё действия»)
+export function OrderStatusForm({ orderId, actions, part }: { orderId: string; actions: SupplierOrderAction[]; part?: "next" | "rare" }) {
   const t = useT();
   const [state, action, pending] = useActionState(orderStatusAction, initialFormState);
   const [withReason, setWithReason] = useState<SupplierOrderAction | null>(null);
-  const forward = actions.filter((a) => !SUPPLIER_ACTION_NEEDS_REASON.includes(a));
-  const negative = actions.filter((a) => SUPPLIER_ACTION_NEEDS_REASON.includes(a));
+  const forward = part === "rare" ? [] : actions.filter((a) => !SUPPLIER_ACTION_NEEDS_REASON.includes(a));
+  const negative = part === "next" ? [] : actions.filter((a) => SUPPLIER_ACTION_NEEDS_REASON.includes(a));
   // Действие из прошлого статуса могло исчезнуть после ответа сервера
   const current = withReason && negative.includes(withReason) ? withReason : null;
   return (
@@ -25,7 +26,7 @@ export function OrderStatusForm({ orderId, actions }: { orderId: string; actions
         <ActionForm action={action} pending={pending} className="flex flex-wrap gap-2">
           <input type="hidden" name="orderId" value={orderId} />
           {forward.map((a) => (
-            <SubmitButton key={a} name="action" value={a} pendingText="…" confirm={SUPPLIER_ACTION_CONFIRM[a]}>{SUPPLIER_ACTION_LABEL[a]}</SubmitButton>
+            <SubmitButton key={a} name="action" value={a} pendingText="…" confirm={SUPPLIER_ACTION_CONFIRM[a]} className={part === "next" ? "min-h-12 w-full px-6 text-base sm:w-auto" : undefined} data-testid={`order-${a}`}>{SUPPLIER_ACTION_LABEL[a]}</SubmitButton>
           ))}
         </ActionForm>
       )}

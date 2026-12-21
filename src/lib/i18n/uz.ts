@@ -2272,6 +2272,25 @@ const uz: Record<string, string> = {
   "Ваши доставщики развозят заказы и сдают вам деньги": "Kuryerlaringiz buyurtmalarni yetkazadi va pulni sizga topshiradi",
   "Через дилеров": "Dilerlar orqali",
   "У каждого района свой дилер. Пока работает как доставщики": "Har bir tumanning oʻz dileri bor. Hozircha kuryerlar kabi ishlaydi",
+  // Этап 1: заказы поставщика
+  "Везёт {name}": "{name} olib ketmoqda",
+  "Ещё действия": "Boshqa amallar",
+  "Без доставщика": "Kuryersiz",
+  "{n} зак.": "{n} ta buyurtma",
+  "Сборка": "Yigʻish",
+  "Готов": "Tayyor",
+  "Ждём ответа магазина по обязательной продаже": "Majburiy sotuv boʻyicha doʻkon javobini kutyapmiz",
+  "Следующий шаг: принять заказ": "Keyingi qadam: buyurtmani qabul qilish",
+  "Следующий шаг: начать сборку": "Keyingi qadam: yigʻishni boshlash",
+  "Следующий шаг: отметить, что заказ готов": "Keyingi qadam: buyurtma tayyorligini belgilash",
+  "Следующий шаг: назначить доставщика": "Keyingi qadam: kuryer tayinlash",
+  "Доставщик назначен, ждём выезда": "Kuryer tayinlandi, yoʻlga chiqishini kutyapmiz",
+  "Заказ в пути": "Buyurtma yoʻlda",
+  "Проблема доставки: решите, что делать": "Yetkazishda muammo: nima qilishni hal qiling",
+  "Заказ получен магазином": "Buyurtmani doʻkon oldi",
+  "Заказ закрыт": "Buyurtma yopildi",
+  "Проблемы": "Muammolar",
+  "Собираются": "Yigʻilmoqda",
 };
 
 export default uz;

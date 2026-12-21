@@ -1,15 +1,15 @@
 import { ExportLink } from "@/components/ui/export-link";
 import Link from "next/link";
-import { EmptyState, PageHeader } from "@/components/ui";
+import { Truck } from "lucide-react";
+import { cn, EmptyState, PageHeader } from "@/components/ui";
 import { BULK_FORM, BulkBar } from "@/components/orders/bulk-bar";
 import { paymentDue, supplierDebtStates } from "@/lib/accounts";
 import { DebtFlag } from "@/components/supplier/debt";
-import { FilterBar } from "@/components/ui/filter-bar";
 import { PAGE_SIZE, Pagination, pageFrom } from "@/components/ui/pagination";
 import { OrdersList } from "@/components/orders/order-view";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
-import { CLOSED, orderStatusFilter, ORDER_FILTERS } from "@/lib/order-core";
+import { bucketOf, CLOSED, orderStatusFilter, ORDER_BUCKETS, type OrderBucket } from "@/lib/order-core";
 import type { Prisma } from "@/generated/prisma/client";
 import { getT } from "@/lib/i18n/server";
 import { delivererWhere } from "@/lib/supplier-roles";
@@ -18,20 +18,31 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
   const t = await getT();
   const ctx = await requireActiveSupplier();
   const sp = await searchParams;
-  const status = typeof sp.status === "string" ? sp.status : "active";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const page = pageFrom(sp);
+  // Сколько заказов в каждой кнопке. Без выбора открываем первую непустую: проблемы, новые, сборка…
+  const grouped = await db.order.groupBy({ by: ["status"], where: { supplierId: ctx.supplier.id, status: { not: "DRAFT" } }, _count: true });
+  const byStatus = new Map(grouped.map((g) => [g.status, g._count]));
+  const counts = Object.fromEntries(ORDER_BUCKETS.map((b) => [b.key, b.statuses.reduce((n, st) => n + (byStatus.get(st) ?? 0), 0)])) as Record<OrderBucket, number>;
+  const status = typeof sp.status === "string" ? sp.status : (ORDER_BUCKETS.find((b) => b.key !== "closed" && counts[b.key] > 0)?.key ?? "closed");
+  const bucket = bucketOf(status);
   const n = Number(q.replace(/^№/, ""));
   const where: Prisma.OrderWhereInput = {
     supplierId: ctx.supplier.id,
     status: orderStatusFilter(status),
     ...(q && { OR: [...(Number.isInteger(n) && n > 0 ? [{ number: n }] : []), { shop: { name: { contains: q, mode: "insensitive" as const } } }] }),
   };
-  const [total, rows, couriers, placedCount] = await Promise.all([
+  const transit = bucket === "transit" && !q;
+  const [total, rows, couriers] = await Promise.all([
     db.order.count({ where }),
-    db.order.findMany({ where, include: { shop: true, courier: true, items: { where: { kind: "FORCED" }, select: { kind: true } } }, orderBy: { placedAt: "desc" }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    db.order.findMany({
+      where,
+      include: { shop: true, courier: true, items: { where: { kind: "FORCED" }, select: { kind: true } } },
+      orderBy: transit ? [{ courierId: "asc" }, { placedAt: "desc" }] : { placedAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
     db.supplierMember.findMany({ where: { supplierId: ctx.supplier.id, ...delivererWhere }, include: { user: true } }),
-    db.order.count({ where: { supplierId: ctx.supplier.id, status: "PLACED" } }),
   ]);
   // Цвет денег магазина на новых заказах: просрочка — только с оплатой, долг в срок, переплата
   const debts = await supplierDebtStates(ctx.supplier.id, { shopIds: [...new Set(rows.filter((o) => o.status === "PLACED").map((o) => o.shopId))] });
@@ -45,63 +56,92 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
         if (due.overLimit > 0) overLimit.set(o.id, due.overLimit);
       }),
   );
+  // «В пути» — по доставщикам: у каждого свой блок с числом заказов
+  const groups: { key: string; title: string | null; rows: typeof rows }[] = [];
+  for (const o of rows) {
+    const key = transit ? (o.courierId ?? "-") : "all";
+    let g = groups.find((x) => x.key === key);
+    if (!g) groups.push((g = { key, title: transit ? (o.courier ? t.person(o.courier.fullName) : t("Без доставщика")) : null, rows: [] }));
+    g.rows.push(o);
+  }
+  const bulk = bucket === "new" || bucket === "work" || bucket === "ready";
+  const list = (r: typeof rows) => (
+    <OrdersList
+      rows={r}
+      selectForm={bulk ? BULK_FORM : undefined}
+      href={(id) => `/supplier/orders/${id}`}
+      party={(o) => o.shop.name}
+      extra={(o) => (
+        <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
+          {o.deliveryDate && <span className="text-gray-500">{t("доставка {date}", { date: t.date(o.deliveryDate) })}</span>}
+          {o.courier && !transit && <span className="text-gray-500">{o.courier.fullName}</span>}
+          {overLimit.has(o.id) && <span className="font-medium text-red-600">{t("выше лимита на {sum}", { sum: t.money(overLimit.get(o.id)) })}</span>}
+          {o.status === "PLACED" && debts.has(o.shopId) && <DebtFlag state={debts.get(o.shopId)!} t={t} className="mt-1.5 w-full" />}
+        </div>
+      )}
+    />
+  );
   return (
     <>
       <PageHeader title="Заказы" actions={<><Link href="/documents/supplier/picking" className="text-sm text-brand-600">{t("Лист сборки")}</Link><ExportLink href={`/api/export/supplier/orders?status=${status}`} /></>} />
-      {/* Телефон: вкладки «Новые · В работе · Готовы · Все» и поиск; полный фильтр и массовые действия — на компьютере */}
-      <div className="mb-3 space-y-2.5 sm:hidden">
-        <nav className="grid grid-cols-4 gap-1 rounded-2xl bg-gray-200/60 p-1" aria-label={t("Заказы")}>
-          {MOBILE_TABS.map(([v, label]) => {
-            const on = status === v;
-            return (
-              <Link
-                key={v || "all"}
-                href={`/supplier/orders?status=${v}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
-                aria-current={on ? "page" : undefined}
-                className={on ? "flex items-center justify-center gap-1 rounded-xl bg-surface py-2 text-[13px] font-semibold text-brand-700 shadow-sm" : "flex items-center justify-center gap-1 rounded-xl py-2 text-[13px] font-semibold text-gray-600"}
-              >
-                <span className="truncate">{t(label)}</span>
-                {v === "PLACED" && placedCount > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[11px] leading-4 text-on-brand">{placedCount}</span>}
-              </Link>
-            );
-          })}
-        </nav>
-        <form action="/supplier/orders" role="search">
-          <input type="hidden" name="status" value={status} />
-          <input
-            name="q"
-            type="search"
-            defaultValue={q}
-            placeholder={t("Номер или магазин")}
-            aria-label={t("Номер или магазин")}
-            className="block w-full rounded-2xl border-0 bg-surface px-4 py-3 text-base ring-1 ring-gray-200 placeholder:text-gray-400 focus:ring-2 focus:ring-brand-500 focus:outline-none"
-          />
-        </form>
-      </div>
-      <div className="hidden sm:block">
-        <FilterBar q={q} status={status} statuses={ORDER_FILTERS} allLabel="Все заказы" placeholder="Номер или магазин" />
-      </div>
+      {/* 6 кнопок с цифрами: «Проблемы» первой, красной, если есть */}
+      <nav className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label={t("Заказы")} data-testid="order-buckets">
+        {ORDER_BUCKETS.map((b) => {
+          const on = bucket === b.key;
+          const hot = b.key === "problems" && counts.problems > 0;
+          return (
+            <Link
+              key={b.key}
+              href={`/supplier/orders?status=${b.key}`}
+              aria-current={on ? "page" : undefined}
+              data-bucket={b.key}
+              className={cn(
+                "flex flex-col rounded-2xl px-3 py-2.5 ring-1 transition-colors",
+                on ? BUCKET_ON[b.key] : hot ? "bg-red-50 text-red-700 ring-red-200" : "bg-surface text-gray-700 ring-gray-200 hover:bg-gray-50",
+              )}
+            >
+              <span className="text-xl leading-tight font-bold tabular-nums">{counts[b.key]}</span>
+              <span className="truncate text-[13px] font-medium">{t(b.label)}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <form action="/supplier/orders" role="search" className="mb-3 flex gap-2">
+        <input type="hidden" name="status" value={status} />
+        <input
+          name="q"
+          type="search"
+          defaultValue={q}
+          placeholder={t("Номер или магазин")}
+          aria-label={t("Номер или магазин")}
+          className="block w-full rounded-2xl border-0 bg-surface px-4 py-2.5 text-base ring-1 ring-gray-200 placeholder:text-gray-400 focus:ring-2 focus:ring-brand-500 focus:outline-none sm:max-w-sm sm:text-sm"
+        />
+        <Link href="/supplier/orders?status=all" className={cn("shrink-0 self-center text-sm", status === "all" ? "font-semibold text-brand-700" : "text-brand-600")}>{t("Все заказы")}</Link>
+      </form>
       {rows.length === 0 ? (
         <EmptyState>{t("Заказов не найдено")}</EmptyState>
       ) : (
         <>
-          <div className="hidden sm:block">
-            <BulkBar couriers={couriers.map((c) => ({ id: c.userId, name: c.user.fullName }))} />
+          {/* Массовые действия — только там, где они нужны: новые, сборка, готовые */}
+          {bulk && (
+            <div className="hidden sm:block">
+              <BulkBar couriers={couriers.map((c) => ({ id: c.userId, name: c.user.fullName }))} />
+            </div>
+          )}
+          <div className="space-y-4">
+            {groups.map((g) => (
+              <section key={g.key} data-testid={transit ? "courier-group" : undefined}>
+                {g.title && (
+                  <h2 className="mb-1.5 flex items-center gap-2 px-1 text-sm font-semibold">
+                    <Truck className="size-4 text-sky-600" aria-hidden />
+                    {g.title}
+                    <span className="text-gray-500">· {t("{n} зак.", { n: g.rows.length })}</span>
+                  </h2>
+                )}
+                {list(g.rows)}
+              </section>
+            ))}
           </div>
-          <OrdersList
-            rows={rows}
-            selectForm={BULK_FORM}
-            href={(id) => `/supplier/orders/${id}`}
-            party={(o) => o.shop.name}
-            extra={(o) => (
-              <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
-                {o.deliveryDate && <span className="text-gray-500">{t("доставка {date}", { date: t.date(o.deliveryDate) })}</span>}
-                {o.courier && <span className="text-gray-500">{o.courier.fullName}</span>}
-                {overLimit.has(o.id) && <span className="font-medium text-red-600">{t("выше лимита на {sum}", { sum: t.money(overLimit.get(o.id)) })}</span>}
-                {o.status === "PLACED" && debts.has(o.shopId) && <DebtFlag state={debts.get(o.shopId)!} t={t} className="mt-1.5 w-full" />}
-              </div>
-            )}
-          />
         </>
       )}
       <Pagination page={page} total={total} basePath="/supplier/orders" params={{ q, status }} />
@@ -109,9 +149,12 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
   );
 }
 
-const MOBILE_TABS: [string, string][] = [
-  ["PLACED", "Новые"],
-  ["active", "В работе"],
-  ["READY", "Готовы"],
-  ["", "Все"],
-];
+// Выбранная кнопка — цветом своего шага (как значок статуса)
+const BUCKET_ON: Record<OrderBucket, string> = {
+  problems: "bg-red-600 text-white ring-red-600",
+  new: "bg-violet-600 text-white ring-violet-600",
+  work: "bg-amber-500 text-white ring-amber-500",
+  ready: "bg-teal-600 text-white ring-teal-600",
+  transit: "bg-sky-600 text-white ring-sky-600",
+  closed: "bg-gray-600 text-white ring-gray-600",
+};
