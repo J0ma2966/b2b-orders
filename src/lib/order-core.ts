@@ -400,3 +400,8 @@ export function yandexRouteUrl(stops: Stop[]) {
   if (pts.length === 0) return null;
   return `https://yandex.ru/maps/?rtext=~${pts.map((p) => `${p.lat},${p.lng}`).join("~")}&rtt=auto`;
 }
+
+// «Доставки сегодня»: заказы с датой доставки сегодня — и те, что ещё везут, и уже доставленные
+export const TODAY_DELIVERY_STATUSES: OrderStatus[] = ["ACCEPTED", "ASSEMBLING", "READY", "ASSIGNED", "IN_TRANSIT", "DELIVERED", "COMPLETED", "PARTIALLY_ACCEPTED", "NOT_DELIVERED", "DELIVERY_PROBLEM"];
+// Из них ещё не доставлены (счётчик на плитке)
+export const TODAY_PENDING_STATUSES: OrderStatus[] = ["ACCEPTED", "ASSEMBLING", "READY", "ASSIGNED", "IN_TRANSIT"];

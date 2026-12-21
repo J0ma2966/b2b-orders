@@ -43,7 +43,7 @@ await page.waitForURL(`${BASE}/supplier`, { timeout: 15000 });
 // Нижняя панель: пока страница догружается потоком, в DOM бывает и её заглушка — берём видимую
 const bottom = page.locator("nav.fixed:visible").last();
 await bottom.waitFor();
-for (const label of [L("Главная", "Bosh sahifa"), L("Заказы", "Buyurtmalar"), L("Склад", "Ombor"), L("Деньги", "Pul"), L("Настройки", "Sozlamalar")]) {
+for (const label of [L("Главная", "Bosh sahifa"), L("Заказы", "Buyurtmalar"), L("Магазины", "Doʻkonlar"), L("Склад", "Ombor"), L("Ещё", "Yana")]) {
   await bottom.getByText(label, { exact: true }).waitFor({ timeout: 5000 }).catch(() => assert.fail(`в нижней панели нет «${label}»`));
 }
 // Длинное верхнее меню на телефоне скрыто — разделы в нижней панели и «Ещё»
@@ -58,9 +58,8 @@ await page.waitForTimeout(1200);
 await shot("home");
 
 // Магазины: итоги по цветам, список с цветом долга, карточка и шторка оплаты с предпросмотром
-await bottom.getByText(L("Деньги", "Pul"), { exact: true }).click();
-await page.waitForURL(`${BASE}/supplier/money`);
-await page.goto(`${BASE}/supplier/shops`);
+await bottom.getByText(L("Магазины", "Doʻkonlar"), { exact: true }).click();
+await page.waitForURL(`${BASE}/supplier/shops`);
 for (const tone of ["overdue", "due", "prepay"]) await page.getByTestId(`sum-${tone}`).waitFor();
 const rows = page.getByTestId("shop-row");
 assert.ok((await rows.count()) > 0, "в списке магазинов пусто");
@@ -99,7 +98,7 @@ assert.ok(overflow <= 1, `остатки шире экрана на ${overflow}p
 log("остатки без горизонтальной прокрутки: OK");
 await shot("stock");
 
-await bottom.getByText(L("Настройки", "Sozlamalar"), { exact: true }).click();
+await bottom.getByText(L("Ещё", "Yana"), { exact: true }).click();
 await page.waitForURL(`${BASE}/supplier/more`);
 for (const href of ["/supplier/profile", "/supplier/team", "/account"]) {
   await page.locator(`main a[href="${href}"]`).first().waitFor({ timeout: 5000 }).catch((e) => assert.fail(`в «Настройках» нет ${href}: ${e.message.split("\n")[0]}`));

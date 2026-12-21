@@ -17,7 +17,8 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const filter = typeof sp.status === "string" ? sp.status : "";
-  const stock = sp.stock === "low" || sp.stock === "empty" ? sp.stock : "";
+  // С плиток: «Остатки» (all — все товары, сначала закончившиеся и заканчивающиеся), «Заканчиваются» (low)
+  const stock = sp.stock === "low" || sp.stock === "empty" || sp.stock === "all" ? sp.stock : "";
   const page = pageFrom(sp);
   // Остатки всех товаров: сумма склада, «заканчиваются» и «закончились» (без пагинации, одним запросом)
   const allUnits = await db.productUnit.findMany({
@@ -48,13 +49,23 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
     if (s.noPrice) totals.noPrice++;
     if (s.state !== "ok") totals[s.state]++;
   }
-  const stockIds = stock ? [...stocks].filter(([, s]) => s.state === stock).map(([id]) => id) : null;
+  const stockIds = stock && stock !== "all" ? [...stocks].filter(([, s]) => s.state === stock).map(([id]) => id) : null;
+  // «Остатки»: порядок — закончились, заканчиваются, остальные; внутри — по названию
+  const STATE_ORDER = { empty: 0, low: 1, ok: 2 } as const;
+  const stockOrder =
+    stock === "all"
+      ? (await db.product.findMany({ where: { supplierId: ctx.supplier.id, archivedAt: null }, select: { id: true, name: true } }))
+          .sort((a, b) => STATE_ORDER[stocks.get(a.id)?.state ?? "ok"] - STATE_ORDER[stocks.get(b.id)?.state ?? "ok"] || a.name.localeCompare(b.name, "ru"))
+          .map((p) => p.id)
+      : null;
+  const pageIds = stockOrder ? stockOrder.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : null;
   const categories = await db.category.findMany({ where: { supplierId: ctx.supplier.id }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
   const where: Prisma.ProductWhereInput = {
     supplierId: ctx.supplier.id,
     archivedAt: filter === "archived" ? { not: null } : null,
     ...(filter && filter !== "archived" && { categoryId: filter }),
     ...(stockIds && { id: { in: stockIds } }),
+    ...(pageIds && { id: { in: pageIds } }),
     ...(q && {
       OR: [
         { name: { contains: q, mode: "insensitive" } },
@@ -63,25 +74,27 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
       ],
     }),
   };
-  const [total, products] = await Promise.all([
-    db.product.count({ where }),
+  const [total, found] = await Promise.all([
+    stockOrder ? Promise.resolve(stockOrder.length) : db.product.count({ where }),
     db.product.findMany({
       where,
       include: { units: { orderBy: { sortOrder: "asc" } }, category: true },
       orderBy: { name: "asc" },
-      skip: (page - 1) * PAGE_SIZE,
+      skip: pageIds ? 0 : (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),
   ]);
+  const products = pageIds ? pageIds.map((id) => found.find((p) => p.id === id)).filter((p) => !!p) : found;
   // С плитки «Заканчиваются» — экран одной цели: только эти товары и кнопка «Приход товара»
   const focused = !!stock;
   return (
     <>
       <PageHeader
-        title={stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : "Товары"}
-        subtitle={focused ? t("Пора докупить: {n}", { n: total }) : undefined}
+        title={stock === "all" ? "Остатки" : stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : "Каталог"}
+        subtitle={stock === "all" ? t("Склад на сумму {sum}", { sum: t.money(totals.value) }) : focused ? t("Пора докупить: {n}", { n: total }) : undefined}
         actions={
           focused ? undefined : <>
+            <ButtonLink href="/supplier/catalog/categories" variant="secondary">{t("Категории")}</ButtonLink>
             <ButtonLink href="/supplier/catalog/import" variant="secondary">{t("Загрузить из Excel")}</ButtonLink>
             <ButtonLink href="/supplier/income" variant="secondary">{t("+ Приход")}</ButtonLink>
             <ButtonLink href="/supplier/catalog/new">{t("+ Товар")}</ButtonLink>

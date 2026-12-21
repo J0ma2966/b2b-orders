@@ -13,11 +13,13 @@ import { toggleMemberAction } from "../actions";
 import { AddMemberForm, DeliversToggle, ResetPasswordButton } from "./forms";
 import { getT } from "@/lib/i18n/server";
 
-export default async function TeamPage() {
+// С плитки «Доставщики» (?only=couriers) — только те, кто развозит
+export default async function TeamPage({ searchParams }: PageProps<"/supplier/team">) {
   const t = await getT();
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
+  const couriersOnly = (await searchParams).only === "couriers";
   const members = await db.supplierMember.findMany({
-    where: { supplierId: ctx.supplier.id },
+    where: { supplierId: ctx.supplier.id, ...(couriersOnly && { OR: [{ role: "COURIER" as const }, { delivers: true }] }) },
     include: { user: true },
     orderBy: [{ role: "asc" }, { createdAt: "asc" }],
   });
@@ -28,7 +30,7 @@ export default async function TeamPage() {
   const scheduleOf = (userId: string) => view.assignments.filter((a) => a.courierId === userId);
   return (
     <>
-      <PageHeader title="Сотрудники и доставщики" />
+      <PageHeader title={couriersOnly ? "Доставщики" : "Сотрудники и доставщики"} />
       <div className="grid gap-4 xl:grid-cols-3">
         <Card className="p-0 sm:p-0 xl:col-span-2">
           <ul className="divide-y divide-gray-100">

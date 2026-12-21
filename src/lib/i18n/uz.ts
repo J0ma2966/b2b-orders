@@ -2503,6 +2503,18 @@ const uz: Record<string, string> = {
   // Заканчиваются
   "Пора докупить: {n}": "Sotib olish vaqti: {n}",
   "Всего хватает": "Hammasi yetarli",
+  // Главная как на наброске
+  "Склад на сумму {sum}": "Ombor {sum} miqdorida",
+  "Ответы магазинов": "Doʻkonlar javoblari",
+  "Доставки сегодня": "Bugungi yetkazishlar",
+  "Магазин просит отменить заказ или доставка не удалась — откройте и решите": "Doʻkon buyurtmani bekor qilishni soʻrayapti yoki yetkazib boʻlmadi — oching va hal qiling",
+  "Кто что везёт сегодня, по каждому доставщику": "Bugun kim nima olib boryapti, har bir kuryer boʻyicha",
+  "Ответов, которые ждут решения, нет": "Qaror kutayotgan javoblar yoʻq",
+  "На сегодня доставок нет": "Bugunga yetkazishlar yoʻq",
+  "Другие отчёты": "Boshqa hisobotlar",
+  "По доставщикам": "Kuryerlar boʻyicha",
+  "Импорт Excel": "Excel importi",
+  "Дилеры районов": "Tuman dilerlari",
 };
 
 export default uz;

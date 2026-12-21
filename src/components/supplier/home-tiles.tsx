@@ -5,6 +5,9 @@ import type { TileBadge, TileGroup } from "@/app/supplier/tiles";
 import { TILE_TONE } from "./tile-tone";
 import type { T } from "@/lib/i18n/core";
 
+// Плитки, которые есть только у завода с дилерами, обведены пунктиром
+const DEALER_ONLY = "/supplier/dealers";
+
 const BADGE: Record<TileBadge["tone"], string> = {
   red: "bg-red-600 text-white",
   amber: "bg-amber-500 text-white",
@@ -26,6 +29,7 @@ export function HomeTiles({ groups, badges, t }: { groups: TileGroup[]; badges: 
             <h2 className="mb-2.5 flex items-center gap-2 px-1 text-base font-bold">
               <span className={cn("size-2.5 rounded-full", tone.dot)} aria-hidden />
               {t(g.label)}
+              <span className="ml-auto text-sm font-normal text-gray-400 tabular-nums">{g.tiles.length}</span>
             </h2>
             <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
               {g.tiles.map((tile) => {
@@ -35,7 +39,10 @@ export function HomeTiles({ groups, badges, t }: { groups: TileGroup[]; badges: 
                   <li key={tile.href}>
                     <Link
                       href={tile.href}
-                      className="relative flex h-full min-h-[6.25rem] flex-col items-center gap-2 rounded-2xl bg-surface px-1 pt-3 pb-2.5 text-center shadow-[0_1px_3px_rgb(46_16_101/0.06)] ring-1 ring-gray-200/70 transition active:scale-[.97] hover:ring-gray-300"
+                      className={cn(
+                        "relative flex h-full min-h-[6.25rem] flex-col items-center gap-2 rounded-2xl px-1 pt-3 pb-2.5 text-center transition active:scale-[.97]",
+                        tile.href === DEALER_ONLY ? "border-2 border-dashed border-amber-400 bg-amber-50" : "bg-surface shadow-[0_1px_3px_rgb(46_16_101/0.06)] ring-1 ring-gray-200/70 hover:ring-gray-300",
+                      )}
                       data-testid="tile"
                       data-href={tile.href}
                     >

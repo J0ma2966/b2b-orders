@@ -112,8 +112,19 @@ export function supplierGroups(mode: SalesMode | null | undefined): NavGroup[] {
 export const SUPPLIER_NAV: NavItem[] = SUPPLIER_GROUPS.flatMap((g) => g.items);
 
 // Нижняя панель телефона: 5 кнопок — те же группы
+// Нижняя панель телефона — как на наброске: Главная / Заказы / Магазины / Склад / Ещё
+const TAB_ORDER: GroupKey[] = ["today", "orders", "money", "stock", "settings"];
+const TAB_LABEL: Partial<Record<GroupKey, { label: string; href?: string; icon?: string }>> = {
+  money: { label: "Магазины", href: "/supplier/shops", icon: "🏪" },
+  settings: { label: "Ещё", icon: "☰" },
+};
 export function supplierTabs(groups: NavGroup[]): NavItem[] {
-  return groups.map((g) => ({
+  return TAB_ORDER.map((k) => groups.find((g) => g.key === k)!).filter(Boolean).map((g) => ({
+    ...g,
+    short: TAB_LABEL[g.key]?.label ?? g.short,
+    href: TAB_LABEL[g.key]?.href ?? g.href,
+    icon: TAB_LABEL[g.key]?.icon ?? g.icon,
+  })).map((g) => ({
     href: g.href,
     label: g.short,
     icon: g.icon,

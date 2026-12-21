@@ -48,7 +48,11 @@ const loadNav = cache(async (): Promise<{ groups: NavGroup[]; side: NavBadges; b
     overflowHref: "/supplier/more",
   });
   const bottom: NavBadges = {};
-  for (const g of groups) bottom[g.href] = g.items.reduce((s, i) => s + (badges.side[i.href] ?? 0), 0);
+  const tabs = supplierTabs(groups);
+  groups.forEach((g) => {
+    const tab = tabs.find((x) => x.tone === g.key);
+    if (tab) bottom[tab.href] = g.items.reduce((s, i) => s + (badges.side[i.href] ?? 0), 0);
+  });
   return { groups, side: badges.side, bottom };
 });
 

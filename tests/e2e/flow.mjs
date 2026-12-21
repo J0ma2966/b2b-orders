@@ -500,6 +500,8 @@ await sup.waitForTimeout(800);
 await sup.getByRole("button", { name: "Принять оплату" }).click();
 const payForm = sup.getByTestId("pay-sheet");
 await payForm.locator("[name=amount]").fill("20000");
+// Дата и комментарий спрятаны под «Другая дата или комментарий»
+await payForm.getByTestId("payment-more").locator("summary").click();
 await payForm.locator("[name=comment]").fill("Наличными в офисе");
 log("после оплаты будет:", await payForm.getByTestId("payment-after").innerText());
 await payForm.getByRole("button", { name: "Подтвердить оплату" }).click();

@@ -65,10 +65,10 @@ export function DebtPaymentForm({ shopId, today, balance, overdueAmount = 0 }: {
       {state.error && <FormMessage state={state} />}
       <input type="hidden" name="shopId" value={shopId} />
       <label className="block">
-        <span className="sr-only">{t("Сумма")}</span>
         <span className="flex items-baseline gap-2 rounded-2xl px-4 py-3 ring-2 ring-brand-500 focus-within:shadow-[0_0_0_5px_var(--color-brand-100)]">
           <input
             name="amount"
+            aria-label={t("Сумма")}
             inputMode="numeric"
             autoComplete="off"
             placeholder="0"
@@ -104,7 +104,7 @@ export function DebtPaymentForm({ shopId, today, balance, overdueAmount = 0 }: {
         </div>
       )}
       {/* Дата и комментарий нужны редко — спрятаны, по умолчанию оплата сегодняшним днём */}
-      <details className="group rounded-xl ring-1 ring-gray-200 open:p-3" open={!!fe.date}>
+      <details className="group rounded-xl ring-1 ring-gray-200 open:p-3" open={!!fe.date} data-testid="payment-more">
         <summary className="cursor-pointer list-none px-3.5 py-2.5 text-sm text-gray-600 group-open:p-0 group-open:pb-2">{t("Другая дата или комментарий")}</summary>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Дата" name="date" error={fe.date}>

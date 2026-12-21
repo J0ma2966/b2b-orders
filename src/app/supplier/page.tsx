@@ -10,6 +10,8 @@ import { SupportLink } from "@/components/support-link";
 import { getT } from "@/lib/i18n/server";
 import { supplierHomeData, supplierTodoCounts, todoItems, TODO_LABEL, type TodoKey } from "@/lib/supplier-home";
 import { cashOnHandTotal } from "@/lib/cash";
+import { db } from "@/lib/db";
+import { tashkentDay, TODAY_PENDING_STATUSES } from "@/lib/order-core";
 import { tileBadges, tileGroups } from "./tiles";
 import { HomeTiles } from "@/components/supplier/home-tiles";
 import { TilesEditor } from "@/components/supplier/tiles-editor";
@@ -23,15 +25,21 @@ export default async function SupplierHome({ searchParams }: PageProps<"/supplie
   const now = new Date();
   const home = await supplierHomeData(s.id, active, now);
   const { byStatus, inWork, revenue, change } = home;
-  const [counts, onHand] = active
-    ? await Promise.all([supplierTodoCounts(s.id, ctx.membership.delivers ? ctx.auth.user.id : null), s.salesMode === "SELF" ? Promise.resolve(0) : cashOnHandTotal(s.id)])
-    : [null, 0];
+  const [counts, onHand, todayLeft, newShops] = active
+    ? await Promise.all([
+        supplierTodoCounts(s.id, ctx.membership.delivers ? ctx.auth.user.id : null),
+        s.salesMode === "SELF" ? Promise.resolve(0) : cashOnHandTotal(s.id),
+        db.order.count({ where: { supplierId: s.id, deliveryDate: tashkentDay(now), status: { in: TODAY_PENDING_STATUSES } } }),
+        db.shop.count({ where: { status: "NEW", orders: { some: { supplierId: s.id, status: { not: "DRAFT" } } } } }),
+      ])
+    : [null, 0, 0, 0];
   const todo = counts ? todoList(counts) : [];
   const groups = tileGroups(s.salesMode, ctx.membership.hiddenTiles);
   const tileCounts = counts && {
     ...counts,
     work: (byStatus.ACCEPTED ?? 0) + (byStatus.ASSEMBLING ?? 0),
-    transit: (byStatus.ASSIGNED ?? 0) + (byStatus.IN_TRANSIT ?? 0),
+    today: todayLeft,
+    newShops,
   };
   const canResubmit = supplierTransition("resubmit", s.status) !== null;
   return (

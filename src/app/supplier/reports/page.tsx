@@ -1,4 +1,6 @@
 import { ExportLink } from "@/components/ui/export-link";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { salesSeries } from "@/lib/report-core";
@@ -17,6 +19,22 @@ export default async function SupplierSalesReportPage({ searchParams }: PageProp
       <PageHeader title="Продажи" subtitle={`${from} — ${to}`} actions={<ExportLink href={`/api/export/supplier/report?period=custom&from=${from}&to=${to}`} />} />
       <SimplePeriod t={t} base="/supplier/reports" period={period} from={from} to={to} />
       <Overview t={t} report={report} points={salesSeries(points, range.from, range.to).points} />
+      {/* Остальные отчёты — по одному нажатию, каждый отдельным экраном */}
+      <h2 className="mt-6 mb-2 px-1 text-base font-semibold">{t("Другие отчёты")}</h2>
+      <div className="grid gap-2 sm:grid-cols-3" data-testid="other-reports">
+        {OTHER.filter((o) => o.href !== "/supplier/reports/couriers" || ctx.supplier.salesMode !== "SELF").map((o) => (
+          <Link key={o.href} href={`${o.href}?period=${period}${period === "custom" ? `&from=${from}&to=${to}` : ""}`} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-gray-200 hover:bg-gray-50">
+            <span className="flex-1 text-[15px] font-medium">{t(o.label)}</span>
+            <ChevronRight className="size-4 text-gray-400" aria-hidden />
+          </Link>
+        ))}
+      </div>
     </>
   );
 }
+
+const OTHER = [
+  { href: "/supplier/reports/couriers", label: "По доставщикам" },
+  { href: "/supplier/reports/shops", label: "По магазинам" },
+  { href: "/supplier/reports/products", label: "По товарам" },
+];

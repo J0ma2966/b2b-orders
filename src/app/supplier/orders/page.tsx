@@ -9,7 +9,7 @@ import { PAGE_SIZE, Pagination, pageFrom } from "@/components/ui/pagination";
 import { OrdersList } from "@/components/orders/order-view";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
-import { bucketOf, CLOSED, orderStatusFilter, ORDER_BUCKETS, type OrderBucket } from "@/lib/order-core";
+import { bucketOf, CLOSED, orderStatusFilter, ORDER_BUCKETS, tashkentDay, TODAY_DELIVERY_STATUSES, type OrderBucket } from "@/lib/order-core";
 import type { Prisma } from "@/generated/prisma/client";
 import { getT } from "@/lib/i18n/server";
 import { delivererWhere } from "@/lib/supplier-roles";
@@ -29,13 +29,15 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
   // Открыт с плитки главной (?status=…) — экран одной цели: только этот список, без ряда кнопок
   const focused = typeof sp.status === "string";
   const searchable = !focused || status === "all" || bucket === "closed";
+  // «Доставки сегодня» — по дате доставки, по доставщикам
+  const today = status === "today";
   const n = Number(q.replace(/^№/, ""));
   const where: Prisma.OrderWhereInput = {
     supplierId: ctx.supplier.id,
-    status: orderStatusFilter(status),
+    ...(today ? { deliveryDate: tashkentDay(new Date()), status: { in: TODAY_DELIVERY_STATUSES } } : { status: orderStatusFilter(status) }),
     ...(q && { OR: [...(Number.isInteger(n) && n > 0 ? [{ number: n }] : []), { shop: { name: { contains: q, mode: "insensitive" as const } } }] }),
   };
-  const transit = bucket === "transit" && !q;
+  const transit = (bucket === "transit" || today) && !q;
   const [total, rows, couriers] = await Promise.all([
     db.order.count({ where }),
     db.order.findMany({
@@ -87,8 +89,8 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
   return (
     <>
       <PageHeader
-        title={focused ? (FOCUS_TITLE[bucket ?? "all"] ?? "Заказы") : "Заказы"}
-        subtitle={focused ? t(FOCUS_HINT[bucket ?? "all"] ?? "Нажмите на заказ, чтобы открыть его") : undefined}
+        title={focused ? (FOCUS_TITLE[today ? "today" : (bucket ?? "all")] ?? "Заказы") : "Заказы"}
+        subtitle={focused ? t(FOCUS_HINT[today ? "today" : (bucket ?? "all")] ?? "Нажмите на заказ, чтобы открыть его") : undefined}
         actions={focused ? undefined : <><Link href="/documents/supplier/picking" className="text-sm text-brand-600">{t("Лист сборки")}</Link><ExportLink href={`/api/export/supplier/orders?status=${status}`} /></>}
       />
       {/* 6 кнопок с цифрами: «Проблемы» первой, красной, если есть */}
@@ -126,7 +128,7 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
         {!focused && <Link href="/supplier/orders?status=all" className={cn("shrink-0 self-center text-sm", status === "all" ? "font-semibold text-brand-700" : "text-brand-600")}>{t("Все заказы")}</Link>}
       </form>}
       {rows.length === 0 ? (
-        <EmptyState>{focused && !q ? t(FOCUS_EMPTY[bucket ?? "all"] ?? "Заказов нет") : t("Заказов не найдено")}</EmptyState>
+        <EmptyState>{focused && !q ? t(FOCUS_EMPTY[today ? "today" : (bucket ?? "all")] ?? "Заказов нет") : t("Заказов не найдено")}</EmptyState>
       ) : (
         <>
           {/* Массовые действия — только там, где они нужны: новые, сборка, готовые */}
@@ -172,7 +174,8 @@ const FOCUS_TITLE: Record<string, string> = {
   work: "В сборке",
   ready: "Готовы к отправке",
   transit: "В пути",
-  problems: "Проблемы",
+  problems: "Ответы магазинов",
+  today: "Доставки сегодня",
   closed: "Закрытые заказы",
   all: "Все заказы",
 };
@@ -181,12 +184,14 @@ const FOCUS_HINT: Record<string, string> = {
   work: "Откройте заказ и отметьте, что он собран",
   ready: "Откройте заказ и передайте его доставщику",
   transit: "Заказы у доставщиков, по каждому доставщику отдельно",
-  problems: "Откройте заказ и решите, что делать",
+  problems: "Магазин просит отменить заказ или доставка не удалась — откройте и решите",
+  today: "Кто что везёт сегодня, по каждому доставщику",
 };
 const FOCUS_EMPTY: Record<string, string> = {
   new: "Новых заказов нет",
   work: "Сейчас ничего не собирается",
   ready: "Готовых к отправке заказов нет",
   transit: "Сейчас в пути ничего нет",
-  problems: "Проблем нет",
+  problems: "Ответов, которые ждут решения, нет",
+  today: "На сегодня доставок нет",
 };

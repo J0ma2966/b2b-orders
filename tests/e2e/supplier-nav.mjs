@@ -59,7 +59,7 @@ const phone = await login(PHONE);
 await go(phone, "/supplier");
 const tabs = phone.locator("nav a.tab-item");
 assert.equal(await tabs.count(), 5, "внизу 5 групп");
-assert.deepEqual(await tabs.locator("> span:last-child").allInnerTexts(), [L("Главная", "Bosh sahifa"), L("Заказы", "Buyurtmalar"), L("Склад", "Ombor"), L("Деньги", "Pul"), L("Настройки", "Sozlamalar")]);
+assert.deepEqual(await tabs.locator("> span:last-child").allInnerTexts(), [L("Главная", "Bosh sahifa"), L("Заказы", "Buyurtmalar"), L("Магазины", "Doʻkonlar"), L("Склад", "Ombor"), L("Ещё", "Yana")]);
 assert.equal(await phone.getByTestId("where-am-i").count(), 0, "на главной нет «Назад»");
 await phone.getByTestId("sales-mode-ask").waitFor();
 await shot(phone, "01-telefon-glavnaya");
