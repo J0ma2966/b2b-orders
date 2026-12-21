@@ -2362,6 +2362,32 @@ const uz: Record<string, string> = {
   "уп.": "qadoq",
   // Этап 3: приход
   "1 {box} = {n} {unit}": "1 {box} = {n} {unit}",
+  // Этап 4: отчёты
+  "Подробно": "Batafsil",
+  "За всё время": "Butun davr uchun",
+  "Продано за период": "Davr ichida sotildi",
+  "Доставлено заказов": "Yetkazilgan buyurtmalar",
+  "Ушло в долг": "Qarzga ketdi",
+  "Лучшие товары": "Eng yaxshi mahsulotlar",
+  "Лучшие магазины": "Eng yaxshi doʻkonlar",
+  "Все →": "Barchasi →",
+  "Все доставщики": "Barcha kuryerlar",
+  "История заказов: {name}": "Buyurtmalar tarixi: {name}",
+  "Только за период": "Faqat davr uchun",
+  "За период доставок нет": "Davr ichida yetkazishlar yoʻq",
+  "Заказан": "Buyurtma qilingan",
+  "Кто доставил": "Kim yetkazdi",
+  "Доставил:": "Yetkazdi:",
+  "Показаны последние 500 доставок": "Oxirgi 500 ta yetkazish koʻrsatilgan",
+  "последняя {date}": "oxirgisi {date}",
+  "доставил": "yetkazdi",
+  "частично": "qisman",
+  "не доставил": "yetkazmadi",
+  "Заказы на сумму": "Buyurtmalar summasi",
+  "Принял денег": "Qabul qilingan pul",
+  "История заказов →": "Buyurtmalar tarixi →",
+  "Продажи по дням": "Kunlar boʻyicha savdo",
+  "Таблица": "Jadval",
 };
 
 export default uz;
