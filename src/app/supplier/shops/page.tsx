@@ -67,7 +67,7 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
       <PageHeader title="Магазины и долги" subtitle={t("Магазины должны: {sum}", { sum: t.money(sum.owed) })} actions={<ExportLink href="/api/export/supplier/debts" />} />
       <div className="stagger space-y-3">
         {/* Одна строка фильтров без повторов: у каждого — число магазинов, у долгов — ещё и сумма */}
-        <nav className="grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label={t("Фильтр")} data-testid="shop-filters">
+        <nav className="grid grid-cols-2 gap-2 min-[380px]:grid-cols-3 sm:grid-cols-6" aria-label={t("Фильтр")} data-testid="shop-filters">
           {filters.map((f) => {
             const on = filter === f.key;
             const Icon = f.tone ? TONE_ICON[f.tone] : null;

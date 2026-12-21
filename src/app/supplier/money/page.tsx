@@ -60,7 +60,7 @@ export default async function SupplierMoneyPage() {
         )}
 
         <div className="grid gap-5 lg:grid-cols-2">
-          <section>
+          <section className="min-w-0">
             <h2 className="mb-2 flex items-center justify-between px-1 font-semibold">
               {t("Кто должен больше всех")}
               <Link href="/supplier/shops" className="flex items-center text-sm font-medium text-brand-600">{t("Все")}<ChevronRight className="size-4" aria-hidden /></Link>
@@ -90,7 +90,7 @@ export default async function SupplierMoneyPage() {
             </Card>
           </section>
 
-          <section>
+          <section className="min-w-0">
             <h2 className="mb-2 flex items-center justify-between px-1 font-semibold">
               {t("Наличные у доставщиков")}
               <Link href="/supplier/cash" className="flex items-center text-sm font-medium text-brand-600">{t("Касса")}<ChevronRight className="size-4" aria-hidden /></Link>

@@ -86,8 +86,8 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
         }
       />
       {/* Склад одним взглядом: сколько товара в деньгах и что пора докупить */}
-      <div className="mb-4 grid grid-cols-3 gap-2 lg:grid-cols-4" data-testid="stock-summary">
-        <div className="col-span-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200 lg:col-span-1">
+      <div className="mb-4 grid grid-cols-2 gap-2 min-[380px]:grid-cols-3 lg:grid-cols-4" data-testid="stock-summary">
+        <div className="col-span-2 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200 min-[380px]:col-span-3 lg:col-span-1">
           <div className="text-xs font-medium text-amber-800">{t("Склад на сумму")}</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-amber-950" data-testid="stock-value">{t.money(totals.value)}</div>
           <div className="mt-0.5 text-xs text-amber-800/80">{totals.noPrice ? t("товаров без цены: {n}", { n: totals.noPrice }) : t("по ценам продажи")}</div>
