@@ -36,31 +36,31 @@ const L = (ru, uz) => (lang === "uz" ? uz : ru);
 
 await page.goto(`${BASE}/login`);
 await page.locator("[name=phone]").fill(phone);
-await page.locator("[name=password]").fill("supplier123");
+await page.locator("[name=password]").fill(process.env.SUPPLIER_PASSWORD ?? process.env.TEST_PASSWORD ?? "supplier123");
 await page.locator("button[type=submit]").click();
 await page.waitForURL(`${BASE}/supplier`, { timeout: 15000 });
 
 // Нижняя панель: пока страница догружается потоком, в DOM бывает и её заглушка — берём видимую
 const bottom = page.locator("nav.fixed:visible").last();
 await bottom.waitFor();
-for (const label of [L("Главная", "Bosh sahifa"), L("Заказы", "Buyurtmalar"), L("Магазины", "Doʻkonlar"), L("Склад", "Ombor"), L("Ещё", "Yana")]) {
+for (const label of [L("Сегодня", "Bugun"), L("Заказы", "Buyurtmalar"), L("Склад", "Ombor"), L("Деньги", "Pul"), L("Настройки", "Sozlamalar")]) {
   await bottom.getByText(label, { exact: true }).waitFor({ timeout: 5000 }).catch(() => assert.fail(`в нижней панели нет «${label}»`));
 }
 // Длинное верхнее меню на телефоне скрыто — разделы в нижней панели и «Ещё»
 assert.equal(await page.locator("header nav").first().isVisible(), false, "на телефоне видно верхнее меню разделов");
 log("нижняя панель: OK");
-// Главная: выручка за сегодня, расчёты с магазинами по цветам, «Мои доставки» (поставщик развозит сам)
+// Главная: выручка за сегодня и плитки разделов, среди них «Мои доставки» (поставщик развозит сам)
 await page.getByTestId("revenue-today").waitFor();
-const money = page.getByTestId("shop-money");
-for (const tone of ["overdue", "due", "prepay"]) assert.equal(await money.locator(`[data-tone=${tone}]`).count(), 1, `на главной нет строки ${tone}`);
-await page.getByTestId("my-deliveries").waitFor();
-log("главная: выручка, расчёты с магазинами, мои доставки: OK");
+await page.getByTestId("home-tiles").waitFor();
+await page.locator('[data-testid=tile][data-href="/supplier/delivery"]').waitFor();
+log("главная: выручка, плитки, мои доставки: OK");
 await page.waitForTimeout(1200);
 await shot("home");
 
 // Магазины: итоги по цветам, список с цветом долга, карточка и шторка оплаты с предпросмотром
-await bottom.getByText(L("Магазины", "Doʻkonlar"), { exact: true }).click();
-await page.waitForURL(`${BASE}/supplier/shops`);
+await bottom.getByText(L("Деньги", "Pul"), { exact: true }).click();
+await page.waitForURL(`${BASE}/supplier/money`);
+await page.goto(`${BASE}/supplier/shops`);
 for (const tone of ["overdue", "due", "prepay"]) await page.getByTestId(`sum-${tone}`).waitFor();
 const rows = page.getByTestId("shop-row");
 assert.ok((await rows.count()) > 0, "в списке магазинов пусто");
@@ -99,23 +99,19 @@ assert.ok(overflow <= 1, `остатки шире экрана на ${overflow}p
 log("остатки без горизонтальной прокрутки: OK");
 await shot("stock");
 
-await bottom.getByText(L("Ещё", "Yana"), { exact: true }).click();
+await bottom.getByText(L("Настройки", "Sozlamalar"), { exact: true }).click();
 await page.waitForURL(`${BASE}/supplier/more`);
-for (const href of ["/supplier/catalog", "/supplier/delivery", "/supplier/team", "/supplier/reports", "/account"]) {
-  await page.locator(`main a[href="${href}"]`).first().waitFor({ timeout: 5000 }).catch((e) => assert.fail(`на экране «Ещё» нет ${href}: ${e.message.split("\n")[0]}`));
+for (const href of ["/supplier/profile", "/supplier/team", "/account"]) {
+  await page.locator(`main a[href="${href}"]`).first().waitFor({ timeout: 5000 }).catch((e) => assert.fail(`в «Настройках» нет ${href}: ${e.message.split("\n")[0]}`));
 }
 await shot("more");
-log("экран «Ещё»: OK");
+log("экран «Настройки»: OK");
 
-// Раздел из «Ещё» — нижняя панель остаётся, подсвечено «Ещё»
-await page.locator('main a[href="/supplier/catalog"]').click();
-await page.waitForURL(`${BASE}/supplier/catalog`);
-await page.locator("h1").first().waitFor();
-assert.equal(await bottom.locator('a[aria-current="page"]').getAttribute("href"), "/supplier/more");
-// Профиль и уведомления — в оформлении кабинета поставщика с той же панелью
+// Профиль — в группе «Настройки», нижняя панель на месте
 await page.goto(`${BASE}/account`);
 await bottom.waitFor();
-log("разделы и профиль с нижней панелью: OK");
+assert.equal(await bottom.locator('a[aria-current="page"]').getAttribute("href"), "/supplier/more");
+log("профиль с нижней панелью: OK");
 
 // Режим доставки и обратно
 await page.goto(`${BASE}/supplier/more`);

@@ -2388,6 +2388,13 @@ const uz: Record<string, string> = {
   "История заказов →": "Buyurtmalar tarixi →",
   "Продажи по дням": "Kunlar boʻyicha savdo",
   "Таблица": "Jadval",
+  // Этап 5: главная плитками
+  "Настроить плитки": "Plitkalarni sozlash",
+  "новое": "yangi",
+  "скрыто {n}": "yashirilgan {n}",
+  "Отметьте разделы, которые нужны на главной. В меню все разделы остаются.": "Bosh sahifada kerakli boʻlimlarni belgilang. Menyuda barcha boʻlimlar qoladi.",
+  // Этап 5: плитки
+  "Возвраты": "Qaytarilganlar",
 };
 
 export default uz;

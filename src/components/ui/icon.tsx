@@ -1,6 +1,7 @@
 import {
   Banknote,
   Bell,
+  CalendarDays,
   Boxes,
   Building,
   ChartLine,
@@ -51,6 +52,7 @@ const BY_EMOJI: Record<string, LucideIcon> = {
   "📋": ClipboardList,
   "🏬": Boxes,
   "📥": PackagePlus,
+  "📅": CalendarDays,
   "🎁": Gift,
   "🏪": Store,
   "🚚": Truck,

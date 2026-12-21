@@ -9,7 +9,8 @@ import { tapHaptic } from "@/lib/native";
 import { GROUP_TONE } from "./group-tone";
 
 // tone — цвет группы (кабинет поставщика, group-tone.ts): им окрашена плашка активной кнопки
-export type NavItem = { href: string; label: string; icon?: string; also?: string[]; tone?: string };
+// tile — короткая подпись для плитки на главной
+export type NavItem = { href: string; label: string; icon?: string; also?: string[]; tone?: string; tile?: string };
 export type NavBadges = Record<string, number>;
 
 function isActive(pathname: string, href: string, root: string, also: string[] = []) {

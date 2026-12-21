@@ -252,6 +252,8 @@ model SupplierMember {
   // Владелец или администратор сам развозит заказы (ИП без доставщиков): ему можно
   // назначать доставки, и ему открыто приложение доставщика. Доставщику не нужен.
   delivers   Boolean      @default(false)
+  // Главная плитками: разделы, которые сотрудник убрал с главной («Настроить плитки»)
+  hiddenTiles String[]    @default([])
   createdAt  DateTime     @default(now())
 
   @@unique([supplierId, userId])

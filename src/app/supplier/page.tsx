@@ -4,31 +4,30 @@ import type { ReactNode } from "react";
 import { Alert, Badge, Card, cn } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { CountUp } from "@/components/ui/count-up";
-import { TONE, TONE_LABEL } from "@/components/supplier/debt";
-import { db } from "@/lib/db";
 import { requireSupplier } from "@/lib/auth/current";
 import { SUPPLIER_ROLE_LABEL, SUPPLIER_STATUS_COLOR, SUPPLIER_STATUS_LABEL, supplierTransition } from "@/lib/statuses";
 import { resubmitSupplierAction } from "./actions";
 import { SupportLink } from "@/components/support-link";
 import { getT } from "@/lib/i18n/server";
-import type { DebtTone } from "@/lib/finance-core";
-import { supplierHomeData, supplierTodo, TODO_LABEL, type TodoKey } from "@/lib/supplier-home";
+import { supplierHomeData, supplierTodoCounts, todoItems, TODO_LABEL, type TodoKey } from "@/lib/supplier-home";
+import { supplierGroups } from "./nav";
+import { tileBadges } from "./tiles";
+import { HomeTiles } from "@/components/supplier/home-tiles";
+import { TilesEditor } from "@/components/supplier/tiles-editor";
 // Главная приложения поставщика: выручка за сегодня, заказы, расчёты с магазинами по цветам и «Сделать сейчас»
-export default async function SupplierHome() {
+export default async function SupplierHome({ searchParams }: PageProps<"/supplier">) {
   const t = await getT();
+  const editTiles = (await searchParams).tiles === "edit";
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
   const s = ctx.supplier;
   const active = s.status === "ACTIVE";
   const now = new Date();
   const home = await supplierHomeData(s.id, active, now);
-  const { byStatus, inWork, territories, revenue, change } = home;
-  const count = home.members;
-  const todo = active ? await todoList(s.id, ctx.membership.delivers ? ctx.auth.user.id : null) : [];
+  const { byStatus, inWork, revenue, change } = home;
+  const counts = active ? await supplierTodoCounts(s.id, ctx.membership.delivers ? ctx.auth.user.id : null) : null;
+  const todo = counts ? todoList(counts) : [];
+  const groups = supplierGroups(s.salesMode);
   const canResubmit = supplierTransition("resubmit", s.status) !== null;
-  const sum = home.debts;
-  const mine = active && ctx.membership.delivers
-    ? await db.order.count({ where: { supplierId: s.id, courierId: ctx.auth.user.id, status: { in: ["ASSIGNED", "IN_TRANSIT"] } } })
-    : 0;
   return (
     <div className="stagger space-y-4">
       {/* Фиолетовая шапка: на телефоне — во всю ширину под верхней панелью */}
@@ -103,9 +102,9 @@ export default async function SupplierHome() {
 
       {active && (
         <div className="relative z-10 -mt-14 grid grid-cols-3 gap-2 sm:-mt-12 sm:gap-3">
-          <Kpi href="/supplier/orders?status=PLACED" icon={<Package className="size-4" />} n={byStatus.PLACED ?? 0} label={t("Новые заказы")} hot={(byStatus.PLACED ?? 0) > 0} />
-          <Kpi href="/supplier/orders?status=active" icon={<Boxes className="size-4" />} n={inWork} label={t("В работе")} />
-          <Kpi href="/supplier/orders?status=READY" icon={<Truck className="size-4" />} n={byStatus.READY ?? 0} label={t("Ждут доставщика")} />
+          <Kpi href="/supplier/orders?status=new" icon={<Package className="size-4" />} n={byStatus.PLACED ?? 0} label={t("Новые заказы")} hot={(byStatus.PLACED ?? 0) > 0} />
+          <Kpi href="/supplier/orders?status=work" icon={<Boxes className="size-4" />} n={inWork} label={t("В работе")} />
+          <Kpi href="/supplier/orders?status=ready" icon={<Truck className="size-4" />} n={byStatus.READY ?? 0} label={t("Ждут доставщика")} />
         </div>
       )}
 
@@ -123,37 +122,8 @@ export default async function SupplierHome() {
 
       {active && (
         <section>
-          <SectionTitle title={t("Расчёты с магазинами")} href="/supplier/shops" more={t("Все")} />
-          <Link href="/supplier/shops" className="block" data-testid="shop-money">
-            <Card className="p-4 sm:p-5">
-              <div className="text-xs text-gray-500">{t("Магазины должны")}</div>
-              <div className="text-[1.375rem] font-bold tracking-tight tabular-nums">
-                <CountUp value={sum.owed} /> <span className="text-sm font-semibold text-gray-500">{t("сум")}</span>
-              </div>
-              <div className="my-3 flex h-2.5 gap-[3px] overflow-hidden rounded-full bg-gray-100">
-                {(["overdue", "due", "prepay"] as DebtTone[]).map((k) =>
-                  sum[k].amount > 0 ? <i key={k} className={cn("grow-x block h-full rounded-full", TONE[k].bar)} style={{ flexGrow: sum[k].amount }} /> : null,
-                )}
-              </div>
-              <ul className="space-y-2.5">
-                {(["overdue", "due", "prepay"] as DebtTone[]).map((k) => (
-                  <li key={k} className="flex items-center gap-2.5 text-sm" data-tone={k}>
-                    <span className={cn("size-2.5 shrink-0 rounded-[3px]", TONE[k].dot)} aria-hidden />
-                    <span className="flex-1 text-gray-700">{t(TONE_LABEL[k])}</span>
-                    <span className="text-xs text-gray-400">{t("{n} маг.", { n: sum[k].shops })}</span>
-                    <span className={cn("font-semibold tabular-nums", sum[k].amount > 0 ? TONE[k].text : "text-gray-400")}>{t.money(sum[k].amount)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </Link>
-        </section>
-      )}
-
-      {active && (
-        <section>
           <SectionTitle title={t("Сделать сейчас")} />
-          <Card className="p-0 sm:p-0">
+          <Card className="p-0 sm:p-0" data-testid="todo">
             {todo.length === 0 ? (
               <p className="px-4 py-4 text-sm text-gray-500">{t("Срочных дел нет")}</p>
             ) : (
@@ -174,22 +144,16 @@ export default async function SupplierHome() {
         </section>
       )}
 
-      {active && ctx.membership.delivers && (
-        <Link href="/courier" className="flex items-center gap-3 rounded-2xl bg-linear-to-br from-brand-50 to-surface p-4 ring-1 ring-brand-100" data-testid="my-deliveries">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-600 text-on-brand"><MapPin className="size-5" aria-hidden /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">{t("Мои доставки")}</span>
-            <span className="block text-xs text-gray-500">{mine > 0 ? t("В пути и назначено: {n} · маршрут", { n: mine }) : t("Маршрут, приёмка по QR, оплата")}</span>
-          </span>
-          <ChevronRight className="size-4 text-gray-300" aria-hidden />
-        </Link>
+      {active && counts && (
+        editTiles ? (
+          <section>
+            <SectionTitle title={t("Настроить плитки")} />
+            <TilesEditor groups={groups.filter((g) => g.key !== "today")} hidden={ctx.membership.hiddenTiles} />
+          </section>
+        ) : (
+          <HomeTiles groups={groups} badges={tileBadges(counts)} hidden={ctx.membership.hiddenTiles} t={t} />
+        )
       )}
-
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Link href="/supplier/team"><Card className="h-full p-3 sm:p-4"><div className="text-lg font-semibold">{count.ADMIN ?? 0}</div><div className="text-xs leading-tight text-gray-500 hyphens-auto [overflow-wrap:anywhere]">{t("Администраторы")}</div></Card></Link>
-        <Link href="/supplier/delivery"><Card className="h-full p-3 sm:p-4"><div className="text-lg font-semibold">{count.COURIER ?? 0}</div><div className="text-xs leading-tight text-gray-500 hyphens-auto [overflow-wrap:anywhere]">{t("Доставщики")}</div></Card></Link>
-        <Link href="/supplier/territory"><Card className="h-full p-3 sm:p-4"><div className="text-lg font-semibold">{territories}</div><div className="text-xs leading-tight text-gray-500 hyphens-auto [overflow-wrap:anywhere]">{t("Территорий доставки")}</div></Card></Link>
-      </div>
     </div>
   );
 }
@@ -226,19 +190,19 @@ function SectionTitle({ title, href, more }: { title: string; href?: string; mor
 const ICON = "size-[18px]";
 
 // П1: «Сделать сейчас» — что ждёт решения поставщика, со ссылками
-async function todoList(supplierId: string, selfDeliverer: string | null) {
+function todoList(counts: Record<TodoKey, number>) {
   const violet = "bg-brand-50 text-brand-600";
   const red = "bg-red-50 text-red-600";
   const look: Record<TodoKey, { href: string; icon: ReactNode; tone: string }> = {
-    placed: { href: "/supplier/orders?status=PLACED", icon: <Package className={ICON} />, tone: violet },
-    problems: { href: "/supplier/orders?status=DELIVERY_PROBLEM", icon: <AlertTriangle className={ICON} />, tone: red },
-    cancelRequests: { href: "/supplier/orders?status=NEEDS_CONFIRMATION", icon: <AlertTriangle className={ICON} />, tone: red },
+    placed: { href: "/supplier/orders?status=new", icon: <Package className={ICON} />, tone: violet },
+    problems: { href: "/supplier/orders?status=problems", icon: <AlertTriangle className={ICON} />, tone: red },
+    cancelRequests: { href: "/supplier/orders?status=problems", icon: <AlertTriangle className={ICON} />, tone: red },
     overdueDebts: { href: "/supplier/shops?status=overdue", icon: <AlertTriangle className={ICON} />, tone: red },
-    ready: { href: "/supplier/orders?status=READY", icon: <Truck className={ICON} />, tone: "bg-sky-50 text-sky-700" },
+    ready: { href: "/supplier/orders?status=ready", icon: <Truck className={ICON} />, tone: "bg-sky-50 text-sky-700" },
     myDeliveries: { href: "/courier", icon: <MapPin className={ICON} />, tone: violet },
     replacements: { href: "/supplier/replacements?status=NEW", icon: <Package className={ICON} />, tone: violet },
-    lowStock: { href: "/supplier/stock?status=low", icon: <Warehouse className={ICON} />, tone: "bg-amber-50 text-amber-700" },
+    lowStock: { href: "/supplier/catalog?stock=low", icon: <Warehouse className={ICON} />, tone: "bg-amber-50 text-amber-700" },
     overdueCommission: { href: "/supplier/commission", icon: <AlertTriangle className={ICON} />, tone: red },
   };
-  return (await supplierTodo(supplierId, selfDeliverer)).map((i) => ({ label: TODO_LABEL[i.key], count: i.count, urgent: i.urgent, ...look[i.key] }));
+  return todoItems(counts).map((i) => ({ label: TODO_LABEL[i.key], count: i.count, urgent: i.urgent, ...look[i.key] }));
 }

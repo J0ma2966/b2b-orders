@@ -37,7 +37,7 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
       { href: "/supplier/orders", label: "Заказы", icon: "📋" },
       { href: "/supplier/delivery", label: "Мои доставки", icon: "🚚" },
       { href: "/supplier/replacements", label: "Замены", icon: "🔁" },
-      { href: "/supplier/territory", label: "Районы и дни доставки", icon: "📅" },
+      { href: "/supplier/territory", label: "Районы и дни доставки", tile: "Районы и дни", icon: "📅" },
       { href: "/supplier/map", label: "Карта", icon: "🗺️" },
     ],
   },
@@ -52,7 +52,7 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
       { href: "/supplier/catalog", label: "Товары", icon: "📦", also: ["/supplier/stock"] },
       { href: "/supplier/income", label: "Приход", icon: "📥" },
       { href: "/supplier/bonuses", label: "Бонусы", icon: "🎁" },
-      { href: "/supplier/returned", label: "Возвращённые товары", icon: "↩️" },
+      { href: "/supplier/returned", label: "Возвращённые товары", tile: "Возвраты", icon: "↩️" },
     ],
   },
   {
@@ -63,10 +63,10 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
     href: "/supplier/money",
     items: [
       { href: "/supplier/money", label: "Деньги", icon: "💰" },
-      { href: "/supplier/shops", label: "Магазины и долги", icon: "🏪" },
-      { href: "/supplier/cash", label: "Касса доставщиков", icon: "💵" },
+      { href: "/supplier/shops", label: "Магазины и долги", tile: "Магазины", icon: "🏪" },
+      { href: "/supplier/cash", label: "Касса доставщиков", tile: "Касса", icon: "💵" },
       { href: "/supplier/reports", label: "Отчёты", icon: "📈" },
-      { href: "/supplier/commission", label: "Комиссия платформы", icon: "🧮" },
+      { href: "/supplier/commission", label: "Комиссия платформы", tile: "Комиссия", icon: "🧮" },
     ],
   },
   {
@@ -77,7 +77,7 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
     href: "/supplier/more",
     items: [
       { href: "/supplier/profile", label: "Профиль компании", icon: "🏢" },
-      { href: "/supplier/team", label: "Сотрудники и доставщики", icon: "👥" },
+      { href: "/supplier/team", label: "Сотрудники и доставщики", tile: "Сотрудники", icon: "👥" },
       { href: "/supplier/audit", label: "Журнал действий", icon: "🧾" },
       { href: "/account", label: "Мой профиль", icon: "👤" },
       { href: "/notifications", label: "Уведомления", icon: "🔔" },
