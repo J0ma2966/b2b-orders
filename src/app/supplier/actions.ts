@@ -14,9 +14,10 @@ import { isRealFile, saveImage, UploadError } from "@/lib/storage";
 import { actorRoleTag, canManageMember, canSetDelivers } from "@/lib/supplier-roles";
 import { releaseCourierWork } from "@/lib/delivery";
 import { OrderError } from "@/lib/orders";
-import { INN_TAKEN, resubmitSupplier, saveOrderTerms, saveSupplierProfile, saveTerritories } from "@/lib/supplier-settings";
+import { INN_TAKEN, resubmitSupplier, saveOrderTerms, saveSalesMode, saveSupplierProfile, saveTerritories } from "@/lib/supplier-settings";
 import { saveCourierSchedule, saveCourierSplit, saveSchedule } from "@/lib/delivery-schedule";
 import { createMinOrderLimit, deleteMinOrderLimit, updateMinOrderLimit } from "@/lib/min-order";
+import { parseSalesMode } from "@/lib/sales-mode";
 import { coord, formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
 
 const roleTag = actorRoleTag;
@@ -49,6 +50,17 @@ export async function updateOrderTermsAction(_prev: FormState, formData: FormDat
   if (changed === 0) return { ok: true, message: "Изменений нет" };
   revalidatePath("/supplier", "layout");
   return success("Условия заказа сохранены");
+}
+
+// «Как вы продаёте?» — какие разделы показывать в меню
+export async function updateSalesModeAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireSupplier(["OWNER", "ADMIN"]);
+  const mode = parseSalesMode(formData.get("salesMode"));
+  if (!mode) return { fieldErrors: { salesMode: ["Выберите, как вы продаёте"] } };
+  const changed = await saveSalesMode({ role: ctx.membership.role, supplier: ctx.supplier }, mode);
+  if (changed === 0) return { ok: true, message: "Изменений нет" };
+  revalidatePath("/supplier", "layout");
+  return success("Сохранено. Меню обновлено");
 }
 
 // ───────────── Профиль (ТЗ п. 9) ─────────────

@@ -31,6 +31,8 @@ const supplierSchema = z.object({
     (v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : v),
     z.array(z.string().min(1), { error: "Выберите хотя бы одну территорию доставки" }).min(1, "Выберите хотя бы одну территорию доставки").max(500),
   ),
+  // «Как вы продаёте?»: SELF, COURIERS, DEALERS. Необязательно (старые версии приложения) — тогда видны все разделы
+  salesMode: z.enum(["SELF", "COURIERS", "DEALERS"], { message: "Выберите, как вы продаёте" }).nullish(),
 });
 
 // Заявка поставщика: та же схема, что у магазина (без входа — учётная запись и код; с токеном —

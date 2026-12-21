@@ -16,6 +16,8 @@ export function AppShell({
   bottom,
   side,
   context,
+  bar,
+  top,
   children,
 }: {
   title: string;
@@ -27,6 +29,10 @@ export function AppShell({
   // Своё меню слева (серверный компонент со счётчиками); пока грузится — nav без счётчиков
   side?: ReactNode;
   context?: ReactNode;
+  // Строка меню в шапке на планшете (вместо меню слева, разложенного строкой)
+  bar?: ReactNode;
+  // Над содержимым каждой страницы: «Где я» и «Назад» (кабинет поставщика)
+  top?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -52,13 +58,17 @@ export function AppShell({
           </Suspense>
         </div>
         <div className={mobileNav ? "hidden md:block lg:hidden" : "lg:hidden"}>
-          <Suspense fallback={<SideNavView items={nav} root={root} />}>
-            {side ?? <SideNav items={nav} root={root} />}
-          </Suspense>
+          {bar ? (
+            <Suspense>{bar}</Suspense>
+          ) : (
+            <Suspense fallback={<SideNavView items={nav} root={root} />}>
+              {side ?? <SideNav items={nav} root={root} />}
+            </Suspense>
+          )}
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-4 py-4 sm:py-6">
-        <aside className="hidden w-56 shrink-0 lg:block">
+        <aside className="hidden w-60 shrink-0 lg:block">
           <div className="sticky top-20">
             <Suspense fallback={<SideNavView items={nav} root={root} />}>
               {side ?? <SideNav items={nav} root={root} />}
@@ -66,6 +76,7 @@ export function AppShell({
           </div>
         </aside>
         <main className={mobileNav ? "relative min-w-0 flex-1 pb-28 md:pb-0" : "relative min-w-0 flex-1"}>
+          {top && <Suspense>{top}</Suspense>}
           <Suspense fallback={<Spinner />}>{children}</Suspense>
           <NavPendingOverlay />
         </main>

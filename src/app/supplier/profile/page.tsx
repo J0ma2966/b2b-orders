@@ -4,6 +4,7 @@ import { getTerritoryOptions } from "@/lib/territory";
 import { fileUrl } from "@/lib/storage";
 import { ProfileForm } from "./form";
 import { OrderTermsForm } from "./terms-form";
+import { SalesModeForm } from "./sales-mode-form";
 import { Tr } from "@/components/ui/tr";
 
 export default async function SupplierProfilePage() {
@@ -34,6 +35,9 @@ export default async function SupplierProfilePage() {
             officeLng: s.officeLng?.toString() ?? "",
           }}
         />
+      </Card>
+      <Card className="mt-6 max-w-3xl" id="sales-mode">
+        <SalesModeForm defaultValue={s.salesMode} />
       </Card>
       <Card className="mt-6 max-w-3xl">
         <h2 className="mb-1 text-base font-semibold"><Tr>Условия заказа</Tr></h2>

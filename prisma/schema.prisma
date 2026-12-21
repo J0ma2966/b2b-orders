@@ -204,6 +204,9 @@ model Supplier {
   creditOverLimitBlock Boolean     @default(false)
   // П2: без отдельной сборки — «Принят» сразу переходит в «Готов к доставке»
   skipAssembly      Boolean        @default(false)
+  // «Как вы продаёте?» (вопрос при регистрации, меняется в профиле): прячет ненужные разделы меню.
+  // null — не отвечал (поставщики до этого вопроса): видны все разделы
+  salesMode         SalesMode?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -223,6 +226,13 @@ model Supplier {
   returnedItems ReturnedItem[]
   cashHandovers CashHandover[]
   commissionInvoices CommissionInvoice[]
+}
+
+// Как поставщик доводит товар до магазинов
+enum SalesMode {
+  SELF      // сам развожу магазинам
+  COURIERS  // через своих доставщиков
+  DEALERS   // через дилеров по районам (сейчас работает как доставщики, дилеры — отдельный этап)
 }
 
 enum SupplierRole {

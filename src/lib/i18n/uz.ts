@@ -2250,6 +2250,28 @@ const uz: Record<string, string> = {
   "Заказ №{0}: магазин согласился на обязательную продажу": "Buyurtma №{0}: doʻkon majburiy sotuvga rozi boʻldi",
   "Магазин отклонил обязательную продажу": "Doʻkon majburiy sotuvni rad etdi",
   "Заказ №{0} отменён: магазин отклонил обязательную продажу": "Buyurtma №{0} bekor qilindi: doʻkon majburiy sotuvni rad etdi",
+  // Кабинет поставщика: 5 групп меню, «Где я», «Как вы продаёте?» (этап 0)
+  "Выберите, как вы продаёте": "Qanday sotishingizni tanlang",
+  "Сохранено. Меню обновлено": "Saqlandi. Menyu yangilandi",
+  "Как вы продаёте?": "Qanday sotasiz?",
+  "Не выбрано — видны все разделы": "Tanlanmagan — barcha boʻlimlar koʻrinadi",
+  "Заказы и доставка": "Buyurtmalar va yetkazish",
+  "Товары и склад": "Mahsulotlar va ombor",
+  "Магазины и деньги": "Doʻkonlar va pul",
+  "Все настройки": "Barcha sozlamalar",
+  "Товар на складе": "Ombordagi mahsulot",
+  "Замена": "Almashtirish",
+  "Доставщики по районам": "Tumanlar boʻyicha kuryerlar",
+  "Ответьте на один вопрос — уберём из меню разделы, которые вам не нужны": "Bitta savolga javob bering — menyudan sizga kerak boʻlmagan boʻlimlarni olib tashlaymiz",
+  "Нажмите ещё раз, чтобы выйти": "Chiqish uchun yana bir marta bosing",
+  "Где я": "Men qayerdaman",
+  "От ответа зависит, какие разделы будут в меню. Поменять можно в любой момент в профиле компании.": "Menyuda qaysi boʻlimlar boʻlishi javobga bogʻliq. Istalgan vaqtda kompaniya profilida oʻzgartirish mumkin.",
+  "Сам развожу магазинам": "Doʻkonlarga oʻzim yetkazaman",
+  "Без доставщиков: принимаете заказ и везёте сами": "Kuryerlarsiz: buyurtmani qabul qilib, oʻzingiz olib borasiz",
+  "Через доставщиков": "Kuryerlar orqali",
+  "Ваши доставщики развозят заказы и сдают вам деньги": "Kuryerlaringiz buyurtmalarni yetkazadi va pulni sizga topshiradi",
+  "Через дилеров": "Dilerlar orqali",
+  "У каждого района свой дилер. Пока работает как доставщики": "Har bir tumanning oʻz dileri bor. Hozircha kuryerlar kabi ishlaydi",
 };
 
 export default uz;

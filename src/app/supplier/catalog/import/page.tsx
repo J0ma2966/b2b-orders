@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Card, PageHeader } from "@/components/ui";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { getT } from "@/lib/i18n/server";
@@ -9,7 +8,7 @@ export default async function CatalogImportPage() {
   const [, t] = await Promise.all([requireActiveSupplier(), getT()]);
   return (
     <>
-      <PageHeader title="Загрузка из Excel" subtitle={<Link href="/supplier/catalog" className="text-brand-600">{t("← Каталог")}</Link>} />
+      <PageHeader title="Загрузка из Excel" />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-2">
           <h2 className="mb-2 font-semibold">{t("Как заполнить")}</h2>

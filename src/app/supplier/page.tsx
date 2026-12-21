@@ -109,6 +109,18 @@ export default async function SupplierHome() {
         </div>
       )}
 
+      {/* Поставщики, зарегистрированные до вопроса «Как вы продаёте?», видят его здесь один раз */}
+      {!s.salesMode && (
+        <Link href="/supplier/profile#sales-mode" className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-2 ring-brand-600/30" data-testid="sales-mode-ask">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-600 text-white" aria-hidden><Truck className="size-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{t("Как вы продаёте?")}</span>
+            <span className="block text-sm text-gray-500">{t("Ответьте на один вопрос — уберём из меню разделы, которые вам не нужны")}</span>
+          </span>
+          <ChevronRight className="size-5 text-gray-400" aria-hidden />
+        </Link>
+      )}
+
       {active && (
         <section>
           <SectionTitle title={t("Расчёты с магазинами")} href="/supplier/shops" more={t("Все")} />

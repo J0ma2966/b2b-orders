@@ -1,6 +1,6 @@
 import "server-only";
 import type { Supplier } from "@/generated/prisma/client";
-import type { SupplierRole } from "@/generated/prisma/enums";
+import type { SalesMode, SupplierRole } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { diffFields, writeAudit } from "@/lib/audit";
 import { OrderError } from "@/lib/orders";
@@ -28,6 +28,15 @@ export async function saveOrderTerms(actor: Actor, data: OrderTerms) {
   await db.supplier.update({ where: { id: s.id }, data });
   await writeAudit({ entity: "Supplier", entityId: s.id, action: "terms.update", actorRole: actorRoleTag(actor.role), supplierId: s.id, changes });
   return changes.length;
+}
+
+// «Как вы продаёте?»: меняет набор разделов в меню, данные не трогает
+export async function saveSalesMode(actor: Actor, salesMode: SalesMode) {
+  const s = actor.supplier;
+  if (s.salesMode === salesMode) return 0;
+  await db.supplier.update({ where: { id: s.id }, data: { salesMode } });
+  await writeAudit({ entity: "Supplier", entityId: s.id, action: "salesMode.update", actorRole: actorRoleTag(actor.role), supplierId: s.id, changes: [{ field: "salesMode", old: s.salesMode, new: salesMode }] });
+  return 1;
 }
 
 export type SupplierProfile = {

@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, Banknote, CalendarClock, ChevronLeft, PenLine, Phone, Wallet } from "lucide-react";
+import { AlertTriangle, Banknote, CalendarClock, PenLine, Phone, Wallet } from "lucide-react";
 import { Alert, Badge, Card, cn, DefinitionList } from "@/components/ui";
 import { CountUp } from "@/components/ui/count-up";
 import { Sheet } from "@/components/ui/sheet";
@@ -47,9 +46,6 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
   return (
     <>
       <div className="mb-3 flex items-center gap-2">
-        <Link href="/supplier/shops" className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-gray-700 shadow-sm ring-1 ring-gray-200/70" aria-label={t("← Магазины")}>
-          <ChevronLeft className="size-5" aria-hidden />
-        </Link>
         <h1 className="min-w-0 flex-1 truncate text-lg font-semibold sm:text-xl">{shop.name}</h1>
         <a href={`tel:${shop.phone}`} className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-gray-700 shadow-sm ring-1 ring-gray-200/70" aria-label={t("Позвонить")}>
           <Phone className="size-[18px]" aria-hidden />

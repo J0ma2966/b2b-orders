@@ -25,7 +25,7 @@ export default async function MemberSchedulePage({ params }: PageProps<"/supplie
         title={t.person(member.user.fullName)}
         subtitle={
           <>
-            <Link href="/supplier/team" className="text-brand-600">← {t("Сотрудники и доставщики")}</Link> · {formatPhone(member.user.phone)}
+            {formatPhone(member.user.phone)}
           </>
         }
       />

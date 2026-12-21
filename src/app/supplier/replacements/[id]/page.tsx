@@ -27,7 +27,6 @@ export default async function SupplierReplacementPage({ params }: PageProps<"/su
       <PageHeader
         title={t("Замена №{n}", { n: r.number })}
         subtitle={<Badge color={REPLACEMENT_STATUS_COLOR[r.status]}>{REPLACEMENT_STATUS_LABEL[r.status]}</Badge>}
-        actions={<Link href="/supplier/replacements" className="text-sm text-brand-600">{t("← Все замены")}</Link>}
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="space-y-3">

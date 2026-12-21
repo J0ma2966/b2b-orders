@@ -73,7 +73,6 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
             <span>{t.dateTime(order.placedAt)}</span>
           </span>
         }
-        actions={<Link href="/supplier/orders" className="text-sm text-brand-600">{t("← Все заказы")}</Link>}
       />
       <div className="space-y-4">
         <OrderComment text={order.comment} />
