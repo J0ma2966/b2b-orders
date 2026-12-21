@@ -68,7 +68,7 @@ export function OrderSteps({ status, t }: { status: OrderStatus; t: T }) {
         const done = i < at || (i === at && at === ORDER_STEPS.length - 1);
         const now = i === at && !done;
         return (
-          <li key={label} className="flex flex-1 flex-col items-center gap-1 text-center">
+          <li key={label} className="flex flex-1 flex-col items-center gap-1 text-center" aria-current={now ? "step" : undefined}>
             <div className="flex w-full items-center">
               <span className={cn("h-0.5 flex-1", i === 0 ? "bg-transparent" : i <= at ? "bg-brand-600" : "bg-gray-200")} />
               <span

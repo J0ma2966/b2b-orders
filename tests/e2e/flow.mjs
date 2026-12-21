@@ -48,6 +48,8 @@ await sup.getByLabel("Город или район").selectOption({ label: "Ми
 await sup.getByLabel("Адрес офиса").fill("ул. Амира Темура, 10");
 await sup.getByRole("button", { name: /Моё местоположение/ }).click();
 await sup.waitForTimeout(500);
+// «Как вы продаёте?» — сам развожу (ниже сценарий «Поставщик-ИП развозит сам»)
+await sup.getByTestId("sales-mode").locator('input[value="SELF"]').check({ force: true });
 // Сначала без территории доставки — должна быть ошибка
 await sup.getByRole("button", { name: "Отправить заявку" }).click();
 await sup.waitForTimeout(1500);
@@ -336,14 +338,16 @@ await shot(shop, "17-shop-order-placed-mobile");
 // Поставщик: новый заказ, принять, собрать, обязательная продажа (запрос → магазин согласен), готов, доставщик
 await sup.goto(`${BASE}/supplier`);
 await sup.waitForTimeout(800);
-log("плитка новых заказов:", (await sup.locator("a[href='/supplier/orders?status=PLACED']").first().innerText()).replace(/\n/g, " "));
+log("плитка новых заказов:", (await sup.locator("a[href='/supplier/orders?status=new']").first().innerText()).replace(/\n/g, " "));
 await sup.goto(`${BASE}/supplier/orders/${orderId}`);
 await sup.waitForTimeout(1000);
 for (const b of ["Принять заказ", "Начать сборку"]) {
   await sup.getByRole("button", { name: b }).click();
   await sup.waitForTimeout(1500);
 }
-log("статус после сборки:", await visible(sup, "Статус: Собирается").count() > 0);
+log("статус после сборки:", await sup.getByTestId("order-steps").locator("[aria-current]").count() > 0);
+// Обязательная продажа — среди редких действий под «Ещё действия»
+await sup.locator("[data-testid=more-actions]:visible > summary").first().click();
 await sup.locator("[name=unitId]").selectOption({ index: 2 });
 await sup.locator("[name=qty]:visible").fill("1");
 await sup.getByRole("button", { name: "Добавить как обязательную продажу" }).click();

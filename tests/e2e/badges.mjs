@@ -93,6 +93,8 @@ const orderId = new URL(shop.url()).pathname.split("/").pop();
 const sup = await phone(supplierPhone, "supplier123", "/supplier");
 log("счётчик «Заказы» у поставщика:", await badgeOf(sup, "/supplier/orders"));
 await sup.goto(`${BASE}/supplier/orders/${orderId}`);
+// Обязательная продажа — среди редких действий под «Ещё действия»
+await sup.locator("[data-testid=more-actions]:visible > summary").first().click();
 const unitSelect = sup.locator('select[name="unitId"]').last();
 await unitSelect.waitFor();
 const firstUnit = await unitSelect.locator("option").nth(1).getAttribute("value");

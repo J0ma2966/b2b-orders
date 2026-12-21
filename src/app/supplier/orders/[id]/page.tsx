@@ -79,6 +79,8 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
         }
       />
       <div className="space-y-4">
+        {/* Комментарий магазина — до кнопки следующего шага, чтобы его прочитали до «Принять заказ» */}
+        <OrderComment text={order.comment} />
         {/* Следующий шаг: путь заказа точками и одна главная кнопка. Редкие действия — ниже, под «Ещё действия» */}
         <Card className="space-y-4 ring-2 ring-brand-600/15" data-testid="next-step">
           <OrderSteps status={order.status} t={t} />
@@ -106,7 +108,6 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
             </div>
           )}
         </Card>
-        <OrderComment text={order.comment} />
         <ForcedNotice items={order.items} viewer="supplier" state={forced} requestedAt={order.forcedRequestedAt}>
           {held && editable && <ForcedRequestForm orderId={order.id} pending={forced === "pending"} />}
         </ForcedNotice>

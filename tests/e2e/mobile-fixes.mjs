@@ -351,6 +351,8 @@ let placedOrderId = "";
   assert.ok(cb.y < 400, `комментарий виден сразу: y=${cb.y}`);
   await shot(sup, "supplier-order-comment");
   // Обязательная продажа
+  // Обязательная продажа — среди редких действий под «Ещё действия»
+  await sup.locator("[data-testid=more-actions]:visible > summary").first().click();
   const forced = sup.locator("form:has([name=unitId]:visible)");
   await forced.locator("[name=unitId]:visible").selectOption(`fx-u-${sfx}-a5`);
   await forced.locator("[name=qty]:visible").fill("3");
