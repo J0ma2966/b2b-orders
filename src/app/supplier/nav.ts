@@ -48,8 +48,9 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
     icon: "🏬",
     href: "/supplier/catalog",
     items: [
-      { href: "/supplier/catalog", label: "Товары", icon: "📦" },
-      { href: "/supplier/stock", label: "Остатки", icon: "🏬" },
+      // Остатки показаны в общем списке товаров; страницы единиц склада — внутри «Товаров»
+      { href: "/supplier/catalog", label: "Товары", icon: "📦", also: ["/supplier/stock"] },
+      { href: "/supplier/income", label: "Приход", icon: "📥" },
       { href: "/supplier/bonuses", label: "Бонусы", icon: "🎁" },
       { href: "/supplier/returned", label: "Возвращённые товары", icon: "↩️" },
     ],
@@ -110,7 +111,7 @@ export function supplierTabs(groups: NavGroup[]): NavItem[] {
     icon: g.icon,
     tone: g.key,
     // Кнопка группы подсвечена в любом её разделе
-    also: g.key === "today" ? [] : g.items.map((i) => i.href),
+    also: g.key === "today" ? [] : g.items.flatMap((i) => [i.href, ...(i.also ?? [])]),
   }));
 }
 export const SUPPLIER_MOBILE_NAV = supplierTabs(SUPPLIER_GROUPS);
@@ -140,7 +141,8 @@ function sectionOf(pathname: string) {
   let best: { group: NavGroup; item: NavItem } | null = null;
   for (const group of SUPPLIER_GROUPS) {
     for (const item of group.items) {
-      const hit = item.href === "/supplier" ? pathname === "/supplier" : pathname === item.href || pathname.startsWith(item.href + "/");
+      const under = (href: string) => pathname === href || pathname.startsWith(href + "/");
+      const hit = item.href === "/supplier" ? pathname === "/supplier" : under(item.href) || (item.also ?? []).some(under);
       if (hit && (!best || item.href.length > best.item.href.length)) best = { group, item };
     }
   }

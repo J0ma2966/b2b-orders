@@ -13,7 +13,10 @@ describe("меню поставщика: 5 групп и «Где я»", () => {
   });
 
   it("раздел → назад на главную, страница внутри → назад в раздел", () => {
-    expect(supplierWhere("/supplier/stock")).toMatchObject({ back: "/supplier", group: { key: "stock" } });
+    expect(supplierWhere("/supplier/catalog")).toMatchObject({ back: "/supplier", group: { key: "stock" } });
+    // Остатки внутри «Товаров»: страница единицы склада → назад к товарам
+    expect(supplierWhere("/supplier/stock/u1")).toMatchObject({ back: "/supplier/catalog", section: { href: "/supplier/catalog" } });
+    expect(supplierWhere("/supplier/income")).toMatchObject({ back: "/supplier", group: { key: "stock" } });
     const order = supplierWhere("/supplier/orders/abc")!;
     expect(order.group.key).toBe("orders");
     expect(order.back).toBe("/supplier/orders");

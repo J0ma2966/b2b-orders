@@ -18,7 +18,7 @@ function isOn(pathname: string, href: string) {
 // Активный пункт — самый длинный подходящий путь (иначе «Районы» горели бы вместе с «Районами → Дни»)
 function activeHref(pathname: string, groups: NavGroup[]) {
   let best = "";
-  for (const g of groups) for (const i of g.items) if (isOn(pathname, i.href) && i.href.length > best.length) best = i.href;
+  for (const g of groups) for (const i of g.items) if ((isOn(pathname, i.href) || (i.also ?? []).some((a) => isOn(pathname, a))) && i.href.length > best.length) best = i.href;
   return best;
 }
 

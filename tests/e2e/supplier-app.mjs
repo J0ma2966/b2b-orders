@@ -92,7 +92,7 @@ assert.equal(await sheet.getAttribute("data-open"), null, "шторка не з�
 log(`карточка магазина (${heroTone}) и шторка оплаты: OK`);
 
 await bottom.getByText(L("Склад", "Ombor"), { exact: true }).click();
-await page.waitForURL(`${BASE}/supplier/stock`);
+await page.waitForURL(`${BASE}/supplier/catalog`);
 await page.locator("h1").first().waitFor();
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 assert.ok(overflow <= 1, `остатки шире экрана на ${overflow}px`);

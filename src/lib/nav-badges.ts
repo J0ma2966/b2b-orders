@@ -37,7 +37,7 @@ export async function supplierBadges(
   opts: { active: boolean; delivers: boolean; allHrefs: string[]; mobileHrefs: string[]; overflowHref: string },
 ) {
   const [unread, waiting, mine] = await Promise.all([
-    unreadBySection(userId, opts.allHrefs, { "/courier": "/supplier/delivery" }),
+    unreadBySection(userId, opts.allHrefs, { "/courier": "/supplier/delivery", "/supplier/stock": "/supplier/catalog" }),
     opts.active ? db.order.count({ where: { supplierId, status: { in: ["PLACED", "NEEDS_CONFIRMATION", "DELIVERY_PROBLEM"] } } }) : 0,
     opts.active && opts.delivers ? db.order.count({ where: { supplierId, courierId: userId, status: { in: ["ASSIGNED", "IN_TRANSIT"] } } }) : 0,
   ]);

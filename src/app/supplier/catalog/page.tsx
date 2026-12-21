@@ -4,9 +4,11 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { PAGE_SIZE, Pagination, pageFrom } from "@/components/ui/pagination";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
-import { formatQty, unitName } from "@/lib/catalog";
+import { unitName } from "@/lib/catalog";
+import { productStock, stockText, type ProductStock, type StockUnit } from "@/lib/stock-view";
 import { fileUrl } from "@/lib/storage-url";
 import type { Prisma } from "@/generated/prisma/client";
+import type { T } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
 
 export default async function CatalogPage({ searchParams }: PageProps<"/supplier/catalog">) {
@@ -15,12 +17,44 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const filter = typeof sp.status === "string" ? sp.status : "";
+  const stock = sp.stock === "low" || sp.stock === "empty" ? sp.stock : "";
   const page = pageFrom(sp);
+  // Остатки всех товаров: сумма склада, «заканчиваются» и «закончились» (без пагинации, одним запросом)
+  const allUnits = await db.productUnit.findMany({
+    where: { product: { supplierId: ctx.supplier.id, archivedAt: null } },
+    select: { id: true, productId: true, kind: true, customName: true, price: true, physicalQty: true, reservedQty: true, baseUnitId: true, baseQty: true, isActive: true, lowStockThreshold: true },
+  });
+  const byProduct = new Map<string, StockUnit[]>();
+  for (const u of allUnits) {
+    const list = byProduct.get(u.productId) ?? [];
+    list.push({
+      id: u.id,
+      kind: u.kind,
+      customName: u.customName,
+      price: u.price === null ? null : Number(u.price),
+      physical: Number(u.physicalQty),
+      reserved: Number(u.reservedQty),
+      baseUnitId: u.baseUnitId,
+      baseQty: u.baseQty === null ? null : Number(u.baseQty),
+      isActive: u.isActive,
+      lowStockThreshold: u.lowStockThreshold === null ? null : Number(u.lowStockThreshold),
+    });
+    byProduct.set(u.productId, list);
+  }
+  const stocks = new Map<string, ProductStock>([...byProduct].map(([id, units]) => [id, productStock(units)]));
+  const totals = { value: 0, noPrice: 0, low: 0, empty: 0, all: stocks.size };
+  for (const s of stocks.values()) {
+    totals.value += s.value;
+    if (s.noPrice) totals.noPrice++;
+    if (s.state !== "ok") totals[s.state]++;
+  }
+  const stockIds = stock ? [...stocks].filter(([, s]) => s.state === stock).map(([id]) => id) : null;
   const categories = await db.category.findMany({ where: { supplierId: ctx.supplier.id }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
   const where: Prisma.ProductWhereInput = {
     supplierId: ctx.supplier.id,
     archivedAt: filter === "archived" ? { not: null } : null,
     ...(filter && filter !== "archived" && { categoryId: filter }),
+    ...(stockIds && { id: { in: stockIds } }),
     ...(q && {
       OR: [
         { name: { contains: q, mode: "insensitive" } },
@@ -41,7 +75,41 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
   ]);
   return (
     <>
-      <PageHeader title="Каталог" actions={<><ButtonLink href="/supplier/catalog/import" variant="secondary">{t("Загрузить из Excel")}</ButtonLink><ButtonLink href="/supplier/catalog/new">{t("+ Товар")}</ButtonLink></>} />
+      <PageHeader
+        title="Товары"
+        actions={
+          <>
+            <ButtonLink href="/supplier/catalog/import" variant="secondary">{t("Загрузить из Excel")}</ButtonLink>
+            <ButtonLink href="/supplier/income" variant="secondary">{t("+ Приход")}</ButtonLink>
+            <ButtonLink href="/supplier/catalog/new">{t("+ Товар")}</ButtonLink>
+          </>
+        }
+      />
+      {/* Склад одним взглядом: сколько товара в деньгах и что пора докупить */}
+      <div className="mb-4 grid grid-cols-3 gap-2 lg:grid-cols-4" data-testid="stock-summary">
+        <div className="col-span-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200 lg:col-span-1">
+          <div className="text-xs font-medium text-amber-800">{t("Склад на сумму")}</div>
+          <div className="mt-1 text-2xl font-bold tabular-nums text-amber-950" data-testid="stock-value">{t.money(totals.value)}</div>
+          <div className="mt-0.5 text-xs text-amber-800/80">{totals.noPrice ? t("товаров без цены: {n}", { n: totals.noPrice }) : t("по ценам продажи")}</div>
+        </div>
+        {(
+          [
+            ["", "Все товары", totals.all, "bg-surface ring-gray-200 text-gray-900", "bg-gray-900 text-white ring-gray-900"],
+            ["low", "Заканчиваются", totals.low, "bg-amber-50 ring-amber-200 text-amber-900", "bg-amber-500 text-white ring-amber-500"],
+            ["empty", "Закончились", totals.empty, "bg-red-50 ring-red-200 text-red-900", "bg-red-600 text-white ring-red-600"],
+          ] as const
+        ).map(([key, label, n, off, on]) => (
+          <Link
+            key={key}
+            href={key ? `/supplier/catalog?stock=${key}` : "/supplier/catalog"}
+            data-stock={key || "all"}
+            className={`flex flex-col justify-between rounded-2xl px-3 py-2.5 ring-1 sm:p-4 ${stock === key ? on : off}`}
+          >
+            <span className="text-xs leading-tight font-medium opacity-80">{t(label)}</span>
+            <span className="mt-0.5 text-xl font-bold tabular-nums sm:text-2xl">{n}</span>
+          </Link>
+        ))}
+      </div>
       <FilterBar
         q={q}
         status={filter}
@@ -56,9 +124,10 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
           <ul className="divide-y divide-gray-100">
             {products.map((p) => {
               const photo = fileUrl(p.photoPaths[0]);
+              const st = stocks.get(p.id);
               return (
                 <li key={p.id}>
-                  <Link href={`/supplier/catalog/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50">
+                  <Link href={`/supplier/catalog/${p.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-gray-50 sm:flex-nowrap">
                     {photo ? <img src={photo} alt="" className="size-12 shrink-0 rounded-lg bg-white object-contain ring-1 ring-gray-200" /> : <div className="size-12 shrink-0 rounded-lg bg-gray-100" />}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -69,14 +138,15 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
                       <div className="text-xs text-gray-500">
                         {[p.category?.name, p.brand, p.sku && t("арт. {sku}", { sku: p.sku })].filter(Boolean).join(" · ")}
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                        {p.units.map((u) => (
-                          <span key={u.id} className={u.isActive ? "" : "text-gray-400 line-through"}>
-                            {t(unitName(u))}: <b>{u.price ? t.money(u.price) : t("без цены")}</b> · {t("доступно {n}", { n: formatQty(Number(u.physicalQty) - Number(u.reservedQty)) })}
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-600">
+                        {p.units.filter((u) => u.isActive).map((u) => (
+                          <span key={u.id}>
+                            {t(unitName(u))}: <b className="text-gray-900">{u.price ? t.money(u.price) : t("без цены")}</b>
                           </span>
                         ))}
                       </div>
                     </div>
+                    {st && !p.archivedAt && <StockPill stock={st} t={t} />}
                   </Link>
                 </li>
               );
@@ -84,7 +154,19 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
           </ul>
         </Card>
       )}
-      <Pagination page={page} total={total} basePath="/supplier/catalog" params={{ q, status: filter }} />
+      <Pagination page={page} total={total} basePath="/supplier/catalog" params={{ q, status: filter, stock }} />
     </>
+  );
+}
+
+const PILL = { ok: "bg-emerald-50 text-emerald-800 ring-emerald-200", low: "bg-amber-50 text-amber-900 ring-amber-200", empty: "bg-red-50 text-red-700 ring-red-200" };
+
+function StockPill({ stock, t }: { stock: ProductStock; t: T }) {
+  return (
+    // Телефон: строкой под названием; компьютер: справа
+    <span className={`ml-15 flex w-[calc(100%-3.75rem)] shrink-0 items-baseline gap-2 rounded-xl px-2.5 py-1.5 ring-1 sm:ml-0 sm:block sm:w-auto sm:text-right ${PILL[stock.state]}`} data-testid="stock-pill" data-state={stock.state}>
+      <span className="block text-[11px] font-medium opacity-80">{t(stock.state === "empty" ? "Закончился" : "Остаток")}</span>
+      <span className="block text-sm font-bold whitespace-nowrap tabular-nums">{stock.parts.map((p) => stockText(p, t)).join(" · ")}</span>
+    </span>
   );
 }

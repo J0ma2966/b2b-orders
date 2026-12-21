@@ -271,6 +271,34 @@ export async function saveUnitsAction(_prev: FormState, formData: FormData): Pro
   );
 }
 
+// Карточка товара одной кнопкой «Сохранить»: описание, фото, цены, единицы и «коробка = N шт.»
+export async function saveProductCardAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const card = await updateProductAction(prev, formData);
+  if (!card.ok) return card;
+  const units = await saveUnitsAction(prev, formData);
+  if (!units.ok) return units;
+  const ctx = await requireActiveSupplier();
+  let linked = false;
+  for (const unitId of formData.getAll("linkUnit").map(String)) {
+    const baseUnitId = String(formData.get(`link_base_${unitId}`) ?? "");
+    const ratio = baseUnitId ? parseAmount(String(formData.get(`link_ratio_${unitId}`) ?? "")) : null;
+    if (baseUnitId && (ratio === null || Number.isNaN(ratio) || ratio <= 0)) return { error: "Сколько базовых единиц в одной — число больше нуля" };
+    try {
+      const r = await setUnitLink(ctx.supplier.id, unitId, baseUnitId ? { baseUnitId, ratio: ratio! } : null);
+      if (r.changed) {
+        linked = true;
+        await writeAudit({ entity: "ProductUnit", entityId: unitId, action: "unit.link", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, changes: [{ field: "baseQty", old: r.before ?? null, new: ratio }] });
+      }
+    } catch (e) {
+      if (e instanceof OrderError || e instanceof StockError) return { error: e.message };
+      throw e;
+    }
+  }
+  if (linked) revalidatePath("/supplier/catalog", "layout");
+  // Снижение цены на 30%+ уходит на проверку — об этом нужно сказать
+  return success(units.message !== "Единицы и цены сохранены" ? units.message! : "Товар сохранён");
+}
+
 // Л4: «коробка = N шт.»
 export async function setUnitLinkAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await requireActiveSupplier();

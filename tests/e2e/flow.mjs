@@ -228,7 +228,8 @@ await sup.waitForTimeout(1000);
 const productUrl = sup.url().split("?")[0];
 log("товар создан:", productUrl);
 
-// списание больше остатка → ошибка
+// списание больше остатка → ошибка (редкие складские операции свёрнуты)
+await sup.getByText("Списание или корректировка").click();
 await sup.getByLabel("Операция").selectOption("WRITE_OFF");
 await sup.locator("[name=qty]").fill("200");
 await sup.locator("[name=reason]").fill("Бой");
@@ -240,11 +241,11 @@ await sup.locator("[name=qty]").fill("50");
 await sup.locator("[name=reason]").fill("Накладная 15");
 await sup.getByRole("button", { name: "Провести" }).click();
 await sup.waitForTimeout(1500);
-log("приход:", await sup.getByText("Остаток обновлён").locator("visible=true").count() > 0, (await sup.getByText(/Доступно:/).first().innerText()));
+log("приход:", await sup.getByText("Остаток обновлён").locator("visible=true").count() > 0, (await sup.getByTestId("product-stock").innerText()).split("\n").slice(0, 3).join(" "));
 
 // снижение цены 3000 → 1500
 await sup.locator("[name=existingPrice]").first().fill("1500");
-await sup.getByRole("button", { name: "Сохранить цены" }).click();
+await sup.getByTestId("product-save").click();
 await sup.waitForTimeout(1500);
 log("антифрод при снижении:", await sup.getByText(/отправлено на проверку/).locator("visible=true").count() > 0);
 await shot(sup, "11-product-page");

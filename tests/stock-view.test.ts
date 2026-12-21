@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { incomeQty, productStock, stockParts, stockText, type StockUnit } from "@/lib/stock-view";
+
+const unit = (p: Partial<StockUnit>): StockUnit => ({
+  id: "u",
+  kind: "PIECE",
+  customName: "",
+  price: null,
+  physical: 0,
+  reserved: 0,
+  baseUnitId: null,
+  baseQty: null,
+  isActive: true,
+  lowStockThreshold: null,
+  ...p,
+});
+
+describe("склад одним взглядом", () => {
+  const piece = unit({ id: "p", physical: 300, reserved: 7, price: 5000 });
+  const box = unit({ id: "b", kind: "BOX", baseUnitId: "p", baseQty: 24, price: 110000 });
+
+  it("штуки раскладываются на коробки и остаток: 293 шт. → 12 кор. + 5 шт.", () => {
+    expect(stockText(stockParts(piece, [piece, box]))).toBe("12 кор. + 5 шт.");
+    expect(stockText(stockParts({ ...piece, physical: 48, reserved: 0 }, [piece, box]))).toBe("2 кор.");
+    expect(stockText(stockParts({ ...piece, physical: 5, reserved: 0 }, [piece, box]))).toBe("5 шт.");
+    expect(stockText(stockParts(piece, [piece]))).toBe("293 шт.");
+  });
+
+  it("сумма склада — физический остаток по цене; без своей цены — из цены коробки", () => {
+    expect(productStock([piece, box]).value).toBe(300 * 5000);
+    const noPiecePrice = { ...piece, price: null };
+    expect(productStock([noPiecePrice, box]).value).toBe(Math.round((300 * 110000) / 24));
+    expect(productStock([{ ...noPiecePrice }]).noPrice).toBe(true);
+  });
+
+  it("состояние: закончился, заканчивается, в порядке", () => {
+    expect(productStock([{ ...piece, physical: 7 }]).state).toBe("empty");
+    expect(productStock([{ ...piece, lowStockThreshold: 500 }]).state).toBe("low");
+    expect(productStock([piece, box]).state).toBe("ok");
+  });
+
+  it("приход: коробки × количество в коробке + штуки", () => {
+    expect(incomeQty(2, 5, 24)).toBe(53);
+    expect(incomeQty(null, 7, null)).toBe(7);
+    expect(incomeQty(1, null, null)).toBeNaN();
+    expect(incomeQty(-1, 0, 24)).toBeNaN();
+  });
+});
