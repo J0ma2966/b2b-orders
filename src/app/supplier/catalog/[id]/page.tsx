@@ -1,7 +1,6 @@
 import { CrumbName } from "@/components/shell/crumb-name";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { actionLink, summaryButton, Alert, Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
+import { summaryButton, Alert, Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
@@ -110,26 +109,29 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           allowReplacement: product.allowReplacement,
         }}
       />
-      <div className="mt-4 grid gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
-          <h2 className="mb-3 font-semibold">{t("История цен")}</h2>
-          <ul className="space-y-2 text-sm">
-            {product.units.map((u) => (
-              <li key={u.id}>
-                <div className="flex items-center justify-between">
-                  <b>{t(unitName(u))}</b>
-                  <Link href={`/supplier/stock/${u.id}`} className={actionLink}>{t("Журнал склада")}</Link>
+      {/* История цен свёрнута: нужна редко, карточка короче. «Журнал склада» — одна кнопка в блоке остатка */}
+      <details className="group mt-4 rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-gray-200" data-testid="price-history">
+        <summary className={summaryButton}>{t("История цен")}</summary>
+        <ul className="mt-3 space-y-3">
+          {product.units.map((u) => (
+            <li key={u.id}>
+              <b className="text-[15px]">{t(unitName(u))}</b>
+              {u.priceHistory.length === 0 && <div className="text-sm text-gray-600">{t("Цена не менялась")}</div>}
+              {u.priceHistory.map((h) => (
+                <div key={h.id} className="text-sm text-gray-700">
+                  <span className="text-gray-500">{t.dateTime(h.createdAt)}</span>
+                  {" · "}
+                  {!h.newPrice
+                    ? t("цену убрали")
+                    : h.oldPrice
+                      ? t("цена стала {new} (была {old})", { new: t.money(h.newPrice), old: t.money(h.oldPrice) })
+                      : t("цена {new}", { new: t.money(h.newPrice) })}
                 </div>
-                {u.priceHistory.map((h) => (
-                  <div key={h.id} className="text-xs text-gray-500">
-                    {t.dateTime(h.createdAt)}: {h.oldPrice ? t.money(h.oldPrice) : "—"} → {h.newPrice ? t.money(h.newPrice) : t("без цены")}
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+              ))}
+            </li>
+          ))}
+        </ul>
+      </details>
       {/* Удаление — внизу, отдельной заметной кнопкой с рамкой (а не текстом в шапке) */}
       <Card className="mt-4" data-testid="product-archive">
         <form action={toggleArchiveProductAction} className="flex flex-wrap items-center justify-between gap-3">

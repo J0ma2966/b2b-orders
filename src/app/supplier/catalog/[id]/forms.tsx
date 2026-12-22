@@ -131,8 +131,8 @@ export function ProductCardForm({
       </div>
       {/* Одна кнопка для всей карточки — всегда видна, над нижним меню телефона */}
       <div className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-3 rounded-2xl bg-surface/95 p-3 shadow-lg ring-1 ring-gray-200 backdrop-blur md:bottom-4">
-        <SubmitButton className="min-h-11 px-8" data-testid="product-save">{t("Сохранить")}</SubmitButton>
-        <div className="min-w-0 flex-1 [&>*]:mb-0">
+        <SubmitButton className="min-h-12 w-full text-base sm:w-auto sm:px-10" data-testid="product-save">{t("Сохранить")}</SubmitButton>
+        <div className="min-w-0 flex-1 basis-full empty:hidden sm:basis-auto [&>*]:mb-0">
           <FormMessage state={state} />
         </div>
       </div>
@@ -148,8 +148,8 @@ function UnitBlock({ unit: u, bases }: { unit: UnitView; bases: { id: string; la
       <input type="hidden" name="existingId" value={u.id} />
       <div className="flex items-center justify-between gap-2">
         <b className="text-sm">{t(u.label)}</b>
-        <label className="flex items-center gap-1 text-xs text-gray-600">
-          <input type="checkbox" name={`active_${u.id}`} defaultChecked={u.isActive} /> {t("продаётся")}
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-gray-50 px-3 text-[15px] font-medium text-gray-800 ring-1 ring-gray-300">
+          <input type="checkbox" className="size-5 accent-brand-600" name={`active_${u.id}`} defaultChecked={u.isActive} /> {t("Продаётся")}
         </label>
       </div>
       <div className="mt-2 grid grid-cols-2 items-start gap-2">

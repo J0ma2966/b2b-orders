@@ -10,6 +10,7 @@ import { NavPendingOverlay, NavProgressBar } from "./nav-progress";
 // Каркас кабинета. Статическая часть пререндерится, данные пользователя подгружаются потоком.
 export function AppShell({
   title,
+  brand,
   root,
   nav,
   mobileNav,
@@ -21,6 +22,8 @@ export function AppShell({
   children,
 }: {
   title: string;
+  // Своя надпись в шапке вместо title (например, название фирмы поставщика)
+  brand?: ReactNode;
   root: string;
   nav: NavItem[];
   mobileNav?: NavItem[];
@@ -48,7 +51,11 @@ export function AppShell({
               <span className="hidden size-9 shrink-0 place-items-center rounded-xl bg-brand-600 sm:grid text-on-brand shadow-sm shadow-brand-700/30" aria-hidden>
                 <Building className="size-[18px]" strokeWidth={2.2} />
               </span>
-              <span className="truncate"><Tr>{title}</Tr></span>
+              {brand ? (
+                <span className="line-clamp-2 min-w-0 text-[15px] leading-tight sm:truncate sm:text-base"><Suspense fallback="OptoLink">{brand}</Suspense></span>
+              ) : (
+                <span className="truncate"><Tr>{title}</Tr></span>
+              )}
             </Link>
             {/* На телефоне с нижней панелью место в шапке занимают язык и уведомления; контекст — на экране «Ещё» */}
             {context && <div className={mobileNav ? "hidden min-w-0 sm:block" : "min-w-0"}><Suspense>{context}</Suspense></div>}

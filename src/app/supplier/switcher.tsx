@@ -4,7 +4,8 @@ import { switchSupplierAction } from "./actions";
 export async function SupplierSwitcher() {
   const ctx = await getSupplierContext();
   if (!ctx) return null;
-  if (ctx.memberships.length < 2) return <span className="truncate text-sm text-gray-500">{ctx.supplier.displayName}</span>;
+  // Одна фирма — её название уже в шапке
+  if (ctx.memberships.length < 2) return null;
   return (
     <div className="flex gap-1 overflow-x-auto">
       {ctx.memberships.map((m) => (

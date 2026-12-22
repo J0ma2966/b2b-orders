@@ -1200,7 +1200,6 @@ const uz: Record<string, string> = {
   "после этапа заказов": "buyurtmalar bosqichidan soʻng",
   "поставщиков {n}": "yetkazib beruvchilar {n}",
   "принуд. продажа": "majburiy sotuv",
-  "продаётся": "sotuvda",
   "с {date}": "{date} dan",
   "с заказом №{n}": "№{n} buyurtma bilan",
   "скрыт": "yashirilgan",
@@ -2528,6 +2527,12 @@ const uz: Record<string, string> = {
   "Добавить единицу (коробка, блок…)": "Birlik qoʻshish (quti, blok…)",
   "Новое фото": "Yangi rasm",
   "Изменить фото": "Rasmni oʻzgartirish",
+  // Карточка товара: история цен, продаётся
+  "Продаётся": "Sotuvda",
+  "Цена не менялась": "Narx oʻzgarmagan",
+  "цену убрали": "narx olib tashlandi",
+  "цена стала {new} (была {old})": "narx {new} boʻldi (avval {old})",
+  "цена {new}": "narx {new}",
 };
 
 export default uz;

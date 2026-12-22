@@ -14,6 +14,7 @@ export function SupplierShell({ children }: { children: ReactNode }) {
     <div data-theme="supplier" className="flex min-h-full flex-1 flex-col bg-page text-ink">
     <AppShell
       title="Кабинет поставщика"
+      brand={<SupplierBrand />}
       root="/supplier"
       nav={SUPPLIER_NAV}
       mobileNav={SUPPLIER_MOBILE_NAV}
@@ -75,4 +76,10 @@ async function SupplierBarNav() {
 async function SupplierWhere() {
   const nav = await loadNav();
   return <WhereAmI groups={nav?.groups ?? SUPPLIER_GROUPS} badges={nav?.side} />;
+}
+
+// В шапке — название своей фирмы (а не обрезанное «Кабинет поставщи…»)
+async function SupplierBrand() {
+  const ctx = await getSupplierContext();
+  return <>{ctx?.supplier.displayName ?? "OptoLink"}</>;
 }
