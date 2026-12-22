@@ -16,7 +16,15 @@ export default async function PayShopPage({ params }: PageProps<"/supplier/pay/[
   const t = await getT();
   const ctx = await requireActiveSupplier();
   const { shopId } = await params;
-  const [shop, state] = await Promise.all([db.shop.findUnique({ where: { id: shopId } }), accountState(db, shopId, ctx.supplier.id)]);
+  const [shop, state, last] = await Promise.all([
+    db.shop.findUnique({ where: { id: shopId } }),
+    accountState(db, shopId, ctx.supplier.id),
+    db.debtEntry.findMany({
+      where: { account: { shopId, supplierId: ctx.supplier.id }, amount: { lt: 0 }, type: { in: ["ORDER_PAYMENT", "DEBT_PAYMENT"] } },
+      orderBy: { occurredAt: "desc" },
+      take: 5,
+    }),
+  ]);
   if (!shop || !state.account) notFound();
   const { balance, aging } = state;
   const overdue = aging?.overdueAmount ?? 0;
@@ -47,6 +55,25 @@ export default async function PayShopPage({ params }: PageProps<"/supplier/pay/[
         <h2 className="mb-3 text-base font-semibold">{t("Сколько принесли?")}</h2>
         <DebtPaymentForm shopId={shop.id} today={today} balance={balance} overdueAmount={overdue} />
       </Card>
+      {/* Чтобы не принять одну оплату дважды — последние оплаты этого магазина */}
+      {last.length > 0 && (
+        <Card className="p-0 sm:p-0" data-testid="pay-last">
+          <h2 className="px-4 pt-4 pb-2 text-base font-semibold">{t("Последние оплаты")}</h2>
+          <ul className="divide-y divide-gray-100">
+            {last.map((e) => (
+              <li key={e.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                <span className="min-w-0">
+                  <span className="block font-medium">{t.day(e.occurredAt)}</span>
+                  {e.paymentMethod && <span className="block text-gray-500">{t(METHOD[e.paymentMethod])}</span>}
+                </span>
+                <b className="shrink-0 text-base text-emerald-700 tabular-nums">{t.money(-Number(e.amount))}</b>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </div>
   );
 }
+
+const METHOD = { CASH: "Наличные", CARD: "Банковская карта", TRANSFER: "Безналичный" } as const;

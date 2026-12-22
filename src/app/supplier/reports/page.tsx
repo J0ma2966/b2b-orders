@@ -6,7 +6,7 @@ import { requireActiveSupplier } from "@/lib/auth/current";
 import { salesSeries } from "@/lib/report-core";
 import { buildReport, soldPoints } from "@/lib/reports";
 import { getT } from "@/lib/i18n/server";
-import { Overview, reportPeriod, SimplePeriod } from "./parts";
+import { Overview, reportPeriod, SimplePeriod, periodWords } from "./parts";
 
 // «Продажи»: сколько продано за день / неделю / месяц, крупные цифры и график
 export default async function SupplierSalesReportPage({ searchParams }: PageProps<"/supplier/reports">) {
@@ -16,7 +16,7 @@ export default async function SupplierSalesReportPage({ searchParams }: PageProp
   const [report, points] = await Promise.all([buildReport({ ...range, supplierId: ctx.supplier.id }), soldPoints({ supplierId: ctx.supplier.id, ...range })]);
   return (
     <>
-      <PageHeader title="Продажи за период" subtitle={`${from} — ${to}`} />
+      <PageHeader title="Продажи за период" subtitle={periodWords(t, from, to)} />
       <SimplePeriod t={t} base="/supplier/reports" period={period} from={from} to={to} />
       <Overview t={t} report={report} points={salesSeries(points, range.from, range.to).points} />
       <ExportBar href={`/api/export/supplier/sales?period=custom&from=${from}&to=${to}`} />

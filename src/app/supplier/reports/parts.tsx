@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge, Card, EmptyState, cn, actionLink, summaryButton } from "@/components/ui";
 import { SalesChart } from "@/components/reports/sales-chart";
-import { PERIOD_LABEL, parsePeriod, periodRange, salesSeries, toLocalDateInput, type Period } from "@/lib/report-core";
+import { parsePeriod, periodRange, salesSeries, toLocalDateInput, type Period } from "@/lib/report-core";
 import { courierList, type buildReport, type DeliveryRow } from "@/lib/reports";
 import { ORDER_STATUS_COLOR, ORDER_STATUS_LABEL } from "@/lib/order-core";
 import type { T } from "@/lib/i18n/core";
@@ -12,41 +12,59 @@ import type { T } from "@/lib/i18n/core";
 
 export type SP = Record<string, string | string[] | undefined>;
 
-// Период из адреса: День / Неделя / Месяц, свой период — под кнопкой
+// Период из адреса: Сегодня / Эта неделя / Этот месяц / Этот год, свой период — отдельной кнопкой
+const REPORT_PERIODS: Period[] = ["day", "week", "month", "year"];
+const REPORT_PERIOD_LABEL: Record<string, string> = { day: "Сегодня", week: "Эта неделя", month: "Этот месяц", year: "Этот год" };
+
 export function reportPeriod(sp: SP) {
   const raw = parsePeriod(sp.period);
-  const period: Period = (["day", "week", "month", "custom"] as Period[]).includes(raw) ? raw : "month";
+  const period: Period = ([...REPORT_PERIODS, "custom"] as Period[]).includes(raw) ? raw : "month";
   const range = periodRange(period, new Date(), { from: typeof sp.from === "string" ? sp.from : undefined, to: typeof sp.to === "string" ? sp.to : undefined });
   const from = toLocalDateInput(range.from);
   const to = toLocalDateInput(new Date(range.to.getTime() - 1));
   return { period, range, from, to };
 }
 
+// Период словами: «22 декабря», «с 1 по 31 декабря», «с 1 января по 31 декабря 2027»
+export function periodWords(t: T, from: string, to: string) {
+  const at = (d: string) => `${d}T12:00:00+05:00`;
+  if (from === to) return t.day(at(from));
+  return t("с {from} по {to}", { from: t.day(at(from)), to: t.day(at(to)) });
+}
+
 export function SimplePeriod({ t, base, period, from, to, keep = {}, children }: { t: T; base: string; period: Period; from: string; to: string; keep?: Record<string, string>; children?: ReactNode }) {
   const href = (p: Period) => `${base}?${new URLSearchParams({ ...keep, period: p })}`;
   return (
     <div className="mb-4 space-y-2" data-testid="report-period">
-      <div className="grid grid-cols-3 gap-2">
-        {(["day", "week", "month"] as Period[]).map((p) => (
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {REPORT_PERIODS.map((p) => (
           <Link
             key={p}
             href={href(p)}
             aria-current={period === p ? "page" : undefined}
-            className={cn("rounded-xl py-2.5 text-center text-sm font-semibold ring-1", period === p ? "bg-brand-600 text-on-brand ring-brand-600" : "bg-surface text-gray-700 ring-gray-200")}
+            className={cn("flex min-h-12 items-center justify-center rounded-xl px-2 text-center text-[15px] font-semibold ring-1", period === p ? "bg-brand-600 text-on-brand ring-brand-600" : "bg-surface text-gray-800 ring-gray-300")}
           >
-            {t(PERIOD_LABEL[p])}
+            {t(REPORT_PERIOD_LABEL[p])}
           </Link>
         ))}
       </div>
-      <details className="text-sm" open={period === "custom"}>
-        <summary className={`${summaryButton} w-full`}>{period === "custom" ? `${from} — ${to}` : t("Свой период")}</summary>
-        <form action={base} className="mt-2 flex flex-wrap items-end gap-2">
+      <details className="group" open={period === "custom"}>
+        <summary className={cn("flex min-h-12 cursor-pointer list-none items-center justify-center rounded-xl px-3 text-center text-[15px] font-semibold ring-1 [&::-webkit-details-marker]:hidden", period === "custom" ? "bg-brand-600 text-on-brand ring-brand-600" : "bg-surface text-gray-800 ring-gray-300")}>
+          {period === "custom" ? periodWords(t, from, to) : t("Свой период")}
+        </summary>
+        <form action={base} className="mt-2 grid gap-3 rounded-2xl bg-surface p-4 ring-1 ring-gray-200">
           <input type="hidden" name="period" value="custom" />
           {Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-          <label>{t("С")} <input type="date" name="from" defaultValue={from} className="ml-1 rounded-lg px-2 py-1.5 ring-1 ring-gray-300" /></label>
-          <label>{t("по")} <input type="date" name="to" defaultValue={to} className="ml-1 rounded-lg px-2 py-1.5 ring-1 ring-gray-300" /></label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-gray-700">{t("С какого дня")}</span>
+            <input type="date" name="from" defaultValue={from} className="block w-full rounded-xl bg-surface px-3 py-3 text-base ring-1 ring-gray-300" />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-gray-700">{t("По какой день")}</span>
+            <input type="date" name="to" defaultValue={to} className="block w-full rounded-xl bg-surface px-3 py-3 text-base ring-1 ring-gray-300" />
+          </label>
           {children}
-          <button className="rounded-lg bg-surface px-3 py-1.5 ring-1 ring-gray-300">{t("Показать")}</button>
+          <button className="min-h-12 rounded-xl bg-brand-600 text-[15px] font-semibold text-on-brand">{t("Показать")}</button>
         </form>
       </details>
     </div>
@@ -79,6 +97,13 @@ export function AmountList({ t, rows, qty, testId }: { t: T; rows: { key: string
   );
 }
 
+// «14 декабря, 19:26» — день словами и время
+function when(t: T, d: Date | string | null | undefined) {
+  if (!d) return "—";
+  const time = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tashkent" }).format(new Date(d));
+  return `${t.day(d)}, ${time}`;
+}
+
 type Href = (p: Record<string, string>) => string;
 
 export function Overview({ t, report: r, points }: { t: T; report: Awaited<ReturnType<typeof buildReport>>; points: ReturnType<typeof salesSeries>["points"] }) {
@@ -98,7 +123,7 @@ export function Overview({ t, report: r, points }: { t: T; report: Awaited<Retur
           <SalesChart points={points} t={t} />
         </div>
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Top t={t} title="Лучшие товары" rows={r.products.top.slice(0, 5)} more="/supplier/reports/products" />
         <Top t={t} title="Лучшие магазины" rows={r.sales.byShop.slice(0, 5)} more="/supplier/reports/shops" />
       </div>
@@ -118,8 +143,8 @@ function Kpi({ t, label, value, tone }: { t: T; label: string; value: string; to
 export function Top({ t, title, rows, more }: { t: T; title: string; rows: { key: string; amount: number }[]; more?: string }) {
   const max = Math.max(...rows.map((r) => r.amount), 1);
   return (
-    <Card>
-      <div className="mb-3 flex items-baseline justify-between">
+    <Card className="min-w-0">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="font-semibold">{t(title)}</h2>
         {more && <Link href={more} className={actionLink}>{t("Все →")}</Link>}
       </div>
@@ -178,7 +203,7 @@ export function Deliveries({ t, rows, couriers, courierId, allTime, href }: { t:
                   <span className="hidden truncate md:block">{r.shop}</span>
                   <span className="text-xs text-gray-500 md:text-sm md:text-gray-700">
                     <span className="md:hidden">{t("Заказан")} </span>
-                    {t.dateTime(r.placedAt)}
+                    {when(t, r.placedAt)}
                   </span>
                   <span className="col-span-2 text-xs text-gray-500 md:col-span-1 md:text-sm md:text-gray-700">
                     {r.status === "NOT_DELIVERED" ? (
@@ -186,11 +211,11 @@ export function Deliveries({ t, rows, couriers, courierId, allTime, href }: { t:
                     ) : (
                       <>
                         <span className="md:hidden">{t("Доставлен")} </span>
-                        {t.dateTime(r.deliveredAt)}
+                        {when(t, r.deliveredAt)}
                       </>
                     )}
                   </span>
-                  <span className="col-span-2 text-xs font-medium text-cyan-800 md:col-span-1 md:text-sm">
+                  <span className="col-span-2 text-xs font-medium text-brand-700 md:col-span-1 md:text-sm">
                     <span className="md:hidden">{t("Доставил:")} </span>
                     {r.courier ? t.person(r.courier) : "—"}
                   </span>
@@ -212,9 +237,9 @@ export function Couriers({ t, rows, href }: { t: T; rows: DeliveryRow[]; href: H
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="courier-cards">
       {list.map((c) => (
         <Card key={c.id}>
-          <div className="flex items-baseline justify-between gap-2">
+          <div>
             <h2 className="font-semibold">{t.person(c.name)}</h2>
-            {c.last && <span className="text-xs text-gray-500">{t("последняя {date}", { date: t.dateTime(c.last) })}</span>}
+            {c.last && <span className="text-sm text-gray-500">{t("последняя {date}", { date: when(t, c.last) })}</span>}
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <Stat t={t} n={c.delivered} label="доставил" tone="bg-emerald-50 text-emerald-800" />
@@ -225,7 +250,7 @@ export function Couriers({ t, rows, href }: { t: T; rows: DeliveryRow[]; href: H
             <div className="flex justify-between"><span className="text-gray-500">{t("Заказы на сумму")}</span><b className="tabular-nums">{t.money(c.sum)}</b></div>
             <div className="flex justify-between"><span className="text-gray-500">{t("Принял денег")}</span><b className="tabular-nums">{t.money(c.received)}</b></div>
           </div>
-          <Link href={href({ courier: c.id })} className="mt-3 block rounded-xl bg-cyan-50 py-2 text-center text-sm font-semibold text-cyan-800 ring-1 ring-cyan-200" data-testid="courier-history">
+          <Link href={href({ courier: c.id })} className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-brand-50 text-center text-sm font-semibold text-brand-700 ring-1 ring-brand-200" data-testid="courier-history">
             {t("История заказов →")}
           </Link>
         </Card>

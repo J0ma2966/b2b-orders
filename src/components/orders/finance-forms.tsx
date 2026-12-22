@@ -82,16 +82,16 @@ export function DebtPaymentForm({ shopId, today, balance, overdueAmount = 0 }: {
       </label>
       <div className="flex flex-wrap gap-2">
         {quick.map((v, i) => (
-          <button key={v} type="button" onClick={() => setAmount(groupDigits(String(Math.round(v))))} className="rounded-xl bg-brand-50 px-3 py-1.5 text-[13px] font-semibold text-brand-700">
+          <button key={v} type="button" onClick={() => setAmount(groupDigits(String(Math.round(v))))} className="min-h-10 rounded-xl bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 active:bg-brand-100">
             {i === 0 && balance && balance > 0 ? `${t("Весь долг")} · ` : ""}{groupDigits(String(Math.round(v)))}
           </button>
         ))}
       </div>
       <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("Способ")}>
         {(["CASH", "CARD", "TRANSFER"] as const).map((m) => (
-          <label key={m} className={`flex cursor-pointer items-center justify-center rounded-xl px-2 py-2.5 text-[13px] font-semibold ring-[1.5px] ${method === m ? "bg-brand-50 text-brand-700 ring-brand-500" : "text-gray-600 ring-gray-200"}`}>
+          <label key={m} className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl px-2 py-2 text-center text-sm leading-tight font-semibold ring-[1.5px] ${method === m ? "bg-brand-50 text-brand-700 ring-brand-500" : "bg-surface text-gray-700 ring-gray-300"}`}>
             <input type="radio" name="method" value={m} checked={method === m} onChange={() => setMethod(m)} className="sr-only" />
-            {t(METHOD_LABEL[m])}
+            {t(METHOD_SHORT[m])}
           </label>
         ))}
       </div>
@@ -105,7 +105,7 @@ export function DebtPaymentForm({ shopId, today, balance, overdueAmount = 0 }: {
       )}
       {/* Дата и комментарий нужны редко — спрятаны, по умолчанию оплата сегодняшним днём */}
       <details className="group rounded-xl ring-1 ring-gray-200 open:p-3" open={!!fe.date} data-testid="payment-more">
-        <summary className="cursor-pointer list-none px-3.5 py-2.5 text-sm text-gray-600 group-open:p-0 group-open:pb-2">{t("Другая дата или комментарий")}</summary>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl bg-surface px-3.5 py-2.5 text-sm font-medium text-gray-700 group-open:min-h-0 group-open:justify-start group-open:p-0 group-open:pb-2 [&::-webkit-details-marker]:hidden">{t("Другая дата или комментарий")}</summary>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Дата" name="date" error={fe.date}>
             <Input name="date" type="date" defaultValue={state.values?.date ?? today} />
@@ -120,7 +120,8 @@ export function DebtPaymentForm({ shopId, today, balance, overdueAmount = 0 }: {
   );
 }
 
-const METHOD_LABEL = { CASH: "Наличные", CARD: "Банковская карта", TRANSFER: "Безналичный" } as const;
+// На кнопках коротко, чтобы три помещались в ряд на телефоне
+const METHOD_SHORT = { CASH: "Наличные", CARD: "Картой", TRANSFER: "Перевод" } as const;
 const AFTER_TONE = {
   overdue: "bg-red-50 text-red-700",
   due: "bg-amber-50 text-amber-700",

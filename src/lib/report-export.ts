@@ -12,7 +12,7 @@ export const REPORT_KINDS = ["sales", "couriers", "shops-report", "products-repo
 
 export function reportRangeOf(sp: URLSearchParams) {
   const raw = parsePeriod(sp.get("period") ?? undefined);
-  const period: Period = (["day", "week", "month", "custom"] as Period[]).includes(raw) ? raw : "month";
+  const period: Period = (["day", "week", "month", "year", "custom"] as Period[]).includes(raw) ? raw : "month";
   const range = periodRange(period, new Date(), { from: sp.get("from") || undefined, to: sp.get("to") || undefined });
   return { range, from: toLocalDateInput(range.from), to: toLocalDateInput(new Date(range.to.getTime() - 1)) };
 }

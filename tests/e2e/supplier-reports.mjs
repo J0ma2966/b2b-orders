@@ -1,6 +1,6 @@
 // Отчёты — отдельные экраны с плиток: «Продажи» (график), «По доставщикам» (карточки и история
 // заказов доставщика: когда заказан, когда и кто доставил), «По магазинам», «По товарам».
-// Без вкладок и рядов кнопок: период День/Неделя/Месяц, свой период — под кнопкой.
+// Без вкладок и рядов кнопок: период Сегодня/Эта неделя/Этот месяц/Этот год, свой период — отдельной кнопкой.
 // DATABASE_URL=… TEST_PASSWORD=… CHROMIUM_PATH=/opt/pw-browsers/chromium node tests/e2e/supplier-reports.mjs [ru|uz]
 import assert from "node:assert/strict";
 import { DESKTOP, PHONE, log, one, setup } from "./lib/supplier.mjs";
@@ -28,8 +28,14 @@ async function excel(page, ruName, uzName) {
 await go(phone, `/supplier/reports?${YEAR}`);
 await phone.getByTestId("sales-chart").waitFor();
 assert.equal(await phone.getByTestId("report-tabs").count(), 0, "без вкладок");
-assert.equal(await phone.getByTestId("report-period").locator("a").count(), 3, "День / Неделя / Месяц");
+assert.equal(await phone.getByTestId("report-period").locator("a").count(), 4, "Сегодня / Неделя / Месяц / Год");
 await shot(phone, "01-telefon-obzor", true);
+await excel(phone, "Продажи", "Sotuvlar");
+// «Этот год» — график по месяцам, в таблице месяцы словами
+await phone.getByTestId("report-period").locator("a").nth(3).click();
+await phone.waitForURL(/period=year/);
+await phone.getByTestId("sales-chart").waitFor();
+assert.equal(await phone.getByTestId("sales-chart").locator("[role=img] > div").count(), 12, "12 месяцев");
 await excel(phone, "Продажи", "Sotuvlar");
 
 await go(phone, `/supplier/reports/shops?${YEAR}`);

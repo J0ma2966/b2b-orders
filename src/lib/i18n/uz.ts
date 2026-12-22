@@ -281,7 +281,6 @@ const uz: Record<string, string> = {
   "Журнал": "Jurnal",
   "Журнал действий": "Amallar jurnali",
   "Журнал склада →": "Ombor jurnali →",
-  "За каждые {tq} {tu} «{tp}» — {gq} {gu} «{gp}» в подарок": "Har {tq} {tu} «{tp}» uchun — {gq} {gu} «{gp}» sovgʻa",
   "Заблокирован": "Bloklangan",
   "Заблокированные": "Bloklanganlar",
   "Заблокированные поставщики": "Bloklangan yetkazib beruvchilar",
@@ -410,7 +409,6 @@ const uz: Record<string, string> = {
   "История задолженности": "Qarzdorlik tarixi",
   "История статусов": "Holatlar tarixi",
   "Истёк срок годности": "Yaroqlilik muddati oʻtgan",
-  "Исходный заказ": "Asl buyurtma",
   "Исходный заказ №{n}": "Asl buyurtma №{n}",
   "Итого": "Jami",
   "Итого по принятому": "Qabul qilingan boʻyicha jami",
@@ -821,7 +819,6 @@ const uz: Record<string, string> = {
   "Предстоящие": "Kelgusi",
   "Предыдущий долг": "Avvalgi qarz",
   "Прежний долг магазина": "Doʻkonning avvalgi qarzi",
-  "При покупке от {tq} {tu} «{tp}» — {gq} {gu} «{gp}» в подарок": "{tq} {tu} «{tp}» va undan koʻp xarid qilinganda — {gq} {gu} «{gp}» sovgʻa",
   "Привезите новый товар и заберите старый": "Yangi mahsulotni olib keling va eskisini olib keting",
   "Привезли не тот товар": "Boshqa mahsulot olib kelindi",
   "Пригоден": "Yaroqli",
@@ -2353,7 +2350,6 @@ const uz: Record<string, string> = {
   "Принял денег": "Qabul qilingan pul",
   "История заказов →": "Buyurtmalar tarixi →",
   "Продажи по дням": "Kunlar boʻyicha savdo",
-  "Таблица": "Jadval",
   // Этап 5: главная плитками
   "Настроить плитки": "Plitkalarni sozlash",
   "новое": "yangi",
@@ -2637,6 +2633,19 @@ const uz: Record<string, string> = {
   // районы и дни
   "Сохранить и дальше →": "Saqlash va davom etish →",
   "Найти район или город": "Tuman yoki shaharni topish",
+  // отчёты: периоды
+  "Эта неделя": "Shu hafta",
+  "Этот год": "Shu yil",
+  "С какого дня": "Qaysi kundan",
+  "По какой день": "Qaysi kungacha",
+  "Продажи по месяцам": "Oylar boʻyicha savdo",
+  "Таблица по месяцам": "Oylar boʻyicha jadval",
+  "Таблица по дням": "Kunlar boʻyicha jadval",
+  // оплата: последние
+  "Последние оплаты": "Oxirgi toʻlovlar",
+  // оплата: способ коротко
+  "Картой": "Karta orqali",
+  "Перевод": "Oʻtkazma",
 };
 
 export default uz;
