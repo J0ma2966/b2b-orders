@@ -50,7 +50,37 @@ export function basePrice(base: StockUnit, units: StockUnit[]) {
   return link ? link.price! / link.baseQty! : null;
 }
 
+// Свободный остаток по всем единицам товара, от крупной к мелкой: коробки, блоки, …, штуки.
+// sum — сколько это стоит: каждая единица по своей цене (нет цены — по цене штуки).
+export type StockRow = { unit: string; short: string; qty: number };
+export function stockRows(base: StockUnit, units: StockUnit[]): { rows: StockRow[]; sum: number; noPrice: boolean } {
+  let left = Math.max(0, round(base.physical - base.reserved));
+  const piece = basePrice(base, units);
+  const links = units.filter((u) => u.baseUnitId === base.id && u.isActive && u.baseQty && u.baseQty > 0).sort((a, b) => b.baseQty! - a.baseQty!);
+  const rows: StockRow[] = [];
+  let sum = 0;
+  let noPrice = false;
+  for (const u of links) {
+    const n = Math.floor(left / u.baseQty!);
+    if (n <= 0) continue;
+    rows.push({ unit: unitName(u), short: unitShort(u), qty: n });
+    left = round(left - n * u.baseQty!);
+    const price = u.price ?? (piece !== null ? piece * u.baseQty! : null);
+    if (price === null) noPrice = true;
+    else sum += n * price;
+  }
+  if (left > 0 || rows.length === 0) {
+    rows.push({ unit: unitName(base), short: unitShort(base), qty: left });
+    if (left > 0) {
+      if (piece === null) noPrice = true;
+      else sum += left * piece;
+    }
+  }
+  return { rows, sum: Math.round(sum), noPrice };
+}
+
 export type ProductStock = {
+  rows: StockRow[][]; // по базовым единицам: «17 кор. + 1 бл. + 10 шт.»
   parts: StockPart[][]; // по базовым единицам (обычно одна)
   value: number; // остаток на складе в деньгах (физический × цена)
   availValue: number; // показанный остаток (свободный, без брони) в деньгах
@@ -72,18 +102,13 @@ export function productStock(units: StockUnit[]): ProductStock {
       else value += b.physical * price;
     }
     const avail = b.physical - b.reserved;
-    // Как на экране: коробки по цене коробки, остаток штук по цене штуки
-    if (avail > 0) {
-      const link = biggestLink(b, units);
-      const big = link?.price && avail >= link.baseQty! ? Math.floor(avail / link.baseQty!) : 0;
-      const rest = avail - big * (link?.baseQty ?? 0);
-      availValue += big * (link?.price ?? 0) + (price !== null ? rest * price : 0);
-    }
     if (avail > 0) anyAvail = true;
+    availValue += stockRows(b, units).sum;
     if (b.isActive && b.lowStockThreshold !== null && b.lowStockThreshold > 0 && avail < b.lowStockThreshold) low = true;
   }
   return {
     parts: bases.map((b) => stockParts(b, units)),
+    rows: bases.map((b) => stockRows(b, units).rows),
     value: Math.round(value),
     availValue: Math.round(availValue),
     noPrice,

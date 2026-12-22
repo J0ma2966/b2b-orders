@@ -5,8 +5,8 @@ import { LoadMore } from "@/components/ui/load-more";
 import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
-import { unitName } from "@/lib/catalog";
-import { productStock, stockText, type ProductStock, type StockUnit } from "@/lib/stock-view";
+import { formatQty, unitName } from "@/lib/catalog";
+import { productStock, type ProductStock, type StockUnit } from "@/lib/stock-view";
 import { fileUrl } from "@/lib/storage-url";
 import type { Prisma } from "@/generated/prisma/client";
 import type { T } from "@/lib/i18n/core";
@@ -186,16 +186,22 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
 const PILL = { ok: "bg-emerald-50 text-emerald-800 ring-emerald-200", low: "bg-amber-50 text-amber-900 ring-amber-200", empty: "bg-red-50 text-red-700 ring-red-200" };
 
 function StockPill({ stock, t }: { stock: ProductStock; t: T }) {
+  const rows = stock.rows.flat();
   return (
-    // Телефон: строкой под названием; компьютер: справа
-    <span className={`ml-19 flex w-[calc(100%-4.75rem)] flex-wrap shrink-0 items-baseline gap-2 rounded-xl px-2.5 py-1.5 ring-1 sm:ml-0 sm:block sm:w-auto sm:text-right ${PILL[stock.state]}`} data-testid="stock-pill" data-state={stock.state}>
-      <span className="block text-[11px] font-medium opacity-80">{t(stock.state === "empty" ? "Закончился" : "Остаток")}</span>
-      <span className="block text-sm font-bold whitespace-nowrap tabular-nums">{stock.parts.map((p) => stockText(p, t)).join(" · ")}</span>
+    // Телефон: на всю ширину под товаром; компьютер: справа. Одной строкой — коробки, блоки, штуки; ниже — на какую сумму
+    <div className="w-full space-y-2 sm:w-64 sm:shrink-0">
+      <div className={`flex items-baseline justify-between gap-3 rounded-xl px-3.5 py-2.5 ring-1 ${PILL[stock.state]}`} data-testid="stock-pill" data-state={stock.state}>
+        <div className="text-sm font-medium opacity-80">{t(stock.state === "empty" ? "Закончился" : "Остаток")}</div>
+        <div className="text-right text-base font-bold tabular-nums">
+          {rows.map((r) => `${formatQty(r.qty)} ${t(r.short)}`).join(" + ")}
+        </div>
+      </div>
       {stock.availValue > 0 && (
-        <span className="ml-auto block text-sm font-semibold whitespace-nowrap tabular-nums sm:ml-0" data-testid="stock-pill-value">
-          {t("на {sum}", { sum: t.money(stock.availValue) })}
-        </span>
+        <div className="flex items-baseline justify-between gap-3 rounded-xl bg-surface px-3.5 py-2.5 ring-1 ring-gray-200" data-testid="stock-pill-value">
+          <span className="text-sm text-gray-600">{t("На сумму")}</span>
+          <b className="text-base tabular-nums">{t.money(stock.availValue)}</b>
+        </div>
       )}
-    </span>
+    </div>
   );
 }

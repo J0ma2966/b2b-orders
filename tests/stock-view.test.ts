@@ -55,3 +55,16 @@ describe("сумма показанного остатка", () => {
     expect(productStock([base, box] as never).availValue).toBe(15 * 180000 + 10 * 16000);
   });
 });
+
+describe("остаток построчно", () => {
+  it("коробки, блоки и штуки от крупной к мелкой", () => {
+    const base = { id: "b", baseUnitId: null, baseQty: null, kind: "PIECE", customName: "", price: 1000, physical: 200, reserved: 0, isActive: true, lowStockThreshold: null };
+    const box = { id: "k", baseUnitId: "b", baseQty: 24, kind: "BOX", customName: "", price: 20000, physical: 0, reserved: 0, isActive: true, lowStockThreshold: null };
+    const block = { id: "l", baseUnitId: "b", baseQty: 6, kind: "BLOCK", customName: "", price: null, physical: 0, reserved: 0, isActive: true, lowStockThreshold: null };
+    const s = productStock([base, box, block] as never);
+    // 200 = 8 × 24 + 1 × 6 + 2
+    expect(s.rows[0].map((r) => r.qty)).toEqual([8, 1, 2]);
+    expect(s.availValue).toBe(8 * 20000 + 6000 + 2000);
+    expect(s.state).toBe("ok");
+  });
+});
