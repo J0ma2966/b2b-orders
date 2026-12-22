@@ -477,3 +477,29 @@ main:has(> .nav-pending) > :not(.nav-pending) {
     display: none;
   }
 }
+
+/* Карта: короткие подписи у точек и кнопка в окошке точки */
+.leaflet-tooltip.map-tag {
+  padding: 1px 6px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: none;
+  color: #1c1830;
+  font-size: 12px;
+  font-weight: 600;
+}
+.leaflet-tooltip.map-tag::before {
+  display: none;
+}
+.leaflet-popup-content a.map-open {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid #c4b5fd;
+  border-radius: 10px;
+  background: #f5f3ff;
+  color: #5b21b6;
+  font-weight: 600;
+  text-align: center;
+}

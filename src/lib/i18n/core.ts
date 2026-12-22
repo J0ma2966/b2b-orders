@@ -23,6 +23,8 @@ export type T = {
   money(v: Num): string;
   date(d: Date | string | null | undefined): string;
   dateTime(d: Date | string | null | undefined): string;
+  // Дата словами: «22 декабря»; год — только если не текущий («3 марта 2025»)
+  day(d: Date | string | null | undefined): string;
   // Русское склонение после числа; в узбекском существительное после числа не меняется
   plural(n: number, one: string, few: string, many: string): string;
   // Имя человека как есть; у удалённого аккаунта — подпись на языке интерфейса
@@ -38,6 +40,18 @@ const dateFmt: Record<Locale, Intl.DateTimeFormat> = {
   ru: new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeZone: TZ }),
   uz: new Intl.DateTimeFormat("uz-Latn-UZ", { dateStyle: "medium", timeZone: TZ }),
 };
+const dayFmt: Record<Locale, Intl.DateTimeFormat> = {
+  ru: new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: TZ }),
+  uz: new Intl.DateTimeFormat("uz-Latn-UZ", { day: "numeric", month: "long", timeZone: TZ }),
+};
+const yearFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: TZ });
+export function formatDayIn(locale: Locale, d: Date | string | null | undefined, now = new Date()) {
+  if (!d) return "—";
+  const date = new Date(d);
+  const y = yearFmt.format(date);
+  const text = dayFmt[locale].format(date);
+  return y === yearFmt.format(now) ? text : `${text} ${y}`;
+}
 const numberFmt = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 const CURRENCY: Record<Locale, string> = { ru: "сум", uz: "soʻm" };
 
@@ -156,6 +170,7 @@ export function makeT(locale: Locale): T {
   t.money = (v) => formatMoneyIn(locale, v);
   t.date = (d) => formatDateIn(locale, d);
   t.dateTime = (d) => formatDateTimeIn(d);
+  t.day = (d) => formatDayIn(locale, d);
   t.person = (name) => (name === DELETED_NAME ? translate(locale, DELETED_NAME) : (name ?? ""));
   t.plural = (n, one, few, many) => (locale === "ru" ? pluralRu(n, one, few, many) : translate(locale, one));
   instances[locale] = t;

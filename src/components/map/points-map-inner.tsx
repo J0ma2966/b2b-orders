@@ -26,13 +26,14 @@ function popup(p: MapPoint, t: Translate) {
   if (p.href) {
     const link = document.createElement("a");
     link.href = p.href;
-    link.textContent = t("Открыть →");
+    link.className = "map-open";
+    link.textContent = t("Открыть карточку");
     box.append(link);
   }
   return box;
 }
 
-export default function PointsMapInner({ points }: { points: MapPoint[] }) {
+export default function PointsMapInner({ points, tags = false }: { points: MapPoint[]; tags?: boolean }) {
   const t = useT();
   const node = useRef<HTMLDivElement>(null);
   const latest = useRef<{ points: MapPoint[]; t: Translate }>({ points, t });
@@ -45,16 +46,17 @@ export default function PointsMapInner({ points }: { points: MapPoint[] }) {
     const m = createMap(node.current!, TASHKENT, 11);
     const { points: list, t: tr } = latest.current;
     for (const p of list) {
-      L.circleMarker([p.lat, p.lng], { radius: p.size ?? 8, color: p.color, fillColor: p.color, fillOpacity: 0.8 })
-        .bindPopup(() => popup(p, tr))
-        .addTo(m);
+      const mark = L.circleMarker([p.lat, p.lng], { radius: p.size ?? 9, color: "#fff", weight: 2, fillColor: p.color, fillOpacity: 0.95 }).bindPopup(() => popup(p, tr));
+      // Подпись у точки — текстом, не HTML (названия вводят пользователи)
+      if (tags && p.tag) mark.bindTooltip(p.tag, { permanent: true, direction: "right", offset: [8, 0], className: "map-tag" });
+      mark.addTo(m);
     }
     if (list.length === 1) m.setView([list[0].lat, list[0].lng], 14);
     if (list.length > 1) m.fitBounds(list.map((p) => [p.lat, p.lng] as L.LatLngTuple), { padding: [30, 30], maxZoom: 15 });
     return () => {
       m.remove();
     };
-  }, [points]);
+  }, [points, tags]);
 
-  return <div ref={node} className="h-[60vh] min-h-80 w-full rounded-xl ring-1 ring-gray-300" />;
+  return <div ref={node} className="h-96 sm:h-[60vh] sm:min-h-96 w-full rounded-2xl ring-1 ring-gray-300" />;
 }

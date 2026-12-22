@@ -19,11 +19,11 @@ export function HandoverForm({ courierId, onHand }: { courierId: string; onHand:
     <ActionForm key={state.at} action={action} pending={pending} className="space-y-2">
       <FormMessage state={state} />
       <input type="hidden" name="courierId" value={courierId} />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-3">
         <Field label="Принято, сум" name="amount" error={state.fieldErrors?.amount}>
-          <Input name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="text-lg font-semibold" />
         </Field>
-        <Field label="Комментарий" name="comment">
+        <Field label="Комментарий" name="comment" hint="Необязательно">
           <Input name="comment" defaultValue={state.values?.comment} />
         </Field>
       </div>
@@ -32,7 +32,7 @@ export function HandoverForm({ courierId, onHand }: { courierId: string; onHand:
           {diff > 0 ? t("Расхождение: не хватает {sum}", { sum: t.money(diff) }) : t("Расхождение: сдано больше на {sum}", { sum: t.money(-diff) })}
         </p>
       )}
-      <SubmitButton pendingText="…" confirm="Подтвердить, что наличные от доставщика получены?">{t("Принял наличные")}</SubmitButton>
+      <SubmitButton className="min-h-12 w-full text-[15px]" pendingText="Сохраняем…" confirm="Подтвердить, что наличные от доставщика получены?">{t("Принял наличные")}</SubmitButton>
     </ActionForm>
   );
 }

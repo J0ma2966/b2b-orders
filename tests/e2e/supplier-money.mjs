@@ -31,7 +31,10 @@ await phone.getByText(L("Сегодня уже напоминали", "Bugun all
 await shot(phone, "03-telefon-magazin-napomnit");
 
 await go(phone, "/supplier/cash");
-assert.ok((await phone.getByTestId("cash-days").count()) > 0, "касса по дням");
+assert.ok((await phone.getByTestId("courier-cash").count()) > 0, "доставщики в кассе");
+await shot(phone, "04-telefon-kassa", true);
+await phone.getByTestId("courier-cash").first().click();
+await phone.getByTestId("cash-days").waitFor();
 await shot(phone, "04-telefon-kassa-po-dnyam", true);
 await phone.context().close();
 

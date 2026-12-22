@@ -33,5 +33,6 @@ export async function acceptHandoverAction(_prev: FormState, formData: FormData)
     changes: [{ field: "amount", old: r.onHand, new: amount }],
   });
   revalidatePath("/supplier/cash");
+  revalidatePath(`/supplier/cash/${courierId}`);
   return success(r.diff === 0 ? `Принято ${formatMoney(amount)}, без расхождений` : `Принято ${formatMoney(amount)}, расхождение ${formatMoney(r.diff)}`);
 }
