@@ -48,6 +48,7 @@ await go(phone, `/supplier/catalog/${productId}`);
 assert.equal(await phone.getByTestId("product-save").count(), 1);
 const price = phone.locator("[name=existingPrice]").first();
 const oldPrice = await price.inputValue();
+await phone.getByTestId("more-fields").locator("summary").click();
 await phone.locator("[name=brand]").fill("Проверка");
 await phone.getByTestId("product-save").click();
 await phone.getByText(L("Товар сохранён", "Mahsulot saqlandi")).waitFor();

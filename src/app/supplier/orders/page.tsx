@@ -1,7 +1,7 @@
 import { ExportLink } from "@/components/ui/export-link";
 import Link from "next/link";
 import { Truck } from "lucide-react";
-import { cn, EmptyState, PageHeader } from "@/components/ui";
+import { cn, EmptyState, PageHeader, actionLink } from "@/components/ui";
 import { BULK_FORM, BulkBar } from "@/components/orders/bulk-bar";
 import { paymentDue, supplierDebtStates } from "@/lib/accounts";
 import { DebtFlag } from "@/components/supplier/debt";
@@ -91,7 +91,7 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
       <PageHeader
         title={focused ? (FOCUS_TITLE[today ? "today" : (bucket ?? "all")] ?? "Заказы") : "Заказы"}
         subtitle={focused ? t(FOCUS_HINT[today ? "today" : (bucket ?? "all")] ?? "Нажмите на заказ, чтобы открыть его") : undefined}
-        actions={focused ? undefined : <><Link href="/documents/supplier/picking" className="text-sm text-brand-600">{t("Лист сборки")}</Link><ExportLink href={`/api/export/supplier/orders?status=${status}`} /></>}
+        actions={focused ? undefined : <><Link href="/documents/supplier/picking" className={actionLink}>{t("Лист сборки")}</Link><ExportLink href={`/api/export/supplier/orders?status=${status}`} /></>}
       />
       {/* 6 кнопок с цифрами: «Проблемы» первой, красной, если есть */}
       {!focused && <nav className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label={t("Заказы")} data-testid="order-buckets">
@@ -125,7 +125,7 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
           aria-label={t("Номер или магазин")}
           className="block w-full rounded-2xl border-0 bg-surface px-4 py-2.5 text-base ring-1 ring-gray-200 placeholder:text-gray-400 focus:ring-2 focus:ring-brand-500 focus:outline-none sm:max-w-sm sm:text-sm"
         />
-        {!focused && <Link href="/supplier/orders?status=all" className={cn("shrink-0 self-center text-sm", status === "all" ? "font-semibold text-brand-700" : "text-brand-600")}>{t("Все заказы")}</Link>}
+        {!focused && <Link href="/supplier/orders?status=all" className={cn(actionLink, "shrink-0")}>{t("Все заказы")}</Link>}
       </form>}
       {rows.length === 0 ? (
         <EmptyState>{focused && !q ? t(FOCUS_EMPTY[today ? "today" : (bucket ?? "all")] ?? "Заказов нет") : t("Заказов не найдено")}</EmptyState>

@@ -1,4 +1,4 @@
-import { Card, PageHeader } from "@/components/ui";
+import { Card, PageHeader, actionLink } from "@/components/ui";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { toggleCategoryAction } from "../actions";
@@ -30,7 +30,7 @@ export default async function CategoriesPage() {
                   </div>
                   <form action={toggleCategoryAction}>
                     <input type="hidden" name="id" value={c.id} />
-                    <button className="text-xs text-brand-600 hover:underline">{c.isArchived ? t("Вернуть") : t("Скрыть")}</button>
+                    <button className={actionLink}>{c.isArchived ? t("Вернуть") : t("Скрыть")}</button>
                   </form>
                 </li>
               ))}

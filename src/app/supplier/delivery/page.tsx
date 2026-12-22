@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, PageHeader, actionLink } from "@/components/ui";
 import { db } from "@/lib/db";
 import { requireSupplier } from "@/lib/auth/current";
 import { getT } from "@/lib/i18n/server";
@@ -60,7 +60,7 @@ export default async function SupplierDeliveryPage() {
         <Card className="space-y-3">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-semibold">{t("Кто развозит")}</h2>
-            <Link href="/supplier/team" className="text-sm text-brand-600">{t("Добавить доставщика →")}</Link>
+            <Link href="/supplier/team" className={actionLink}>{t("Добавить доставщика →")}</Link>
           </div>
           {deliverers.length === 0 ? (
             <p className="text-sm text-gray-500">{t("Пока некому доставлять заказы: включите «Сам развожу заказы» или добавьте доставщика.")}</p>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, PageHeader, actionLink } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { CrumbName } from "@/components/shell/crumb-name";
 import { db } from "@/lib/db";
@@ -37,13 +37,13 @@ export default async function DealerPage({ params }: PageProps<"/supplier/dealer
       <div className="grid gap-4 lg:grid-cols-2">
         <Card data-testid="dealer-money">
           <h2 className="font-semibold">{t("Деньги дилера")}</h2>
-          <p className="mb-3 text-xs text-gray-500">{t(DEBT_OWNER[mode].label)} · <Link href="/supplier/dealers" className="text-brand-600">{t("изменить")}</Link></p>
+          <p className="mb-3 text-xs text-gray-500">{t(DEBT_OWNER[mode].label)} · <Link href="/supplier/dealers" className={`${actionLink} ml-1 min-h-8 px-2.5 py-1 text-xs`}>{t("изменить")}</Link></p>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between"><dt className="text-gray-500">{t("Взял товара (по ценам завода)")}</dt><dd className="font-semibold tabular-nums">{t.money(d.money.taken)}</dd></div>
             <div className="flex justify-between"><dt className="text-gray-500">{t("Сдал денег заводу")}</dt><dd className="font-semibold text-emerald-700 tabular-nums">{t.money(d.money.returned)}</dd></div>
             <div className="flex justify-between border-t border-gray-100 pt-2 text-base"><dt className="font-semibold">{t("Должен заводу")}</dt><dd className={d.money.owes > 0 ? "font-bold text-red-700 tabular-nums" : "font-bold tabular-nums"}>{t.money(d.money.owes)}</dd></div>
           </dl>
-          <Link href="/supplier/cash" className="mt-3 inline-block text-sm text-brand-600">{t("Принять деньги в «Кассе» →")}</Link>
+          <Link href="/supplier/cash" className={`${actionLink} mt-3`}>{t("Принять деньги в «Кассе» →")}</Link>
         </Card>
         <Card>
           <h2 className="mb-2 font-semibold">{t("Наценка дилера")}</h2>

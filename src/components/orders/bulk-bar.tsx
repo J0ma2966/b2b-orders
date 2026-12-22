@@ -4,7 +4,7 @@ import { useActionState, useRef } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
-import { Select } from "@/components/ui";
+import { Select, actionLink } from "@/components/ui";
 import { initialFormState } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 import { bulkOrderAction } from "@/app/supplier/orders/actions";
@@ -44,8 +44,8 @@ export function BulkBar({ couriers }: { couriers: { id: string; name: string }[]
             <SubmitButton name="op" value="assign" variant="secondary" pendingText="…" confirm="Назначить доставщика на выбранные заказы?">{t("Назначить")}</SubmitButton>
           </span>
         )}
-        <button type="button" className="px-2 text-brand-600" onClick={() => open("/documents/supplier/shipping")}>{t("Печать накладных")}</button>
-        <button type="button" className="px-2 text-brand-600" onClick={() => open("/documents/supplier/picking")}>{t("Лист сборки")}</button>
+        <button type="button" className={actionLink} onClick={() => open("/documents/supplier/shipping")}>{t("Печать накладных")}</button>
+        <button type="button" className={actionLink} onClick={() => open("/documents/supplier/picking")}>{t("Лист сборки")}</button>
         <span data-hint className="hidden text-xs text-red-600">{t("Отметьте заказы в списке")}</span>
       </ActionForm>
     </div>

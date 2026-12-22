@@ -1,7 +1,7 @@
 import { CrumbName } from "@/components/shell/crumb-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Alert, Card, PageHeader } from "@/components/ui";
+import { Alert, Card, PageHeader, actionLink } from "@/components/ui";
 import { db } from "@/lib/db";
 import { requireSupplier } from "@/lib/auth/current";
 import { scheduleView } from "@/lib/delivery-schedule";
@@ -41,7 +41,7 @@ export default async function MemberSchedulePage({ params }: PageProps<"/supplie
         <Card className="max-w-4xl">
           <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-base font-semibold">{t("Районы и дни выезда")}</h2>
-            <Link href="/supplier/territory/days" className="text-sm font-medium text-brand-700 hover:underline">{t("Вся неделя по всем доставщикам")}</Link>
+            <Link href="/supplier/territory/days" className={actionLink}>{t("Вся неделя по всем доставщикам")}</Link>
           </div>
           <CourierScheduleForm
             courierId={member.userId}

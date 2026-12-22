@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, TrendingDown, TrendingUp, Truck } from "lucide-react";
-import { Alert, Badge, cn } from "@/components/ui";
+import { Alert, Badge, cn, actionLink } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { CountUp } from "@/components/ui/count-up";
 import { requireSupplier } from "@/lib/auth/current";
@@ -196,7 +196,7 @@ function SectionTitle({ title, href, more }: { title: string; href?: string; mor
     <div className="mb-2.5 flex items-center justify-between px-1">
       <h2 className="text-[15px] font-semibold">{title}</h2>
       {href && more && (
-        <Link href={href} className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-600">
+        <Link href={href} className={actionLink}>
           {more}
           <ChevronRight className="size-4" aria-hidden />
         </Link>

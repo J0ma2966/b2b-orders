@@ -2515,6 +2515,19 @@ const uz: Record<string, string> = {
   "По доставщикам": "Kuryerlar boʻyicha",
   "Импорт Excel": "Excel importi",
   "Дилеры районов": "Tuman dilerlari",
+  // Фото товара крупно
+  "Будет убрано при сохранении": "Saqlaganda olib tashlanadi",
+  "Вернуть фото": "Rasmni qaytarish",
+  // Карточка товара: фото и кнопки
+  "Фото товара": "Mahsulot rasmi",
+  "Товар удалён из каталога: магазины его не видят.": "Mahsulot katalogdan oʻchirilgan: doʻkonlar uni koʻrmaydi.",
+  "Магазины перестанут видеть товар. История заказов и остатков сохранится.": "Doʻkonlar mahsulotni koʻrmay qoʻyadi. Buyurtmalar va qoldiqlar tarixi saqlanadi.",
+  "Цена и остаток": "Narx va qoldiq",
+  "Добавить ещё фото": "Yana rasm qoʻshish",
+  "Ещё поля: бренд, вес, описание": "Qoʻshimcha maydonlar: brend, ogʻirlik, tavsif",
+  "Добавить единицу (коробка, блок…)": "Birlik qoʻshish (quti, blok…)",
+  "Новое фото": "Yangi rasm",
+  "Изменить фото": "Rasmni oʻzgartirish",
 };
 
 export default uz;

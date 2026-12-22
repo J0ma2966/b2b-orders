@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Badge, Card, EmptyState, cn } from "@/components/ui";
+import { Badge, Card, EmptyState, cn, actionLink, summaryButton } from "@/components/ui";
 import { SalesChart } from "@/components/reports/sales-chart";
 import { PERIOD_LABEL, parsePeriod, periodRange, salesSeries, toLocalDateInput, type Period } from "@/lib/report-core";
 import type { buildReport, DeliveryRow } from "@/lib/reports";
@@ -39,7 +39,7 @@ export function SimplePeriod({ t, base, period, from, to, keep = {}, children }:
         ))}
       </div>
       <details className="text-sm" open={period === "custom"}>
-        <summary className="cursor-pointer px-1 text-gray-500">{period === "custom" ? `${from} — ${to}` : t("Свой период")}</summary>
+        <summary className={`${summaryButton} w-full`}>{period === "custom" ? `${from} — ${to}` : t("Свой период")}</summary>
         <form action={base} className="mt-2 flex flex-wrap items-end gap-2">
           <input type="hidden" name="period" value="custom" />
           {Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
@@ -121,7 +121,7 @@ export function Top({ t, title, rows, more }: { t: T; title: string; rows: { key
     <Card>
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="font-semibold">{t(title)}</h2>
-        {more && <Link href={more} className="text-sm text-brand-600">{t("Все →")}</Link>}
+        {more && <Link href={more} className={actionLink}>{t("Все →")}</Link>}
       </div>
       {rows.length === 0 ? (
         <p className="text-sm text-gray-500">{t("Нет данных")}</p>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input, Select } from "@/components/ui";
+import { Plus, Trash2 } from "lucide-react";
+import { Input, Select } from "@/components/ui";
 import { UNIT_KINDS, UNIT_LABEL } from "@/lib/catalog";
 import { useT } from "@/lib/i18n/client";
 
@@ -19,7 +20,7 @@ export function UnitRows({ initial = 1 }: { initial?: number }) {
         <span className="w-8" />
       </div>
       {rows.map((key, i) => (
-        <div key={key} className="grid grid-cols-2 gap-2 rounded-lg bg-gray-50 p-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:bg-transparent sm:p-0">
+        <div key={key} className="grid grid-cols-2 gap-2 rounded-xl bg-gray-50 p-3 ring-1 ring-gray-200 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end sm:bg-transparent sm:p-0 sm:ring-0" data-testid="unit-row">
           <div className="col-span-2 flex gap-2 sm:col-span-1">
             <Select name="unitKind" aria-label={t("Единица")} defaultValue={i === 0 ? "PIECE" : "BOX"} onChange={(e) => setKinds({ ...kinds, [key]: e.target.value })}>
               {UNIT_KINDS.map((k) => (
@@ -33,22 +34,35 @@ export function UnitRows({ initial = 1 }: { initial?: number }) {
               className={kinds[key] === "OTHER" ? "" : "hidden"}
             />
           </div>
-          <Input name="unitPrice" aria-label={t("Цена")} inputMode="decimal" placeholder={t("Цена")} />
-          <Input name="unitQty" aria-label={t("Начальный остаток")} inputMode="decimal" placeholder={t("Остаток")} />
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-gray-700 sm:hidden">{t("Цена, сум")}</span>
+            <Input name="unitPrice" aria-label={t("Цена")} inputMode="decimal" placeholder={t("Цена")} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-gray-700 sm:hidden">{t("Остаток")}</span>
+            <Input name="unitQty" aria-label={t("Начальный остаток")} inputMode="decimal" placeholder={t("Остаток")} />
+          </label>
           <button
             type="button"
-            className="col-span-2 text-xs text-gray-500 hover:text-red-600 sm:col-span-1 sm:w-8"
+            className="col-span-2 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-red-50 px-3 text-sm font-semibold text-red-700 ring-1 ring-red-200 sm:col-span-1"
             onClick={() => setRows(rows.filter((r) => r !== key))}
             aria-label={t("Убрать единицу")}
           >
-            ✕
+            <Trash2 className="size-4" aria-hidden />
+            <span className="sm:hidden">{t("Убрать единицу")}</span>
           </button>
         </div>
       ))}
-      <Button type="button" variant="ghost" onClick={() => setRows([...rows, Math.max(-1, ...rows) + 1])}>
-        {t("+ Единица")}
-      </Button>
-      <p className="text-xs text-gray-500">{t("Без цены заказ в этой единице невозможен. Остаток каждой единицы ведётся отдельно.")}</p>
+      <button
+        type="button"
+        className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-brand-50 px-4 text-[15px] font-semibold text-brand-800 ring-1 ring-brand-200 sm:w-auto"
+        onClick={() => setRows([...rows, Math.max(-1, ...rows) + 1])}
+        data-testid="add-unit"
+      >
+        <Plus className="size-4" aria-hidden />
+        {t("Добавить единицу (коробка, блок…)")}
+      </button>
+      <p className="text-sm leading-snug text-gray-600">{t("Без цены заказ в этой единице невозможен. Остаток каждой единицы ведётся отдельно.")}</p>
     </div>
   );
 }

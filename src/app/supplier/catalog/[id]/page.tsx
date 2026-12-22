@@ -1,7 +1,7 @@
 import { CrumbName } from "@/components/shell/crumb-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Alert, Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
+import { actionLink, summaryButton, Alert, Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
@@ -66,17 +66,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             {!product.isAvailable && <Badge color="yellow">{t("Снят с продажи")}</Badge>}
           </span>
         }
-        actions={
-          <form action={toggleArchiveProductAction}>
-            <input type="hidden" name="productId" value={product.id} />
-            <SubmitButton
-              variant={product.archivedAt ? "secondary" : "ghost"}
-              confirm={product.archivedAt ? undefined : "Удалить товар из каталога? История заказов и остатков сохранится."}
-            >
-              {product.archivedAt ? "Вернуть в каталог" : "Удалить из каталога"}
-            </SubmitButton>
-          </form>
-        }
       />
       {sp.created && <div className="mb-4"><Alert tone="success">{t("Товар создан")}</Alert></div>}
         {/* Остаток одним взглядом; приход — на странице «Приход», редкие операции свёрнуты */}
@@ -96,8 +85,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             </div>
           </div>
           {units.length > 0 && (
-            <details className="mt-4 border-t border-gray-100 pt-3">
-              <summary className="cursor-pointer text-sm text-brand-600">{t("Списание или корректировка")}</summary>
+            <details className="group mt-4 border-t border-gray-100 pt-3">
+              <summary className={summaryButton}>{t("Списание или корректировка")}</summary>
               <div className="mt-3">
                 <StockForm units={units.map((u) => ({ id: u.id, label: u.label }))} />
               </div>
@@ -129,7 +118,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               <li key={u.id}>
                 <div className="flex items-center justify-between">
                   <b>{t(unitName(u))}</b>
-                  <Link href={`/supplier/stock/${u.id}`} className="text-xs text-brand-600">{t("Журнал склада →")}</Link>
+                  <Link href={`/supplier/stock/${u.id}`} className={actionLink}>{t("Журнал склада")}</Link>
                 </div>
                 {u.priceHistory.map((h) => (
                   <div key={h.id} className="text-xs text-gray-500">
@@ -141,6 +130,22 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           </ul>
         </Card>
       </div>
+      {/* Удаление — внизу, отдельной заметной кнопкой с рамкой (а не текстом в шапке) */}
+      <Card className="mt-4" data-testid="product-archive">
+        <form action={toggleArchiveProductAction} className="flex flex-wrap items-center justify-between gap-3">
+          <input type="hidden" name="productId" value={product.id} />
+          <p className="min-w-0 flex-1 text-sm text-gray-600">
+            {product.archivedAt ? t("Товар удалён из каталога: магазины его не видят.") : t("Магазины перестанут видеть товар. История заказов и остатков сохранится.")}
+          </p>
+          <SubmitButton
+            variant={product.archivedAt ? "secondary" : "dangerSoft"}
+            className="w-full sm:w-auto"
+            confirm={product.archivedAt ? undefined : "Удалить товар из каталога? История заказов и остатков сохранится."}
+          >
+            {product.archivedAt ? "Вернуть в каталог" : "Удалить из каталога"}
+          </SubmitButton>
+        </form>
+      </Card>
     </>
   );
 }

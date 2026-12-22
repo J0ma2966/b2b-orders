@@ -5,7 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
-import { Button, Field, Input, cn } from "@/components/ui";
+import { Button, Field, Input, cn, actionLink } from "@/components/ui";
 import { NumInput, formatDigits } from "@/components/ui/num-input";
 import { initialFormState } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
@@ -131,10 +131,10 @@ function LimitForm({ limit, limits, territories, onDone, canCancel = true }: { l
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-sm font-medium text-gray-700">{t("Районы, где действует лимит")}</span>
           <span className="flex gap-3 text-sm">
-            <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => setOn(new Set(territories.filter((p) => !other(p)).map((p) => p.id)))}>
+            <button type="button" className={actionLink} onClick={() => setOn(new Set(territories.filter((p) => !other(p)).map((p) => p.id)))}>
               {t("Все свободные")}
             </button>
-            <button type="button" className="font-medium text-gray-500 hover:underline" onClick={() => setOn(new Set())}>
+            <button type="button" className={cn(actionLink, "bg-gray-50 text-gray-800 ring-gray-300")} onClick={() => setOn(new Set())}>
               {t("Снять все")}
             </button>
           </span>

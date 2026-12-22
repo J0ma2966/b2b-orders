@@ -11,7 +11,6 @@ import {
   CalendarDays,
   ChartColumn,
   FileSpreadsheet,
-  FolderOpen,
   Gift,
   HandCoins,
   Handshake,
@@ -88,8 +87,8 @@ export const TILE_GROUPS: TileGroup[] = [
     key: "stock",
     label: "Товары и склад",
     tiles: [
-      { href: "/supplier/catalog", label: "Каталог", icon: FolderOpen },
-      { href: "/supplier/catalog?stock=all", label: "Остатки", icon: Warehouse, badge: (c) => amber(c.lowStock) },
+      // Каталог и остатки — один список: у каждого товара цена и сколько осталось
+      { href: "/supplier/catalog", label: "Товары", icon: Warehouse, badge: (c) => amber(c.lowStock) },
       { href: "/supplier/income", label: "Приход товара", icon: ArrowDownToLine },
       { href: "/supplier/returned", label: "Возвраты", icon: Undo2 },
       { href: "/supplier/bonuses", label: "Акции и бонусы", icon: Gift },

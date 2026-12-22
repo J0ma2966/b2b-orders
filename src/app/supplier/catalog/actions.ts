@@ -189,14 +189,22 @@ export async function updateProductAction(_prev: FormState, formData: FormData):
   if (weightError) return { fieldErrors: { weightKg: ["Вес — число, например 1,5"] } };
   if (!(await checkCategory(ctx.supplier.id, data.categoryId))) return { fieldErrors: { categoryId: ["Неверная категория"] } };
   const remove = new Set(formData.getAll("removePhoto").map(String));
+  // «Изменить фото»: новое фото встаёт на место старого (пары replaceOf ↔ photoReplace по порядку)
+  const replaceOf = formData.getAll("replaceOf").map(String);
+  const replaced = new Map<string, string>();
   let added: string[];
   try {
     added = await savePhotos(formData);
+    const files = realFiles(formData, "photoReplace", MAX_PHOTOS);
+    for (const [i, f] of files.entries()) {
+      const old = replaceOf[i];
+      if (old && product.photoPaths.includes(old)) replaced.set(old, await saveProductPhoto(f));
+    }
   } catch (e) {
     if (e instanceof UploadError) return { fieldErrors: { photos: [e.message] } };
     throw e;
   }
-  const photoPaths = [...product.photoPaths.filter((p) => !remove.has(p)), ...added].slice(0, MAX_PHOTOS);
+  const photoPaths = [...product.photoPaths.filter((p) => !remove.has(p)).map((p) => replaced.get(p) ?? p), ...added].slice(0, MAX_PHOTOS);
   // Артикул в форме не меняется; у старого товара без артикула — присваиваем автоматический
   const next = { ...data, sku: product.sku ?? (await nextSku(db, ctx.supplier.id)), photoPaths };
   const changes = diffFields(product as unknown as Record<string, unknown>, next, [

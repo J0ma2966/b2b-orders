@@ -143,6 +143,7 @@ const sup = await phone(supplierPhone, "supplier123", "/supplier");
 
   await sup.goto(`${BASE}/supplier/catalog/new`);
   assert.equal(await sup.locator("[name=sku]:visible").count(), 0, "поля ввода артикула нет");
+  await sup.locator("[data-testid=more-fields]:visible > summary").click();
   await sup.locator("[data-testid=sku-readonly]:visible").waitFor();
   await sup.locator("[name=name]:visible").fill(`Вафли ${sfx}`);
   // Большое фото (шум 2600×2600, несколько МБ) → в форму попадает файл не больше 1 МБ
@@ -176,6 +177,7 @@ const sup = await phone(supplierPhone, "supplier123", "/supplier");
   const stored = statSync(path.join(process.env.UPLOAD_DIR ?? "./storage/uploads", photo)).size;
   assert.ok(stored <= 100 * 1024, `на сервере фото ${stored} байт`);
   assert.equal(await sup.locator("[name=sku]:visible").count(), 0);
+  await sup.locator("[data-testid=more-fields]:visible > summary").click();
   assert.ok((await sup.locator("[data-testid=sku-readonly]:visible").innerText()).includes(sku), "артикул показан только для чтения");
   log(`артикул ${sku} присвоен автоматически, фото на сервере ${(stored / 1024).toFixed(0)} КБ`);
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { Card, EmptyState, PageHeader, cn } from "@/components/ui";
+import { Card, EmptyState, PageHeader, cn, actionLink } from "@/components/ui";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { dealerCandidates, dealersOverview, type DealerRow } from "@/lib/dealers";
 import { DEBT_OWNER } from "@/lib/dealer-core";
@@ -50,7 +50,7 @@ export default async function DealersPage() {
         <p className="mb-3 text-sm text-gray-500">{t("Дилер — доставщик из «Сотрудники и доставщики». Его районы задаются в «Районы и дни доставки»: заказы магазинов этих районов назначаются ему.")}</p>
         {candidates.length === 0 ? (
           <p className="text-sm text-gray-500">
-            {t("Все доставщики уже дилеры.")} <Link href="/supplier/team" className="text-brand-600">{t("Добавить сотрудника →")}</Link>
+            {t("Все доставщики уже дилеры.")} <Link href="/supplier/team" className={`${actionLink} mt-2`}>{t("Добавить сотрудника →")}</Link>
           </p>
         ) : (
           <AddDealerForm candidates={candidates} />

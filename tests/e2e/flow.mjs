@@ -214,12 +214,14 @@ log("категория:", await sup.getByText("Добавлена катего�
 await sup.goto(`${BASE}/supplier/catalog/new`);
 await sup.locator("[name=name]:visible").fill("Вода питьевая 1 л");
 await sup.getByLabel("Категория").selectOption({ label: "Напитки" });
+// Бренд и характеристики — под кнопкой «Ещё поля»
+await sup.getByTestId("more-fields").locator("summary").click();
 await sup.getByLabel("Бренд").fill("Hydrolife");
 await sup.getByLabel("Характеристики").fill("Объём: 1 л\nГаз: без газа");
 await sup.locator("input[name=photos]").setInputFiles(`${OUT}/water.png`);
 await sup.locator("[name=unitPrice]").first().fill("3 000");
 await sup.locator("[name=unitQty]").first().fill("100");
-await sup.getByRole("button", { name: "+ Единица" }).click();
+await sup.getByTestId("add-unit").click();
 await sup.locator("[name=unitKind]").nth(1).selectOption("BOX");
 await sup.locator("[name=unitPrice]").nth(1).fill("70000");
 await sup.locator("[name=unitQty]").nth(1).fill("5");
@@ -295,7 +297,7 @@ await shot(shop, "15-shop-product-mobile");
 
 // журнал склада
 await sup.goto(productUrl);
-await sup.getByText("Журнал склада →").first().click();
+await sup.getByRole("link", { name: "Журнал склада" }).first().click();
 await sup.waitForURL(/supplier\/stock\//, { waitUntil: "commit" });
 await sup.waitForTimeout(1000);
 log("журнал:", (await sup.locator("tbody tr:visible").count()), "операций");

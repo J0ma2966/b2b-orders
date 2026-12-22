@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
-import { cn } from "@/components/ui";
+import { cn, actionLink } from "@/components/ui";
 import { initialFormState } from "@/lib/forms";
 import { useT } from "@/lib/i18n/client";
 import { saveHomeTilesAction } from "@/app/supplier/actions";
@@ -46,7 +46,7 @@ export function TilesEditor({ mode, hidden }: { mode: SalesMode | null; hidden: 
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton data-testid="tiles-save">{t("Сохранить")}</SubmitButton>
-        <Link href="/supplier" className="text-sm text-gray-600">{t("Отмена")}</Link>
+        <Link href="/supplier" className={cn(actionLink, "bg-gray-50 text-gray-800 ring-gray-300")}>{t("Отмена")}</Link>
       </div>
     </ActionForm>
   );

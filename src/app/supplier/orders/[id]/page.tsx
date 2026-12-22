@@ -1,7 +1,7 @@
 import { CrumbName } from "@/components/shell/crumb-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Alert, Card, DefinitionList, PageHeader } from "@/components/ui";
+import { Alert, Card, DefinitionList, PageHeader, actionLink } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { OrderFinance, OrderHistory, OrderItems, OrderStatusBadge } from "@/components/orders/order-view";
 import { AssignCourierForm, CancelRequestDecisionForm, CorrectionForm, ForcedItemForm, ForcedRequestForm, OrderStatusForm, ReadyAndAssignForm, ResolveProblemForm } from "@/components/orders/supplier-forms";
@@ -205,7 +205,7 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
                 ]}
               />
               {order.deliveryLat && order.deliveryLng && (
-                <a className="mt-2 inline-block text-sm text-brand-600" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${order.deliveryLat}&mlon=${order.deliveryLng}#map=17/${order.deliveryLat}/${order.deliveryLng}`}>
+                <a className={`${actionLink} mt-2`} target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${order.deliveryLat}&mlon=${order.deliveryLng}#map=17/${order.deliveryLat}/${order.deliveryLng}`}>
                   {t("Открыть на карте →")}
                 </a>
               )}
@@ -215,7 +215,7 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
                 <h2 className="mb-3 font-semibold">{t("Доставка")}</h2>
                 <p className="text-sm">{t.person(order.courier.fullName)}, {formatPhone(order.courier.phone)}</p>
                 {myDelivery && (
-                  <Link href={`/courier/orders/${order.id}`} className="mt-3 inline-block text-sm font-medium text-brand-600">
+                  <Link href={`/courier/orders/${order.id}`} className={`${actionLink} mt-3`}>
                     {t("Везу сам: открыть в приложении доставки →")}
                   </Link>
                 )}

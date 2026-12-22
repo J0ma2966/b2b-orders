@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Navigation, PackageOpen, Phone } from "lucide-react";
-import { cn } from "@/components/ui";
+import { cn, actionLink } from "@/components/ui";
 import { formatQty } from "@/lib/catalog";
 import { formatPhone } from "@/lib/phone";
 import { ITEM_KIND_LABEL } from "@/lib/order-core";
@@ -163,8 +163,8 @@ export async function OtherMapLinks({ lat, lng }: { lat: number | null; lng: num
   const links = mapLinks(lat, lng);
   return (
     <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-      <a className="text-brand-600 underline-offset-2 hover:underline" href={links.google} target="_blank" rel="noreferrer">Google Maps</a>
-      <a className="text-brand-600 underline-offset-2 hover:underline" href={links.geo}>{t("Навигатор")}</a>
+      <a className={actionLink} href={links.google} target="_blank" rel="noreferrer">Google Maps</a>
+      <a className={actionLink} href={links.geo}>{t("Навигатор")}</a>
       <span className="text-gray-500 tabular-nums">{t("Координаты: {lat}, {lng}", { lat: lat.toFixed(6), lng: lng.toFixed(6) })}</span>
     </p>
   );

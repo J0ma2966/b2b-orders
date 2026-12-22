@@ -11,10 +11,20 @@ const buttonVariants = {
   primary: "bg-brand-600 text-on-brand shadow-sm shadow-brand-700/20 hover:bg-brand-700 disabled:bg-brand-600/50 disabled:shadow-none",
   secondary: "bg-surface text-gray-900 ring-1 ring-gray-300 hover:bg-gray-50",
   danger: "bg-red-600 text-white hover:bg-red-600/85",
-  ghost: "text-gray-700 hover:bg-gray-100",
+  // Удаление и отмена без крика: светло-красная кнопка с рамкой
+  dangerSoft: "bg-red-50 text-red-700 ring-1 ring-red-200 hover:bg-red-100",
+  // Любая рабочая кнопка — с рамкой и фоном (половина пользователей старше 40–50 лет: текст без рамки не похож на кнопку)
+  ghost: "bg-gray-50 text-gray-800 ring-1 ring-gray-300 hover:bg-gray-100",
 };
 
 type ButtonVariant = keyof typeof buttonVariants;
+
+// Ссылка-действие, которая выглядит как кнопка: рамка и светлый фон (вместо голого текста)
+export const actionLink =
+  "inline-flex min-h-10 items-center justify-center gap-1 rounded-xl bg-brand-50 px-3.5 py-2 text-sm font-semibold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-100";
+// Раскрывающийся блок «details»: заголовок-кнопка с рамкой и фоном
+export const summaryButton =
+  "flex min-h-11 cursor-pointer list-none items-center justify-center gap-1.5 rounded-xl bg-brand-50 px-4 text-sm font-semibold text-brand-800 ring-1 ring-brand-200";
 
 const buttonBase =
   "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed min-h-11";
@@ -86,7 +96,7 @@ export function Field({
         <span className="mb-1 block text-sm font-medium text-gray-700">{tr(label)}{required && <RequiredMark />}</span>
         {children}
       </label>
-      {hint && !message && <span className="mt-1 block text-xs text-gray-500">{tr(hint)}</span>}
+      {hint && !message && <span className="mt-1 block text-sm leading-snug text-gray-600">{tr(hint)}</span>}
       {message && <span className="mt-1 block text-xs text-red-600" role="alert">{tr(message)}</span>}
     </div>
   );

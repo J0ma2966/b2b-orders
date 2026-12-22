@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Banknote, ChevronRight, FileText, Phone, Truck, Wallet } from "lucide-react";
-import { Card, cn, PageHeader } from "@/components/ui";
+import { Card, cn, PageHeader, actionLink } from "@/components/ui";
 import { DebtTag, shopInitials, TONE } from "@/components/supplier/debt";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
@@ -63,7 +63,7 @@ export default async function SupplierMoneyPage() {
           <section className="min-w-0">
             <h2 className="mb-2 flex items-center justify-between px-1 font-semibold">
               {t("Кто должен больше всех")}
-              <Link href="/supplier/shops" className="flex items-center text-sm font-medium text-brand-600">{t("Все")}<ChevronRight className="size-4" aria-hidden /></Link>
+              <Link href="/supplier/shops" className={actionLink}>{t("Все")}<ChevronRight className="size-4" aria-hidden /></Link>
             </h2>
             <Card className="overflow-hidden p-0!">
               {debtors.length === 0 ? (
@@ -93,7 +93,7 @@ export default async function SupplierMoneyPage() {
           <section className="min-w-0">
             <h2 className="mb-2 flex items-center justify-between px-1 font-semibold">
               {t("Наличные у доставщиков")}
-              <Link href="/supplier/cash" className="flex items-center text-sm font-medium text-brand-600">{t("Касса")}<ChevronRight className="size-4" aria-hidden /></Link>
+              <Link href="/supplier/cash" className={actionLink}>{t("Касса")}<ChevronRight className="size-4" aria-hidden /></Link>
             </h2>
             <Card className="overflow-hidden p-0!">
               {couriers.length === 0 ? (

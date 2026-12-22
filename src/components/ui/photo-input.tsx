@@ -1,5 +1,6 @@
 "use client";
 
+import { BigPhotos } from "./big-photos";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useT } from "@/lib/i18n/client";
 import { compressImage } from "@/lib/image-compress";
@@ -20,6 +21,7 @@ export function PhotoInput({
   error,
   max = 1,
   compressTo,
+  big,
 }: {
   name: string;
   label: string;
@@ -28,6 +30,8 @@ export function PhotoInput({
   max?: number;
   /** Сжимать каждое фото в браузере до этого размера в байтах (фото товаров — 1 МБ) */
   compressTo?: number;
+  /** Показывать выбранные фото крупно по центру (карточка товара) */
+  big?: boolean;
 }) {
   const t = useT();
   const field = useRef<HTMLInputElement>(null);
@@ -106,7 +110,7 @@ export function PhotoInput({
   // problem уже переведён, ошибка сервера — ключ словаря
   const message = problem ?? (serverError ? t(serverError) : null);
   const button =
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-surface px-4 py-2 text-sm font-medium text-gray-900 ring-1 ring-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50";
+    "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 py-2 text-[15px] font-semibold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div role="group" aria-labelledby={`${name}-label`}>
@@ -114,12 +118,18 @@ export function PhotoInput({
       <input ref={field} type="file" name={name} multiple={max > 1} accept={TYPES.join(",")} className="sr-only" tabIndex={-1} aria-hidden="true" />
       <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={add} />
       <input ref={gallery} type="file" accept={TYPES.join(",")} multiple={max > 1} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={add} />
-      <div className="flex flex-wrap gap-2">
+      {/* Две кнопки рядом на всю ширину; на узком экране — друг под другом, тоже на всю ширину */}
+      <div className="grid grid-cols-1 gap-2 min-[340px]:grid-cols-2">
         <button type="button" className={button} disabled={full || busy} onClick={() => camera.current?.click()}>{t("📷 Снять фото")}</button>
         <button type="button" className={button} disabled={full || busy} onClick={() => gallery.current?.click()}>{t("🖼 Из галереи")}</button>
       </div>
       {busy && <span className="mt-1 block text-xs text-gray-500" role="status">{t("Сжимаем фото…")}</span>}
-      {items.length > 0 && (
+      {big && items.length > 0 && (
+        <div className="mt-3">
+          <BigPhotos items={items.map((i, n) => ({ key: String(n), url: i.url, fresh: true }))} onToggle={(k) => remove(Number(k))} />
+        </div>
+      )}
+      {!big && items.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2">
           {items.map((i, index) => (
             <li key={i.url} className="relative">
@@ -136,8 +146,8 @@ export function PhotoInput({
           ))}
         </ul>
       )}
-      {hint && !message && <span className="mt-1 block text-xs text-gray-500">{t(hint)}</span>}
-      {message && <span className="mt-1 block text-xs text-red-600" role="alert">{message}</span>}
+      {hint && !message && <span className="mt-1.5 block text-sm leading-snug text-gray-600">{t(hint)}</span>}
+      {message && <span className="mt-1.5 block text-sm text-red-600" role="alert">{message}</span>}
     </div>
   );
 }

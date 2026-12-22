@@ -33,7 +33,7 @@ export function OrderStatusForm({ orderId, actions, part }: { orderId: string; a
       {negative.length > 0 && !current && (
         <div className="flex flex-wrap gap-2">
           {negative.map((a) => (
-            <button key={a} type="button" className="text-sm text-red-600 underline" onClick={() => setWithReason(a)}>
+            <button key={a} type="button" className="inline-flex min-h-10 items-center rounded-xl bg-red-50 px-3.5 text-sm font-semibold text-red-700 ring-1 ring-red-200" onClick={() => setWithReason(a)}>
               {t(SUPPLIER_ACTION_LABEL[a])}
             </button>
           ))}
@@ -48,7 +48,7 @@ export function OrderStatusForm({ orderId, actions, part }: { orderId: string; a
           </Field>
           <div className="flex gap-2">
             <SubmitButton variant="danger" pendingText="…" confirm={SUPPLIER_ACTION_CONFIRM[current]}>{SUPPLIER_ACTION_LABEL[current]}</SubmitButton>
-            <button type="button" className="text-sm text-gray-600" onClick={() => setWithReason(null)}>{t("Не нужно")}</button>
+            <button type="button" className="inline-flex min-h-10 items-center rounded-xl bg-gray-50 px-3.5 text-sm font-semibold text-gray-800 ring-1 ring-gray-300" onClick={() => setWithReason(null)}>{t("Не нужно")}</button>
           </div>
         </ActionForm>
       )}

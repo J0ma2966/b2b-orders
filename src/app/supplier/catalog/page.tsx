@@ -90,7 +90,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
   return (
     <>
       <PageHeader
-        title={stock === "all" ? "Остатки" : stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : "Каталог"}
+        title={stock === "all" ? "Остатки" : stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : "Товары"}
         subtitle={stock === "all" ? t("Склад на сумму {sum}", { sum: t.money(totals.value) }) : focused ? t("Пора докупить: {n}", { n: total }) : undefined}
         actions={
           focused ? undefined : <>

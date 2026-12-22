@@ -1,4 +1,5 @@
 import type { SeriesPoint } from "@/lib/report-core";
+import { summaryButton } from "@/components/ui";
 import type { T } from "@/lib/i18n/core";
 
 // Продажи по дням/месяцам: тонкие столбики одного цвета, подсказка при наведении, таблица под графиком
@@ -32,7 +33,7 @@ export function SalesChart({ points, t }: { points: SeriesPoint[]; t: T }) {
         ))}
       </div>
       <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-brand-600">{t("Таблица")}</summary>
+        <summary className={`${summaryButton} w-fit`}>{t("Таблица")}</summary>
         <table className="mt-2 w-full max-w-sm text-sm">
           <tbody className="divide-y divide-gray-100">
             {points.filter((p) => p.value > 0).map((p) => (

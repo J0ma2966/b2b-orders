@@ -16,12 +16,18 @@ export function NewProductForm({ categories }: { categories: { id: string; name:
   return (
     <ActionForm action={action} pending={pending} className="space-y-6">
       <FormMessage state={state} />
-      <ProductFields state={state} categories={categories} />
-      <fieldset>
-        <legend className="mb-2 text-base font-semibold">{t("Единицы продажи и цены")}</legend>
-        <UnitRows />
-      </fieldset>
-      <SubmitButton pendingText="Создаём…">{t("Создать товар")}</SubmitButton>
+      {/* Сверху главное: название, категория, фото, цена и остаток; редкие поля — под «Ещё поля» */}
+      <ProductFields
+        state={state}
+        categories={categories}
+        prices={
+          <fieldset>
+            <legend className="mb-2 text-base font-semibold">{t("Цена и остаток")}</legend>
+            <UnitRows />
+          </fieldset>
+        }
+      />
+      <SubmitButton pendingText="Создаём…" className="min-h-12 w-full text-[15px] sm:w-auto sm:px-10">{t("Создать товар")}</SubmitButton>
     </ActionForm>
   );
 }

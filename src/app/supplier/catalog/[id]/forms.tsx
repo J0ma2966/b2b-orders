@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -11,6 +11,9 @@ import { initialFormState } from "@/lib/forms";
 import { fileUrl } from "@/lib/storage-url";
 import { saveProductCardAction, stockOperationAction } from "../actions";
 import { useT } from "@/lib/i18n/client";
+import { BigPhotos } from "@/components/ui/big-photos";
+import { compressImage, PRODUCT_PHOTO_BYTES } from "@/lib/image-compress";
+import { showToast } from "@/components/ui/toast";
 
 type UnitView = { id: string; label: string; price: string; isActive: boolean; minQty: string; physical: number; reserved: number; baseUnitId: string | null; baseQty: number | null; baseLabel: string | null };
 
@@ -32,6 +35,43 @@ export function ProductCardForm({
   const [state, action, pending] = useActionState(saveProductCardAction, initialFormState);
   // Основой может быть единица, которая сама ни в чём не считается
   const bases = units.filter((u) => !u.baseUnitId);
+  const [removing, setRemoving] = useState<string[]>([]);
+  const toggleRemove = (p: string) => setRemoving((r) => (r.includes(p) ? r.filter((x) => x !== p) : [...r, p]));
+  // «Изменить фото»: новое фото показывается на месте старого и уходит на сервер вместе с «Сохранить»
+  const [replacing, setReplacing] = useState<{ old: string; file: File; url: string }[]>([]);
+  const [compressing, setCompressing] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const replaceFiles = useRef<HTMLInputElement>(null);
+  const target = useRef<string | null>(null);
+  // После сохранения отметки «убрать» и «изменить» больше не нужны
+  const [savedAt, setSavedAt] = useState(state.at);
+  if (state.ok && state.at !== savedAt) {
+    setSavedAt(state.at);
+    setRemoving([]);
+    setReplacing([]);
+  }
+  useEffect(() => {
+    if (!replaceFiles.current) return;
+    const dt = new DataTransfer();
+    replacing.forEach((r) => dt.items.add(r.file));
+    replaceFiles.current.files = dt.files;
+  }, [replacing, state.at]);
+  async function pickReplacement(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    const old = target.current;
+    if (!file || !old) return;
+    setCompressing(true);
+    try {
+      const small = await compressImage(file, PRODUCT_PHOTO_BYTES);
+      setReplacing((r) => [...r.filter((x) => x.old !== old), { old, file: small, url: URL.createObjectURL(small) }]);
+      setRemoving((r) => r.filter((x) => x !== old));
+    } catch {
+      showToast({ title: t("Не удалось сжать фото, выберите другое"), tone: "info" });
+    } finally {
+      setCompressing(false);
+    }
+  }
   return (
     <ActionForm key={state.at ?? "card"} action={action} pending={pending} className="space-y-4" data-testid="product-card-form">
       <input type="hidden" name="productId" value={productId} />
@@ -39,19 +79,37 @@ export function ProductCardForm({
         <Card className="xl:col-span-3">
           <h2 className="mb-3 font-semibold">{t("Описание и фото")}</h2>
           <div className="space-y-4">
-            {photos.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {photos.map((p) => (
-                  <label key={p} className="relative block">
-                    <img src={fileUrl(p)!} alt="" className="size-20 rounded-lg bg-white object-contain ring-1 ring-gray-200" />
-                    <span className="mt-1 flex items-center gap-1 text-xs text-gray-500">
-                      <input type="checkbox" name="removePhoto" value={p} /> {t("убрать")}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            )}
-            <ProductFields state={state} categories={categories} defaults={defaults} />
+            {removing.filter((p) => photos.includes(p)).map((p) => <input key={p} type="hidden" name="removePhoto" value={p} />)}
+            {replacing.filter((r) => photos.includes(r.old)).map((r) => <input key={r.old} type="hidden" name="replaceOf" value={r.old} />)}
+            <input ref={replaceFiles} type="file" name="photoReplace" multiple className="sr-only" tabIndex={-1} aria-hidden="true" />
+            <input ref={picker} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={pickReplacement} data-testid="photo-replace-input" />
+            <ProductFields
+              state={state}
+              categories={categories}
+              defaults={defaults}
+              photos={
+                photos.length > 0 ? (
+                  <div>
+                    <div className="mb-2 text-sm font-medium text-gray-700">{t("Фото товара")}</div>
+                    {/* Фото крупно и по центру; «Изменить» и «Убрать» срабатывают при «Сохранить» */}
+                    <BigPhotos
+                      items={photos.map((p) => {
+                        const r = replacing.find((x) => x.old === p);
+                        return { key: p, url: r?.url ?? fileUrl(p)!, fresh: !!r };
+                      })}
+                      onToggle={toggleRemove}
+                      onReplace={(p) => {
+                        target.current = p;
+                        picker.current?.click();
+                      }}
+                      removed={(p) => removing.includes(p)}
+                      testId="product-photos"
+                    />
+                    {compressing && <p className="mt-2 text-center text-sm text-gray-600" role="status">{t("Сжимаем фото…")}</p>}
+                  </div>
+                ) : undefined
+              }
+            />
           </div>
         </Card>
         <Card className="xl:col-span-2">
@@ -60,8 +118,10 @@ export function ProductCardForm({
             {units.map((u) => (
               <UnitBlock key={u.id} unit={u} bases={units.some((x) => x.baseUnitId === u.id) ? null : bases.filter((b) => b.id !== u.id)} />
             ))}
-            <details>
-              <summary className="cursor-pointer text-sm text-brand-600">{t("Добавить единицу продажи")}</summary>
+            <details className="group">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center gap-1.5 rounded-xl bg-brand-50 px-4 text-[15px] font-semibold text-brand-800 ring-1 ring-brand-200 group-open:mb-2">
+                {t("Добавить единицу продажи")}
+              </summary>
               <div className="mt-2">
                 <UnitRows initial={0} />
               </div>
@@ -96,7 +156,7 @@ function UnitBlock({ unit: u, bases }: { unit: UnitView; bases: { id: string; la
         <Field label="Цена, сум">
           <Input name="existingPrice" inputMode="decimal" defaultValue={u.price} placeholder={t("без цены")} />
         </Field>
-        <Field label="Минимум в заказе" hint="0 или пусто: без минимума">
+        <Field label="Минимум в заказе">
           <Input name="existingMin" inputMode="decimal" defaultValue={u.minQty} placeholder="0" />
         </Field>
       </div>
