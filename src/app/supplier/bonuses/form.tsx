@@ -46,9 +46,8 @@ export function BonusForm({ units, today }: { units: { id: string; label: string
       <Field label="Название акции" name="name" error={fe.name} hint="Его увидят магазины">
         <Input name="name" defaultValue={v.name} placeholder={t("10 + 1 на воду")} />
       </Field>
-      <fieldset className="space-y-3 rounded-2xl bg-gray-50 p-3.5 ring-1 ring-gray-200">
-        <legend className="sr-only">{t("Что купить")}</legend>
-        <div className="text-[15px] font-bold">{t("1. Что должен купить магазин")}</div>
+      <fieldset className="space-y-3 rounded-2xl bg-gray-50 p-3.5 ring-1 ring-gray-200" aria-labelledby="bonus-trigger">
+        <div id="bonus-trigger" className="text-[15px] font-bold">{t("1. Что должен купить магазин")}</div>
         <Field label="Товар" name="triggerUnitId" error={fe.triggerUnitId}>
           <Select name="triggerUnitId" defaultValue={v.triggerUnitId ?? ""}>{unitOptions}</Select>
         </Field>
@@ -56,9 +55,8 @@ export function BonusForm({ units, today }: { units: { id: string; label: string
           <Input name="triggerQty" inputMode="decimal" defaultValue={v.triggerQty ?? "10"} />
         </Field>
       </fieldset>
-      <fieldset className="space-y-3 rounded-2xl bg-emerald-50 p-3.5 ring-1 ring-emerald-200">
-        <legend className="sr-only">{t("Подарок")}</legend>
-        <div className="text-[15px] font-bold">{t("2. Что получит в подарок")}</div>
+      <fieldset className="space-y-3 rounded-2xl bg-emerald-50 p-3.5 ring-1 ring-emerald-200" aria-labelledby="bonus-gift">
+        <div id="bonus-gift" className="text-[15px] font-bold">{t("2. Что получит в подарок")}</div>
         <Field label="Товар" name="giftUnitId" error={fe.giftUnitId}>
           <Select name="giftUnitId" defaultValue={v.giftUnitId ?? ""}>{unitOptions}</Select>
         </Field>

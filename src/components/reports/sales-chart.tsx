@@ -15,7 +15,7 @@ export function SalesChart({ points, t }: { points: SeriesPoint[]; t: T }) {
   const axis = (p: SeriesPoint) => (monthly ? monthName(p.key, t.locale, "short") : p.label);
   const full = (p: SeriesPoint) => (monthly ? monthName(p.key, t.locale, "long") : t.day(`${p.key}T12:00:00+05:00`));
   const max = Math.max(...points.map((p) => p.value), 0);
-  const every = Math.max(1, Math.ceil(points.length / 8));
+  const every = Math.max(1, Math.ceil(points.length / 6));
   return (
     <div data-testid="sales-chart">
       <div className="mb-1 flex justify-between text-xs text-gray-500 tabular-nums">
@@ -35,7 +35,7 @@ export function SalesChart({ points, t }: { points: SeriesPoint[]; t: T }) {
           </div>
         ))}
       </div>
-      <div className="mt-1 flex justify-around gap-[2px] text-xs text-gray-500 tabular-nums">
+      <div className="mt-1 flex justify-around gap-[2px] overflow-hidden text-xs text-gray-500 tabular-nums">
         {points.map((p, i) => (
           <div key={p.key} className="max-w-10 flex-1 overflow-visible text-center whitespace-nowrap">
             {i % every === 0 ? axis(p) : ""}

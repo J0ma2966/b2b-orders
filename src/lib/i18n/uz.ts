@@ -2603,7 +2603,6 @@ const uz: Record<string, string> = {
   // акции
   "К списку акций": "Aksiyalar roʻyxatiga",
   "Его увидят магазины": "Uni doʻkonlar koʻradi",
-  "Что купить": "Nima sotib olish kerak",
   "1. Что должен купить магазин": "1. Doʻkon nima sotib olishi kerak",
   "2. Что получит в подарок": "2. Sovgʻaga nima oladi",
   "Сколько в подарок": "Sovgʻaga qancha",

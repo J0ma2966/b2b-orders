@@ -24,7 +24,7 @@ describe("плитки главной", () => {
   });
   it("просроченные долги — красный на «Долги магазинов», мало товара — жёлтый на «Товары»", () => {
     expect(tileBadges({ ...zero, overdueDebts: 2, lowStock: 4 }, later)).toMatchObject({
-      "/supplier/shops?status=debt": { tone: "red", n: 2 },
+      "/supplier/money?tab=debt": { tone: "red", n: 2 },
       "/supplier/catalog": { tone: "amber", n: 4 },
     });
   });
