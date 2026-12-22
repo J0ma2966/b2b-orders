@@ -152,7 +152,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
               return (
                 <li key={p.id}>
                   <Link href={`/supplier/catalog/${p.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-gray-50 sm:flex-nowrap">
-                    {photo ? <img src={photo} alt="" className="size-12 shrink-0 rounded-lg bg-white object-contain ring-1 ring-gray-200" /> : <div className="size-12 shrink-0 rounded-lg bg-gray-100" />}
+                    {photo ? <img src={photo} alt="" className="size-16 shrink-0 self-start rounded-xl bg-white object-contain ring-1 ring-gray-200" /> : <div className="size-16 shrink-0 self-start rounded-xl bg-gray-100" />}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate font-medium">{p.name}</span>
@@ -188,9 +188,14 @@ const PILL = { ok: "bg-emerald-50 text-emerald-800 ring-emerald-200", low: "bg-a
 function StockPill({ stock, t }: { stock: ProductStock; t: T }) {
   return (
     // Телефон: строкой под названием; компьютер: справа
-    <span className={`ml-15 flex w-[calc(100%-3.75rem)] shrink-0 items-baseline gap-2 rounded-xl px-2.5 py-1.5 ring-1 sm:ml-0 sm:block sm:w-auto sm:text-right ${PILL[stock.state]}`} data-testid="stock-pill" data-state={stock.state}>
+    <span className={`ml-19 flex w-[calc(100%-4.75rem)] flex-wrap shrink-0 items-baseline gap-2 rounded-xl px-2.5 py-1.5 ring-1 sm:ml-0 sm:block sm:w-auto sm:text-right ${PILL[stock.state]}`} data-testid="stock-pill" data-state={stock.state}>
       <span className="block text-[11px] font-medium opacity-80">{t(stock.state === "empty" ? "Закончился" : "Остаток")}</span>
       <span className="block text-sm font-bold whitespace-nowrap tabular-nums">{stock.parts.map((p) => stockText(p, t)).join(" · ")}</span>
+      {stock.availValue > 0 && (
+        <span className="ml-auto block text-sm font-semibold whitespace-nowrap tabular-nums sm:ml-0" data-testid="stock-pill-value">
+          {t("на {sum}", { sum: t.money(stock.availValue) })}
+        </span>
+      )}
     </span>
   );
 }

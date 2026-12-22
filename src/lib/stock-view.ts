@@ -53,6 +53,7 @@ export function basePrice(base: StockUnit, units: StockUnit[]) {
 export type ProductStock = {
   parts: StockPart[][]; // по базовым единицам (обычно одна)
   value: number; // остаток на складе в деньгах (физический × цена)
+  availValue: number; // показанный остаток (свободный, без брони) в деньгах
   noPrice: boolean; // есть остаток без цены — в сумму не вошёл
   state: "ok" | "low" | "empty";
 };
@@ -60,6 +61,7 @@ export type ProductStock = {
 export function productStock(units: StockUnit[]): ProductStock {
   const bases = units.filter((u) => !u.baseUnitId);
   let value = 0;
+  let availValue = 0;
   let noPrice = false;
   let anyAvail = false;
   let low = false;
@@ -70,12 +72,20 @@ export function productStock(units: StockUnit[]): ProductStock {
       else value += b.physical * price;
     }
     const avail = b.physical - b.reserved;
+    // Как на экране: коробки по цене коробки, остаток штук по цене штуки
+    if (avail > 0) {
+      const link = biggestLink(b, units);
+      const big = link?.price && avail >= link.baseQty! ? Math.floor(avail / link.baseQty!) : 0;
+      const rest = avail - big * (link?.baseQty ?? 0);
+      availValue += big * (link?.price ?? 0) + (price !== null ? rest * price : 0);
+    }
     if (avail > 0) anyAvail = true;
     if (b.isActive && b.lowStockThreshold !== null && b.lowStockThreshold > 0 && avail < b.lowStockThreshold) low = true;
   }
   return {
     parts: bases.map((b) => stockParts(b, units)),
     value: Math.round(value),
+    availValue: Math.round(availValue),
     noPrice,
     state: !anyAvail ? "empty" : low ? "low" : "ok",
   };

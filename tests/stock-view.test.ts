@@ -46,3 +46,12 @@ describe("склад одним взглядом", () => {
     expect(incomeQty(-1, 0, 24)).toBeNaN();
   });
 });
+
+describe("сумма показанного остатка", () => {
+  it("коробки по цене коробки, штуки по цене штуки, без брони", () => {
+    const base = { id: "b", baseUnitId: null, baseQty: null, kind: "PIECE", customName: "", price: 16000, physical: 200, reserved: 10, isActive: true, lowStockThreshold: null };
+    const box = { id: "k", baseUnitId: "b", baseQty: 12, kind: "BOX", customName: "", price: 180000, physical: 0, reserved: 0, isActive: true, lowStockThreshold: null };
+    // 190 шт. = 15 кор. + 10 шт. → 15 × 180 000 + 10 × 16 000
+    expect(productStock([base, box] as never).availValue).toBe(15 * 180000 + 10 * 16000);
+  });
+});

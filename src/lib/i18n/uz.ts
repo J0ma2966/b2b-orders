@@ -2558,6 +2558,8 @@ const uz: Record<string, string> = {
   "Выгрузка": "Yuklab olish",
   // Дилеры: цена дилера
   "Дилер развозит по своим районам. Магазины в его районах видят и заказывают по цене дилера: цена завода + наценка дилера": "Diler oʻz tumanlariga yetkazadi. Uning tumanlaridagi doʻkonlar diler narxini koʻradi va shu narxda buyurtma beradi: zavod narxi + diler ustamasi",
+  // склад: сумма остатка
+  "на {sum}": "{sum}lik",
 };
 
 export default uz;
