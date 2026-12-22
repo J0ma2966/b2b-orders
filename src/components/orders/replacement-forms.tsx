@@ -6,7 +6,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
 import { initialFormState } from "@/lib/forms";
-import { REPLACEMENT_REASONS, RETURNED_STATUS_LABEL } from "@/lib/replacement-core";
+import { REPLACEMENT_REASONS } from "@/lib/replacement-core";
 import { createReplacementAction } from "@/app/shop/replacements/actions";
 import { assignReplacementAction, creditReplacementAction, decideReplacementAction, returnedStatusAction } from "@/app/supplier/replacements/actions";
 import { completeReplacementAction } from "@/app/courier/replacements/actions";
@@ -52,19 +52,29 @@ export function NewReplacementForm({ orderId, items }: { orderId: string; items:
   );
 }
 
-export function DecideReplacementForm({ id }: { id: string }) {
+// Решение по заявке одной формой: «Заменить товар» / «Зачесть деньгами» / «Отказать».
+// Комментарий общий; для отказа он обязателен (магазин увидит причину).
+export function DecideReplacementForm({ id, credit, canReplace }: { id: string; credit: string; canReplace: boolean }) {
   const t = useT();
   const [state, action, pending] = useActionState(decideReplacementAction, initialFormState);
+  if (state.ok) return <FormMessage state={state} />;
   return (
     <ActionForm action={action} pending={pending} className="space-y-3">
       <FormMessage state={state} />
       <input type="hidden" name="id" value={id} />
-      <Field label="Комментарий магазину" name="comment" error={state.fieldErrors?.comment}>
+      <Field label="Комментарий магазину" name="comment" hint="Для отказа — обязательно" error={state.fieldErrors?.comment}>
         <Input name="comment" defaultValue={state.values?.comment} />
       </Field>
-      <div className="flex flex-wrap gap-2">
-        <SubmitButton name="decision" value="approve" pendingText="…" confirm="Согласовать замену? Новый товар зарезервируется.">{t("Согласовать и зарезервировать")}</SubmitButton>
-        <SubmitButton name="decision" value="reject" variant="danger" pendingText="…" confirm="Отклонить заявку на замену?">{t("Отклонить")}</SubmitButton>
+      <div className="grid gap-2.5">
+        <SubmitButton name="decision" value="approve" className="min-h-12 w-full text-[15px]" disabled={!canReplace} pendingText="Сохраняем…" confirm="Заменить товар? Новый товар зарезервируется на складе." data-testid="decide-approve">
+          {t("Заменить товар")}
+        </SubmitButton>
+        <SubmitButton name="decision" value="credit" variant="secondary" className="min-h-12 w-full text-[15px]" pendingText="Сохраняем…" confirm="Зачесть стоимость в баланс магазина? Товар не меняется." data-testid="decide-credit">
+          {t("Зачесть деньгами · {sum}", { sum: credit })}
+        </SubmitButton>
+        <SubmitButton name="decision" value="reject" variant="dangerSoft" className="min-h-12 w-full text-[15px]" pendingText="Сохраняем…" confirm="Отказать магазину в замене?" data-testid="decide-reject">
+          {t("Отказать")}
+        </SubmitButton>
       </div>
     </ActionForm>
   );
@@ -83,7 +93,7 @@ export function CreditReplacementForm({ id, amount }: { id: string; amount: stri
       <Field label="Комментарий магазину" name="comment">
         <Input name="comment" defaultValue={state.values?.comment} />
       </Field>
-      <SubmitButton variant="secondary" pendingText="…" confirm="Зачесть стоимость в баланс магазина?">{t("Зачесть в баланс")}</SubmitButton>
+      <SubmitButton variant="secondary" className="min-h-12 w-full text-[15px]" pendingText="Сохраняем…" confirm="Зачесть стоимость в баланс магазина?">{t("Зачесть деньгами")}</SubmitButton>
     </ActionForm>
   );
 }
@@ -109,7 +119,7 @@ export function AssignReplacementForm({ id, couriers, orders }: { id: string; co
           </Select>
         </Field>
       )}
-      <SubmitButton pendingText="…">{t("Назначить")}</SubmitButton>
+      <SubmitButton className="min-h-12 w-full text-[15px]" pendingText="Сохраняем…">{t("Назначить")}</SubmitButton>
     </ActionForm>
   );
 }
@@ -131,18 +141,31 @@ export function CompleteReplacementForm({ id }: { id: string }) {
   );
 }
 
-export function ReturnedStatusForm({ id, current, options }: { id: string; current: ReturnedStatus; options: ReturnedStatus[] }) {
+// Возвращённый товар: решение одной кнопкой — «Годен, на склад» / «Брак» / «Списать»
+export function ReturnedStatusForm({ id, current }: { id: string; current: ReturnedStatus }) {
   const t = useT();
   const [state, action, pending] = useActionState(returnedStatusAction, initialFormState);
+  if (state.ok) return <FormMessage state={state} />;
   return (
-    <ActionForm action={action} pending={pending} className="mt-2 flex flex-wrap items-end gap-2">
+    <ActionForm action={action} pending={pending} className="mt-3 space-y-2.5">
+      <FormMessage state={state} />
       <input type="hidden" name="id" value={id} />
-      <Select name="status" defaultValue={current} aria-label={t("Статус")} className="w-48">
-        {options.map((s) => <option key={s} value={s}>{t(RETURNED_STATUS_LABEL[s])}</option>)}
-      </Select>
-      <Input name="comment" placeholder={t("Комментарий")} aria-label={t("Комментарий")} className="w-48" />
-      <SubmitButton variant="secondary" pendingText="…" confirm={undefined}>{t("Сохранить")}</SubmitButton>
-      {(state.error || state.message) && <p className={state.error ? "w-full text-xs text-red-600" : "w-full text-xs text-green-700"}>{t(state.error ?? state.message)}</p>}
+      <Input name="comment" placeholder={t("Комментарий (необязательно)")} aria-label={t("Комментарий")} />
+      <div className="grid gap-2.5">
+        <SubmitButton name="status" value="BACK_TO_STOCK" className="min-h-12 w-full bg-emerald-600 text-[15px] text-white ring-emerald-600 hover:bg-emerald-700" pendingText="Сохраняем…" confirm="Товар годен? Он вернётся в остаток на складе." data-testid="returned-stock">
+          {t("Годен — вернуть на склад")}
+        </SubmitButton>
+        <div className="grid grid-cols-2 gap-2.5">
+          {current !== "DEFECTIVE" && (
+            <SubmitButton name="status" value="DEFECTIVE" variant="secondary" className="min-h-12 w-full bg-amber-50 text-[15px] text-amber-900 ring-amber-300" pendingText="Сохраняем…" confirm="Отметить как брак?" data-testid="returned-defective">
+              {t("Брак")}
+            </SubmitButton>
+          )}
+          <SubmitButton name="status" value="WRITTEN_OFF" variant="dangerSoft" className={current === "DEFECTIVE" ? "col-span-2 min-h-12 w-full text-[15px]" : "min-h-12 w-full text-[15px]"} pendingText="Сохраняем…" confirm="Списать товар? Это окончательно." data-testid="returned-writeoff">
+            {t("Списать")}
+          </SubmitButton>
+        </div>
+      </div>
     </ActionForm>
   );
 }

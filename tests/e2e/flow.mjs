@@ -533,7 +533,7 @@ await sup.waitForTimeout(800);
 await sup.locator("main a", { hasText: "Вода питьевая" }).first().click();
 await sup.waitForURL(/supplier\/replacements\/.+/, { waitUntil: "commit" });
 await sup.waitForTimeout(800);
-await sup.getByRole("button", { name: "Согласовать и зарезервировать" }).click();
+await sup.getByTestId("decide-approve").click();
 await sup.waitForTimeout(1500);
 await sup.reload();
 await sup.waitForTimeout(800);
@@ -551,8 +551,7 @@ log("замена выполнена:", JSON.stringify((await cour.locator("main
 
 await sup.goto(`${BASE}/supplier/returned`);
 await sup.waitForTimeout(800);
-await sup.getByLabel("Статус").first().selectOption("BACK_TO_STOCK");
-await sup.getByRole("button", { name: "Сохранить" }).first().click();
+await sup.getByTestId("returned-stock").first().click();
 await sup.waitForTimeout(1500);
 await sup.reload();
 await sup.waitForTimeout(800);

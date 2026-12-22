@@ -27,19 +27,22 @@ export async function ReplacementList({ rows, href, extra }: { rows: Row[]; href
       <ul className="divide-y divide-gray-100">
         {rows.map((r) => {
           const body = (
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <div className="font-medium">№{r.number} · {r.productName} — {formatQty(r.qty)} {t(r.unitLabel)}</div>
-                <div className="text-xs text-gray-500">
-                  {t(r.reason)} · {t("заказ №{n}", { n: r.order.number })}{r.shop ? ` · ${r.shop.name}` : ""} · {t.dateTime(r.createdAt)}
-
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-medium">{r.productName}</div>
+                <div className="mt-0.5 text-[15px] font-semibold tabular-nums">{formatQty(r.qty)} {t(r.unitLabel)}</div>
+                <div className="mt-1 text-sm text-gray-600">
+                  {r.shop ? `${r.shop.name} · ` : ""}{t(r.reason)}
+                </div>
+                <div className="text-sm text-gray-500">
+                  {t("Заявка №{n}", { n: r.number })} · {t("заказ №{n}", { n: r.order.number })} · {t.day(r.createdAt)}
                 </div>
               </div>
-              <Badge color={REPLACEMENT_STATUS_COLOR[r.status]}>{REPLACEMENT_STATUS_LABEL[r.status]}</Badge>
+              <span className="shrink-0 whitespace-nowrap"><Badge color={REPLACEMENT_STATUS_COLOR[r.status]}>{REPLACEMENT_STATUS_LABEL[r.status]}</Badge></span>
             </div>
           );
           return (
-            <li key={r.id} className="px-4 py-3">
+            <li key={r.id} className="px-4 py-3.5" data-testid="replacement-row">
               {href ? <Link href={href(r.id)} className="block hover:opacity-80">{body}</Link> : body}
               {extra?.(r)}
             </li>
