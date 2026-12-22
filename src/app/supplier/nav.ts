@@ -51,7 +51,7 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
       // Остатки показаны в общем списке товаров; страницы единиц склада — внутри «Товаров»
       { href: "/supplier/catalog", label: "Товары", icon: "📦", also: ["/supplier/stock"] },
       { href: "/supplier/income", label: "Приход", icon: "📥" },
-      { href: "/supplier/bonuses", label: "Бонусы", icon: "🎁" },
+      { href: "/supplier/bonuses", label: "Акции и бонусы", icon: "🎁" },
       { href: "/supplier/returned", label: "Возвращённые товары", tile: "Возвраты", icon: "↩️" },
     ],
   },

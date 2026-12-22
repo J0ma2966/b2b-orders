@@ -68,6 +68,7 @@ export async function createBonusAction(_prev: FormState, formData: FormData): P
 }
 
 export async function toggleBonusAction(formData: FormData) {
+  if (isRepeat(formData)) return;
   const ctx = await requireActiveSupplier();
   const promo = await db.bonusPromotion.findUnique({ where: { id: String(formData.get("id") ?? "") } });
   if (!promo || promo.supplierId !== ctx.supplier.id) return;

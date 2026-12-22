@@ -307,7 +307,7 @@ const visible = (page, text) => page.getByText(text).locator("visible=true");
 const plusDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
 // Бонусная акция 10 + 1
-await sup.goto(`${BASE}/supplier/bonuses`);
+await sup.goto(`${BASE}/supplier/bonuses/new`);
 await sup.getByLabel("Название акции").fill("10 + 1 на воду");
 await sup.locator("[name=triggerUnitId]").selectOption({ label: "Вода питьевая 1 л — шт." });
 await sup.locator("[name=giftUnitId]").selectOption({ label: "Вода питьевая 1 л — шт." });
