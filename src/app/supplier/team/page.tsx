@@ -63,7 +63,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/supplier/te
               const courier = m.isActive && (m.role === "COURIER" || m.delivers);
               const plan = scheduleOf(m.userId);
               return (
-                <li key={m.id} className="space-y-2.5 px-4 py-3.5" data-testid="member">
+                <li key={m.id} className="flex flex-col gap-3 px-4 py-3.5" data-testid="member">
                   <div className={cn("flex flex-wrap items-start justify-between gap-2", !m.isActive && "opacity-60")}>
                     <div className="min-w-0">
                       <div className="font-medium">{t.person(m.user.fullName)}</div>
@@ -88,9 +88,9 @@ export default async function TeamPage({ searchParams }: PageProps<"/supplier/te
                       </span>
                     </Link>
                   )}
-                  {m.isActive && canSetDelivers(ctx.membership.role, m.role, self) && <DeliversToggle memberId={m.id} delivers={m.delivers} />}
+                  {m.isActive && canSetDelivers(ctx.membership.role, m.role, self) && <DeliversToggle memberId={m.id} delivers={m.delivers} className="block" />}
                   {manageable && (
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-3">
                       <ResetPasswordButton memberId={m.id} />
                       <form action={toggleMemberAction}>
                         <input type="hidden" name="memberId" value={m.id} />

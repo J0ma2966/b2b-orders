@@ -94,12 +94,12 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
         title={stock === "all" ? "Остатки" : stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : "Товары"}
         subtitle={stock === "all" ? t("Склад на сумму {sum}", { sum: t.money(totals.value) }) : focused ? t("Пора докупить: {n}", { n: total }) : undefined}
         actions={
-          focused ? undefined : <>
+          focused ? undefined : <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap" data-testid="catalog-actions">
             <ButtonLink href="/supplier/catalog/categories" variant="secondary">{t("Категории")}</ButtonLink>
             <ButtonLink href="/supplier/catalog/import" variant="secondary">{t("Загрузить из Excel")}</ButtonLink>
             <ButtonLink href="/supplier/income" variant="secondary">{t("+ Приход")}</ButtonLink>
             <ButtonLink href="/supplier/catalog/new">{t("+ Товар")}</ButtonLink>
-          </>
+          </div>
         }
       />
       {focused && (

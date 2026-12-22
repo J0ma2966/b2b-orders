@@ -27,7 +27,7 @@ export function FilterBar({
     <form className="mb-4 flex flex-wrap gap-2">
       {hidden && Object.entries(hidden).map(([k, v]) => v && <input key={k} type="hidden" name={k} value={v} />)}
       {search && (
-        <div className="w-full max-w-xs flex-1">
+        <div className="w-full sm:max-w-xs sm:flex-1">
           <Input name="q" defaultValue={q} placeholder={t(placeholder)} aria-label={t(placeholder)} />
         </div>
       )}
@@ -43,7 +43,7 @@ export function FilterBar({
         </Select>
         </div>
       )}
-      <Button type="submit" variant="secondary">Найти</Button>
+      <Button type="submit" variant="secondary" className="w-full sm:w-auto">Найти</Button>
     </form>
   );
 }
