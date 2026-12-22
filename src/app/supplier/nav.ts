@@ -62,7 +62,7 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
     icon: "💰",
     href: "/supplier/money",
     items: [
-      { href: "/supplier/money", label: "Деньги", icon: "💰" },
+      { href: "/supplier/money", label: "Деньги и долги", tile: "Деньги", icon: "💰" },
       { href: "/supplier/pay", label: "Принять оплату", icon: "💵" },
       { href: "/supplier/act", label: "Акт сверки", icon: "🧾" },
       // Только у завода с дилерами («Как вы продаёте?» → «Через дилеров»)

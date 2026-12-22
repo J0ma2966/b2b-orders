@@ -12,7 +12,7 @@ export async function ExportLink({ href }: { href: string }) {
 }
 
 // «Скачать Excel» внизу отчёта: большая кнопка на всю ширину; в файле — ровно то, что на экране
-export async function ExportBar({ href, testId = "export-bar" }: { href: string; testId?: string }) {
+export async function ExportBar({ href, testId = "export-bar", hint = "В файле — то же, что на экране, за этот период" }: { href: string; testId?: string; hint?: string }) {
   const t = await getT();
   return (
     <div className="mt-6 space-y-1.5" data-testid={testId}>
@@ -24,7 +24,7 @@ export async function ExportBar({ href, testId = "export-bar" }: { href: string;
         <span aria-hidden>⤓</span>
         {t("Скачать Excel")}
       </a>
-      <p className="text-center text-sm text-gray-600">{t("В файле — то же, что на экране, за этот период")}</p>
+      <p className="text-center text-sm text-gray-600">{t(hint)}</p>
     </div>
   );
 }

@@ -104,7 +104,7 @@ function DealerCard({ d, t }: { d: DealerRow; t: T }) {
 function Money({ label, v, tone }: { label: string; v: string; tone: string }) {
   return (
     <div className={cn("rounded-xl px-1 py-2", tone)}>
-      <div className="text-[11px] opacity-80">{label}</div>
+      <div className="text-xs opacity-80">{label}</div>
       <div className="text-[13px] font-bold whitespace-nowrap tabular-nums">{v}</div>
     </div>
   );

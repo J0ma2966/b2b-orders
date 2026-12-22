@@ -15,6 +15,9 @@ const phone = await login(PHONE);
 await go(phone, "/supplier/money");
 for (const id of ["money-owed", "money-overdue", "money-couriers", "money-received"]) await phone.getByTestId(id).waitFor();
 assert.ok((await phone.getByTestId("debtors").locator("li").count()) > 0, "список должников");
+await go(phone, "/supplier/shops?status=debt");
+await phone.waitForURL(/\/supplier\/money\?tab=debt/);
+await phone.getByTestId("go-pay").waitFor();
 await shot(phone, "01-telefon-dengi");
 await shot(phone, "01b-telefon-dengi-polnostyu", true);
 

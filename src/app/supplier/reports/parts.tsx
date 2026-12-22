@@ -238,7 +238,7 @@ function Stat({ t, n, label, tone }: { t: T; n: number; label: string; tone: str
   return (
     <div className={cn("rounded-xl py-2", tone)}>
       <div className="text-xl font-bold tabular-nums">{n}</div>
-      <div className="text-[11px]">{t(label)}</div>
+      <div className="text-xs">{t(label)}</div>
     </div>
   );
 }

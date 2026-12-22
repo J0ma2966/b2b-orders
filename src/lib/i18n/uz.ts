@@ -2298,14 +2298,9 @@ const uz: Record<string, string> = {
   "{n} чел.": "{n} kishi",
   "Получено в этом месяце": "Shu oyda olingan",
   "оплаты магазинов": "doʻkonlar toʻlovlari",
-  "Кто сколько должен — одним экраном": "Kim qancha qarzdor — bitta ekranda",
   "Предоплата магазинов у вас: {sum} ({n} маг.) — спишется с их следующих заказов.": "Doʻkonlarning sizdagi oldindan toʻlovi: {sum} ({n} ta doʻkon) — keyingi buyurtmalaridan yechiladi.",
-  "Кто должен больше всех": "Eng koʻp qarzdorlar",
   "Долгов нет": "Qarzlar yoʻq",
-  "сегодня взял {sum}": "bugun {sum} oldi",
-  "Последние оплаты": "Soʻnggi toʻlovlar",
   "Оплат пока нет": "Hozircha toʻlovlar yoʻq",
-  "Акт сверки с магазином — в карточке магазина, кнопка «Акт сверки». Там же — «Напомнить о долге».": "Doʻkon bilan solishtirma dalolatnoma — doʻkon kartasida, «Solishtirma dalolatnoma» tugmasi. Oʻsha yerda — «Qarzni eslatish».",
   "Напоминание отправлено магазину": "Eslatma doʻkonga yuborildi",
   "Отправить магазину напоминание о долге?": "Doʻkonga qarz haqida eslatma yuborilsinmi?",
   "Напомнить о долге": "Qarzni eslatish",
@@ -2610,6 +2605,15 @@ const uz: Record<string, string> = {
   "Заявка №{n}": "Ariza №{n}",
   // замены: вкладка
   "Везут": "Olib borilmoqda",
+  // деньги и долги
+  "Деньги и долги": "Pul va qarzlar",
+  "Сколько вам должны и сколько уже заплатили": "Sizga qancha qarz va qanchasi toʻlangan",
+  "Просрочили": "Muddati oʻtgan",
+  "Все долги": "Barcha qarzlar",
+  "Оплаты": "Toʻlovlar",
+  "Просроченных долгов нет": "Muddati oʻtgan qarzlar yoʻq",
+  // долги: Excel
+  "В файле — все магазины с долгами на сегодня": "Faylda — bugungi kundagi qarzi bor barcha doʻkonlar",
 };
 
 export default uz;

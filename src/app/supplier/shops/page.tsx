@@ -2,6 +2,7 @@ import { ExportLink } from "@/components/ui/export-link";
 import { LoadMore } from "@/components/ui/load-more";
 import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { Card, cn, EmptyState, PageHeader } from "@/components/ui";
 import { DebtTag, debtAmount, NO_DEBT, shopInitials, TONE, TONE_ICON, TONE_LABEL } from "@/components/supplier/debt";
@@ -24,7 +25,9 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const raw = typeof sp.status === "string" ? sp.status : "";
   // Старые ссылки: «С долгом» = просрочка и долг в срок
-  const filter = (FILTERS as readonly string[]).includes(raw) || raw === "debt" ? raw : "";
+  // Долги теперь на одном экране «Деньги и долги»
+  if (raw === "debt" || raw === "overdue") redirect(`/supplier/money?tab=${raw}`);
+  const filter = (FILTERS as readonly string[]).includes(raw) ? raw : "";
   const [shops, states] = await Promise.all([
     db.shop.findMany({
       where: {
@@ -100,12 +103,12 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
                   on ? "bg-brand-600 text-on-brand ring-brand-600 shadow-[0_4px_12px_-2px_rgb(109_40_217/0.35)]" : f.tone ? TONE[f.tone].soft : "bg-surface text-gray-700 ring-gray-200",
                 )}
               >
-                <span className="flex min-h-[2lh] items-start gap-1 text-[11px] leading-tight font-semibold">
+                <span className="flex min-h-[2lh] items-start gap-1 text-xs leading-tight font-semibold">
                   {Icon && <Icon className="mt-px size-3.5 shrink-0" aria-hidden />}
                   {t(f.label)}
                 </span>
                 <span className="mt-1 block text-[15px] font-bold tabular-nums">{t("{n} маг.", { n: f.count })}</span>
-                {f.amount !== null && <span className="block truncate text-[11px] tabular-nums opacity-80">{t.money(f.amount)}</span>}
+                {f.amount !== null && <span className="block truncate text-xs tabular-nums opacity-80">{t.money(f.amount)}</span>}
               </Link>
             );
           })}

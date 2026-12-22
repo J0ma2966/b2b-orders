@@ -114,7 +114,7 @@ export default async function SupplierHome({ searchParams }: PageProps<"/supplie
       {active && (
         <div className="relative z-10 -mt-14 grid grid-cols-3 gap-2 sm:-mt-12 sm:gap-3" data-testid="home-kpi">
           <Kpi href="/supplier/orders?status=new" label={t("Новые заказы")} value={String(byStatus.PLACED ?? 0)} tone={(byStatus.PLACED ?? 0) > 0 ? "text-red-600" : "text-gray-900"} />
-          <Kpi href="/supplier/shops?status=debt" label={t("Долг магазинов")} value={shortMoney(home.debts.owed, t)} tone={home.debts.overdue.amount > 0 ? "text-amber-600" : "text-gray-900"} />
+          <Kpi href="/supplier/money?tab=debt" label={t("Долг магазинов")} value={shortMoney(home.debts.owed, t)} tone={home.debts.overdue.amount > 0 ? "text-amber-600" : "text-gray-900"} />
           {s.salesMode === "SELF" ? (
             <Kpi href="/supplier/orders?status=work" label={t("В сборке")} value={String(inWork)} tone="text-gray-900" />
           ) : (
@@ -210,7 +210,7 @@ const TODO_HREF: Record<TodoKey, string> = {
   placed: "/supplier/orders?status=new",
   problems: "/supplier/orders?status=problems",
   cancelRequests: "/supplier/orders?status=problems",
-  overdueDebts: "/supplier/shops?status=overdue",
+  overdueDebts: "/supplier/money?tab=overdue",
   ready: "/supplier/orders?status=ready",
   myDeliveries: "/supplier/delivery",
   replacements: "/supplier/replacements?status=NEW",

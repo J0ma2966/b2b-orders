@@ -52,7 +52,7 @@ export function compactMoney(v: number, t: T) {
 
 export function DebtTag({ state, t, className }: { state: ShopDebtState; t: T; className?: string }) {
   return (
-    <span className={cn("inline-block rounded-md px-1.5 py-0.5 text-[11px] leading-tight font-bold whitespace-nowrap ring-1", TONE[state.tone].soft, className)} data-tone={state.tone}>
+    <span className={cn("inline-block rounded-md px-1.5 py-0.5 text-xs leading-tight font-bold whitespace-nowrap ring-1", TONE[state.tone].soft, className)} data-tone={state.tone}>
       {debtNote(state, t)}
     </span>
   );

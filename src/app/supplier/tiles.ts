@@ -99,7 +99,7 @@ export const TILE_GROUPS: TileGroup[] = [
     key: "money",
     label: "Деньги",
     tiles: [
-      { href: "/supplier/shops?status=debt", label: "Долги магазинов", icon: Wallet, badge: (c) => red(c.overdueDebts) },
+      { href: "/supplier/money?tab=debt", label: "Долги магазинов", icon: Wallet, badge: (c) => red(c.overdueDebts) },
       { href: "/supplier/pay", label: "Принять оплату", icon: HandCoins },
       { href: "/supplier/cash", label: "Касса доставщиков", icon: Banknote, modes: ["COURIERS", "DEALERS"] },
       { href: "/supplier/act", label: "Акт сверки", icon: BookOpenCheck, fresh: true },
