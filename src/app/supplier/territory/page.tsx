@@ -49,7 +49,7 @@ export default async function SupplierTerritoryPage() {
             <p className="mt-3 text-sm text-gray-500">
               {view.cutoffHour !== null ? t("Заказы принимаются до {h}:00 — доставка со следующего дня", { h: view.cutoffHour }) : t("Время приёма заказов не задано: можно заказать на сегодня")}
             </p>
-            <Link href="/supplier/territory/couriers" className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+            <Link href="/supplier/territory/couriers" className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 text-[15px] font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-100">
               {t("Разделить районы между доставщиками")}
               <ArrowRight className="size-4" aria-hidden />
             </Link>

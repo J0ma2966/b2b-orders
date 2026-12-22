@@ -200,7 +200,6 @@ const uz: Record<string, string> = {
   "Год": "Yil",
   "Город": "Shahar",
   "Город или район": "Shahar yoki tuman",
-  "Города и районы": "Shaharlar va tumanlar",
   "Готов к доставке": "Yetkazishga tayyor",
   "Готовые к доставке, назначенные и в пути": "Yetkazishga tayyor, tayinlangan va yoʻldagilar",
   "Гулистан": "Guliston",
@@ -2055,7 +2054,6 @@ const uz: Record<string, string> = {
   "Все районы": "Barcha tumanlar",
   "никто не закреплён": "hech kim biriktirilmagan",
   "Районов без доставщика: {n}. Дни для них можно отметить на следующем шаге.": "Kuryersiz tumanlar: {n}. Ular uchun kunlarni keyingi qadamda belgilash mumkin.",
-  "Сохранить и далее": "Saqlash va davom etish",
   "Этот день у: {name}": "Bu kun: {name}da",
   "Пн–Сб": "Du–Sh",
   "дни не отмечены": "kunlar belgilanmagan",
@@ -2636,6 +2634,9 @@ const uz: Record<string, string> = {
   "с {from} по {to}": "{from} dan {to} gacha",
   "Уже подарено": "Allaqachon sovgʻa qilingan",
   "Выключить акцию? Подарки перестанут добавляться в новые заказы.": "Aksiya oʻchirilsinmi? Sovgʻalar yangi buyurtmalarga qoʻshilmaydi.",
+  // районы и дни
+  "Сохранить и дальше →": "Saqlash va davom etish →",
+  "Найти район или город": "Tuman yoki shaharni topish",
 };
 
 export default uz;
