@@ -11,6 +11,7 @@ import { NavPendingOverlay, NavProgressBar } from "./nav-progress";
 export function AppShell({
   title,
   brand,
+  hideLogout,
   root,
   nav,
   mobileNav,
@@ -24,6 +25,8 @@ export function AppShell({
   title: string;
   // Своя надпись в шапке вместо title (например, название фирмы поставщика)
   brand?: ReactNode;
+  // Не показывать «Выйти» в шапке (выход есть на странице «Ещё»)
+  hideLogout?: boolean;
   root: string;
   nav: NavItem[];
   mobileNav?: NavItem[];
@@ -61,7 +64,7 @@ export function AppShell({
             {context && <div className={mobileNav ? "hidden min-w-0 sm:block" : "min-w-0"}><Suspense>{context}</Suspense></div>}
           </div>
           <Suspense fallback={<div className="h-8" />}>
-            <UserMenu />
+            <UserMenu logout={!hideLogout} />
           </Suspense>
         </div>
         <div className={mobileNav ? "hidden md:block lg:hidden" : "lg:hidden"}>

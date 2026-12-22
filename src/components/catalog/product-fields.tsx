@@ -52,7 +52,7 @@ export function ProductFields({
         name="photos"
         label={photos ? "Добавить ещё фото" : "Фотографии"}
         error={e.photos}
-        hint="До 8 фото. Подойдёт любое фото с телефона — оно само уменьшится до 100 КБ без потери чёткости"
+        hint="До 8 фото. Подойдёт любое фото с телефона — оно само сожмётся"
         max={8}
         compressTo={PRODUCT_PHOTO_BYTES}
         big
@@ -61,7 +61,7 @@ export function ProductFields({
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="flex min-h-12 items-center gap-3 rounded-xl bg-surface px-3.5 text-[15px] ring-1 ring-gray-300">
           <input type="checkbox" name="isAvailable" defaultChecked={defaults.isAvailable ?? true} className="size-5" />
-          {t("Доступен для заказа")}
+          {t("Показывать магазинам")}
         </label>
         <label className="flex min-h-12 items-center gap-3 rounded-xl bg-surface px-3.5 text-[15px] ring-1 ring-gray-300">
           <input type="checkbox" name="allowReplacement" defaultChecked={defaults.allowReplacement ?? true} className="size-5" />

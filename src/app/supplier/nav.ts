@@ -78,8 +78,8 @@ export const SUPPLIER_GROUPS: NavGroup[] = [
   },
   {
     key: "settings",
-    label: "Настройки",
-    short: "Настройки",
+    label: "Ещё",
+    short: "Ещё",
     icon: "⚙️",
     href: "/supplier/more",
     items: [

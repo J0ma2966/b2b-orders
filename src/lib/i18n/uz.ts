@@ -1943,7 +1943,6 @@ const uz: Record<string, string> = {
   "Убрано из корзины: {0}": "Savatdan olib tashlandi: {0}",
   "Выберите товары для оформления": "Rasmiylashtirish uchun mahsulotlarni tanlang",
   "Присвоится автоматически": "Avtomatik beriladi",
-  "До 8 фото. Подойдёт любое фото с телефона — оно само уменьшится до 100 КБ без потери чёткости": "8 tagacha foto. Telefondagi istalgan foto boʻladi — u tiniqligini yoʻqotmasdan oʻzi 100 KB gacha kichraytiriladi",
   "— обязательные поля": "— toʻldirilishi shart boʻlgan maydonlar",
   "обязательная продажа": "majburiy sotuv",
   "Получено меньше, чем нужно: не хватает {sum}": "Kerakligidan kam olindi: {sum} yetmayapti",
@@ -2528,11 +2527,16 @@ const uz: Record<string, string> = {
   "Новое фото": "Yangi rasm",
   "Изменить фото": "Rasmni oʻzgartirish",
   // Карточка товара: история цен, продаётся
-  "Продаётся": "Sotuvda",
   "Цена не менялась": "Narx oʻzgarmagan",
   "цену убрали": "narx olib tashlandi",
   "цена стала {new} (была {old})": "narx {new} boʻldi (avval {old})",
   "цена {new}": "narx {new}",
+  // Карточка товара: понятные слова
+  "Показывать магазинам": "Doʻkonlarga koʻrsatish",
+  "Можно заказать": "Buyurtma qilish mumkin",
+  "Пусто — сколько угодно": "Boʻsh — istalgancha",
+  "Испортилось, потерялось или пересчитал": "Buzildi, yoʻqoldi yoki qayta sanaldi",
+  "До 8 фото. Подойдёт любое фото с телефона — оно само сожмётся": "8 tagacha foto. Telefondagi istalgan foto boʻladi — u oʻzi siqiladi",
 };
 
 export default uz;

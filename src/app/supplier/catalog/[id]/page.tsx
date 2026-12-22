@@ -85,7 +85,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           </div>
           {units.length > 0 && (
             <details className="group mt-4 border-t border-gray-100 pt-3">
-              <summary className={summaryButton}>{t("Списание или корректировка")}</summary>
+              <summary className={summaryButton}>{t("Испортилось, потерялось или пересчитал")}</summary>
               <div className="mt-3">
                 <StockForm units={units.map((u) => ({ id: u.id, label: u.label }))} />
               </div>

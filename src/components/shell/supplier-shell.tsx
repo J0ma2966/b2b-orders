@@ -15,6 +15,7 @@ export function SupplierShell({ children }: { children: ReactNode }) {
     <AppShell
       title="Кабинет поставщика"
       brand={<SupplierBrand />}
+      hideLogout
       root="/supplier"
       nav={SUPPLIER_NAV}
       mobileNav={SUPPLIER_MOBILE_NAV}

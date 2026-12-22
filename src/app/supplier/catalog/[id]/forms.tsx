@@ -75,9 +75,9 @@ export function ProductCardForm({
   return (
     <ActionForm key={state.at ?? "card"} action={action} pending={pending} className="space-y-4" data-testid="product-card-form">
       <input type="hidden" name="productId" value={productId} />
-      <div className="grid gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
-          <h2 className="mb-3 font-semibold">{t("Описание и фото")}</h2>
+      <div>
+        <Card>
+          <h2 className="mb-3 font-semibold">{t("Товар")}</h2>
           <div className="space-y-4">
             {removing.filter((p) => photos.includes(p)).map((p) => <input key={p} type="hidden" name="removePhoto" value={p} />)}
             {replacing.filter((r) => photos.includes(r.old)).map((r) => <input key={r.old} type="hidden" name="replaceOf" value={r.old} />)}
@@ -109,23 +109,25 @@ export function ProductCardForm({
                   </div>
                 ) : undefined
               }
+              prices={
+                <div data-testid="product-prices">
+                  <div className="mb-2 text-[15px] font-semibold text-gray-800">{t("Цены и единицы")}</div>
+                <div className="space-y-3">
+                  {units.map((u) => (
+                    <UnitBlock key={u.id} unit={u} bases={units.some((x) => x.baseUnitId === u.id) ? null : bases.filter((b) => b.id !== u.id)} />
+                  ))}
+                  <details className="group">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center gap-1.5 rounded-xl bg-brand-50 px-4 text-[15px] font-semibold text-brand-800 ring-1 ring-brand-200 group-open:mb-2">
+                      {t("Добавить единицу продажи")}
+                    </summary>
+                    <div className="mt-2">
+                      <UnitRows initial={0} />
+                    </div>
+                  </details>
+                </div>
+                </div>
+              }
             />
-          </div>
-        </Card>
-        <Card className="xl:col-span-2">
-          <h2 className="mb-3 font-semibold">{t("Цены и единицы")}</h2>
-          <div className="space-y-3">
-            {units.map((u) => (
-              <UnitBlock key={u.id} unit={u} bases={units.some((x) => x.baseUnitId === u.id) ? null : bases.filter((b) => b.id !== u.id)} />
-            ))}
-            <details className="group">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center gap-1.5 rounded-xl bg-brand-50 px-4 text-[15px] font-semibold text-brand-800 ring-1 ring-brand-200 group-open:mb-2">
-                {t("Добавить единицу продажи")}
-              </summary>
-              <div className="mt-2">
-                <UnitRows initial={0} />
-              </div>
-            </details>
           </div>
         </Card>
       </div>
@@ -140,7 +142,8 @@ export function ProductCardForm({
   );
 }
 
-function UnitBlock({ unit: u, bases }: { unit: UnitView; bases: { id: string; label: string }[] | null }) {
+// single: у товара одна единица — отдельная галочка не нужна, хватает «Показывать магазинам»
+function UnitBlock({ unit: u, bases, single }: { unit: UnitView; bases: { id: string; label: string }[] | null; single?: boolean }) {
   const t = useT();
   const [base, setBase] = useState(u.baseUnitId ?? "");
   return (
@@ -148,16 +151,20 @@ function UnitBlock({ unit: u, bases }: { unit: UnitView; bases: { id: string; la
       <input type="hidden" name="existingId" value={u.id} />
       <div className="flex items-center justify-between gap-2">
         <b className="text-sm">{t(u.label)}</b>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-gray-50 px-3 text-[15px] font-medium text-gray-800 ring-1 ring-gray-300">
-          <input type="checkbox" className="size-5 accent-brand-600" name={`active_${u.id}`} defaultChecked={u.isActive} /> {t("Продаётся")}
-        </label>
+        {single && u.isActive ? (
+          <input type="hidden" name={`active_${u.id}`} value="on" />
+        ) : (
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-gray-50 px-3 text-[15px] font-medium text-gray-800 ring-1 ring-gray-300">
+            <input type="checkbox" className="size-5 accent-brand-600" name={`active_${u.id}`} defaultChecked={u.isActive} /> {t("Можно заказать")}
+          </label>
+        )}
       </div>
       <div className="mt-2 grid grid-cols-2 items-start gap-2">
         <Field label="Цена, сум">
           <Input name="existingPrice" inputMode="decimal" defaultValue={u.price} placeholder={t("без цены")} />
         </Field>
-        <Field label="Минимум в заказе">
-          <Input name="existingMin" inputMode="decimal" defaultValue={u.minQty} placeholder="0" />
+        <Field label="Минимум в заказе" hint="Пусто — сколько угодно">
+          <Input name="existingMin" inputMode="decimal" defaultValue={u.minQty === "0" ? "" : u.minQty} />
         </Field>
       </div>
       {/* Л4: «1 коробка = 24 шт.» — остаток один, в базовой единице */}

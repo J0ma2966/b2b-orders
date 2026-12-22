@@ -37,7 +37,7 @@ export default async function SupplierMorePage() {
   const mode = SALES_MODES.find((m) => m.value === ctx.supplier.salesMode);
   return (
     <>
-      <PageHeader title="Настройки" />
+      <PageHeader title="Ещё" />
       <div className="stagger space-y-4">
         <Card className="flex items-center gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-600 text-on-brand" aria-hidden><Icon emoji="🏢" className="size-5" /></span>
@@ -102,7 +102,6 @@ export default async function SupplierMorePage() {
           <h2 className="mb-1.5 px-1 text-xs font-medium tracking-wide text-gray-500 uppercase">{t("Мой профиль")}</h2>
           <Card className="divide-y divide-gray-100 overflow-hidden p-0!">
             <Link href="/account" className={row}><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600" aria-hidden><Icon emoji="👤" className="size-[18px]" /></span><span className="flex-1">{t("Профиль, пароль, уведомления")}</span><span className="text-gray-400" aria-hidden>›</span></Link>
-            <Link href="/notifications" className={row}><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600" aria-hidden><Icon emoji="🔔" className="size-[18px]" /></span><span className="flex-1">{t("Уведомления")}</span><span className="text-gray-400" aria-hidden>›</span></Link>
             <Link href="/privacy" className={row}><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600" aria-hidden><Icon emoji="🔒" className="size-[18px]" /></span><span className="flex-1">{t("Политика конфиденциальности")}</span><span className="text-gray-400" aria-hidden>›</span></Link>
             <form action={logoutAction}>
               <button className={`${row} w-full text-left text-red-600`}><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600" aria-hidden><Icon emoji="⏻" className="size-[18px]" /></span><span className="flex-1">{t("Выйти")}</span></button>

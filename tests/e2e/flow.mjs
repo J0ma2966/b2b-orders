@@ -233,7 +233,7 @@ const productUrl = sup.url().split("?")[0];
 log("товар создан:", productUrl);
 
 // списание больше остатка → ошибка (редкие складские операции свёрнуты)
-await sup.getByText("Списание или корректировка").click();
+await sup.getByText("Испортилось, потерялось или пересчитал").click();
 await sup.getByLabel("Операция").selectOption("WRITE_OFF");
 await sup.locator("[name=qty]").fill("200");
 await sup.locator("[name=reason]").fill("Бой");
