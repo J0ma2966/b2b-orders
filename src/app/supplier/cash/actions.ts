@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { revalidatePath } from "next/cache";
 import { requireActiveSupplier } from "@/lib/auth/current";
@@ -9,6 +10,7 @@ import { formatMoney } from "@/lib/format";
 import { formValues, success, type FormState } from "@/lib/forms";
 
 export async function acceptHandoverAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const courierId = String(formData.get("courierId") ?? "");
   const amount = parseAmount(String(formData.get("amount") ?? ""));

@@ -1,4 +1,5 @@
 import { Card, PageHeader } from "@/components/ui";
+import { ExportBar } from "@/components/ui/export-link";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { buildReport } from "@/lib/reports";
 import { droppedShops } from "@/lib/dealer-core";
@@ -19,7 +20,7 @@ export default async function SupplierShopsReportPage({ searchParams }: PageProp
   const dropped = droppedShops(before.sales.byShop.map((s) => ({ name: s.key, before: s.amount, now: nowBy.get(s.key) ?? 0 })));
   return (
     <>
-      <PageHeader title="Отчёт по магазинам" subtitle={`${from} — ${to}`} />
+      <PageHeader title="Кто сколько купил" subtitle={`${from} — ${to}`} />
       <SimplePeriod t={t} base="/supplier/reports/shops" period={period} from={from} to={to} />
       <div className="space-y-4">
         {dropped.length > 0 && (
@@ -41,6 +42,7 @@ export default async function SupplierShopsReportPage({ searchParams }: PageProp
         )}
         <AmountList t={t} rows={now.sales.byShop} qty={(r) => t("заказов {n}", { n: r.count ?? 0 })} testId="shops-report" />
       </div>
+      <ExportBar href={`/api/export/supplier/shops-report?period=custom&from=${from}&to=${to}`} />
     </>
   );
 }

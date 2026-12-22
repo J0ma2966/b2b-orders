@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/ui";
+import { ExportBar } from "@/components/ui/export-link";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { buildReport } from "@/lib/reports";
 import { getT } from "@/lib/i18n/server";
@@ -12,9 +13,10 @@ export default async function SupplierProductsReportPage({ searchParams }: PageP
   const report = await buildReport({ ...range, supplierId: ctx.supplier.id });
   return (
     <>
-      <PageHeader title="Отчёт по товарам" subtitle={`${from} — ${to}`} />
+      <PageHeader title="Что лучше продаётся" subtitle={`${from} — ${to}`} />
       <SimplePeriod t={t} base="/supplier/reports/products" period={period} from={from} to={to} />
       <AmountList t={t} rows={report.sales.byProduct} qty={(r) => t("продано: {n}", { n: r.qty ?? 0 })} testId="products-report" />
+      <ExportBar href={`/api/export/supplier/products-report?period=custom&from=${from}&to=${to}`} />
     </>
   );
 }

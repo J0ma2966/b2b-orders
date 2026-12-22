@@ -5,7 +5,8 @@ import { cn, EmptyState, PageHeader, actionLink } from "@/components/ui";
 import { BULK_FORM, BulkBar } from "@/components/orders/bulk-bar";
 import { paymentDue, supplierDebtStates } from "@/lib/accounts";
 import { DebtFlag } from "@/components/supplier/debt";
-import { PAGE_SIZE, Pagination, pageFrom } from "@/components/ui/pagination";
+import { LoadMore } from "@/components/ui/load-more";
+import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 import { OrdersList } from "@/components/orders/order-view";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
@@ -19,7 +20,8 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
   const ctx = await requireActiveSupplier();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const page = pageFrom(sp);
+  // По 15 заказов, дальше «Показать ещё»
+  const shown = shownFrom(sp, SUPPLIER_STEP);
   // Сколько заказов в каждой кнопке. Без выбора открываем первую непустую: проблемы, новые, сборка…
   const grouped = await db.order.groupBy({ by: ["status"], where: { supplierId: ctx.supplier.id, status: { not: "DRAFT" } }, _count: true });
   const byStatus = new Map(grouped.map((g) => [g.status, g._count]));
@@ -44,8 +46,7 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
       where,
       include: { shop: true, courier: true, items: { where: { kind: "FORCED" }, select: { kind: true } } },
       orderBy: transit ? [{ courierId: "asc" }, { placedAt: "desc" }] : { placedAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      take: shown,
     }),
     db.supplierMember.findMany({ where: { supplierId: ctx.supplier.id, ...delivererWhere }, include: { user: true } }),
   ]);
@@ -153,7 +154,7 @@ export default async function SupplierOrdersPage({ searchParams }: PageProps<"/s
           </div>
         </>
       )}
-      <Pagination page={page} total={total} basePath="/supplier/orders" params={{ q, status }} />
+      <LoadMore shown={rows.length} total={total} basePath="/supplier/orders" params={{ q, status: focused ? status : undefined }} step={SUPPLIER_STEP} />
     </>
   );
 }

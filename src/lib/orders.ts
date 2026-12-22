@@ -1,4 +1,5 @@
 import "server-only";
+import { shopDealerMarkups, shopUnitPrice } from "@/lib/dealer-price";
 import { Prisma } from "@/generated/prisma/client";
 import type { CancelSide, Order, OrderStatus, PaymentMethod } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -140,6 +141,8 @@ export async function addToCart(shop: { id: string; territoryId: string; isBlock
   if (!unit) throw new OrderError("Товар недоступен для заказа");
   if (!validQty(unit.kind, qty)) throw new OrderError("Неверное количество");
   const actor = await currentActor();
+  // В районе дилера — цена дилера
+  const price = shopUnitPrice(unit.price!, (await shopDealerMarkups(shop.id, [supplierId])).get(supplierId));
   // Позиция меняется под блокировкой корзины: параллельное оформление иначе зарезервирует
   // старое количество, а позиция появится или изменится уже в оформленном заказе
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -158,7 +161,7 @@ export async function addToCart(shop: { id: string; territoryId: string; isBlock
         throw new OrderError(available > 0 ? `Доступно только ${formatQty(available)} ${unitName(unit)}` : "Товара нет в наличии");
       }
       if (existing) {
-        await tx.orderItem.update({ where: { id: existing.id }, data: { qty: newQty, price: unit.price! } });
+        await tx.orderItem.update({ where: { id: existing.id }, data: { qty: newQty, price } });
       } else {
         await tx.orderItem.create({
           data: {
@@ -166,7 +169,7 @@ export async function addToCart(shop: { id: string; territoryId: string; isBlock
             productUnitId: unit.id,
             productName: unit.product.name,
             unitLabel: unitName(unit),
-            price: unit.price!,
+            price,
             qty: newQty,
             addedByUserId: actor.userId,
           },
@@ -307,6 +310,7 @@ async function refreshCart(tx: Tx, orderId: string) {
   const items = await tx.orderItem.findMany({ where: { orderId }, include: { productUnit: { include: { product: true, baseUnit: true } } }, orderBy: { createdAt: "asc" } });
   const order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
   const changes: string[] = [];
+  const markup = (await shopDealerMarkups(order.shopId, [order.supplierId], tx)).get(order.supplierId);
   // Л4: штуки и коробки одного товара берутся из общего остатка — учитываем уже занятое корзиной
   const used = new Map<string, number>();
   for (const item of items) {
@@ -318,9 +322,10 @@ async function refreshCart(tx: Tx, orderId: string) {
       continue;
     }
     const data: Prisma.OrderItemUpdateInput = {};
-    if (!u.price.equals(item.price)) {
-      data.price = u.price;
-      changes.push(`Цена ${name} изменилась: ${formatMoney(item.price)} → ${formatMoney(u.price)}`);
+    const price = shopUnitPrice(u.price, markup);
+    if (!price.equals(item.price)) {
+      data.price = price;
+      changes.push(`Цена ${name} изменилась: ${formatMoney(item.price)} → ${formatMoney(price)}`);
     }
     if (item.productName !== u.product.name || item.unitLabel !== unitName(u)) {
       data.productName = u.product.name;
@@ -671,12 +676,13 @@ export async function addForcedItem(supplierId: string, orderId: string, unitId:
       if (order.supplierId !== supplierId) throw new OrderError("Заказ не найден");
       if (!canEditForced(order.status)) throw new OrderError("Позиции можно добавлять до передачи заказа доставщику");
       if (order.forcedRequestedAt) throw new OrderError("Запрос уже у магазина. Дождитесь ответа или отзовите запрос, чтобы изменить позиции");
+      const price = shopUnitPrice(unit.price!, (await shopDealerMarkups(order.shopId, [supplierId], tx)).get(supplierId));
       await applyStock(tx, { unitId: unit.id, type: "RESERVE", qty, reason: "Обязательная продажа", relatedEntity: "Order", relatedId: order.id }, actor);
       const item = await tx.orderItem.create({
-        data: { orderId: order.id, productUnitId: unit.id, kind: "FORCED", productName: unit.product.name, unitLabel: unitName(unit), price: unit.price!, qty, addedByUserId: actor.userId },
+        data: { orderId: order.id, productUnitId: unit.id, kind: "FORCED", productName: unit.product.name, unitLabel: unitName(unit), price, qty, addedByUserId: actor.userId },
       });
       await recalcTotal(tx, order.id);
-      await addEvent(tx, order.id, { type: "item.forced_added", actorRole, data: { itemId: item.id, name: item.productName, unit: item.unitLabel, qty, price: num(unit.price) } }, actor);
+      await addEvent(tx, order.id, { type: "item.forced_added", actorRole, data: { itemId: item.id, name: item.productName, unit: item.unitLabel, qty, price: num(price) } }, actor);
       // Магазину пока ничего не уходит: поставщик собирает позиции и отправляет их одним запросом
     });
   } catch (e) {

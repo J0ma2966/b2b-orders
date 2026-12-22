@@ -17,7 +17,7 @@ export default async function DealersPage() {
   const total = (f: (d: DealerRow) => number) => dealers.reduce((s, d) => s + f(d), 0);
   return (
     <>
-      <PageHeader title="Дилеры" subtitle="Пилот: дилер развозит по своим районам и продаёт со своей наценкой" />
+      <PageHeader title="Дилеры" subtitle="Дилер развозит по своим районам. Магазины в его районах видят и заказывают по цене дилера: цена завода + наценка дилера" />
       <Card className="mb-4">
         <h2 className="font-semibold">{t("Чей долг магазина?")}</h2>
         <p className="mb-3 text-sm text-gray-500">

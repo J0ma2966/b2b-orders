@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { FilterBar } from "@/components/ui/filter-bar";
-import { PAGE_SIZE, Pagination, pageFrom } from "@/components/ui/pagination";
+import { LoadMore } from "@/components/ui/load-more";
+import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { unitName } from "@/lib/catalog";
@@ -19,7 +20,8 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
   const filter = typeof sp.status === "string" ? sp.status : "";
   // С плиток: «Остатки» (all — все товары, сначала закончившиеся и заканчивающиеся), «Заканчиваются» (low)
   const stock = sp.stock === "low" || sp.stock === "empty" || sp.stock === "all" ? sp.stock : "";
-  const page = pageFrom(sp);
+  // Список — по 15 товаров, дальше «Показать ещё» (?n=30, 45…)
+  const shown = shownFrom(sp, SUPPLIER_STEP);
   // Остатки всех товаров: сумма склада, «заканчиваются» и «закончились» (без пагинации, одним запросом)
   const allUnits = await db.productUnit.findMany({
     where: { product: { supplierId: ctx.supplier.id, archivedAt: null } },
@@ -58,7 +60,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
           .sort((a, b) => STATE_ORDER[stocks.get(a.id)?.state ?? "ok"] - STATE_ORDER[stocks.get(b.id)?.state ?? "ok"] || a.name.localeCompare(b.name, "ru"))
           .map((p) => p.id)
       : null;
-  const pageIds = stockOrder ? stockOrder.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : null;
+  const pageIds = stockOrder ? stockOrder.slice(0, shown) : null;
   const categories = await db.category.findMany({ where: { supplierId: ctx.supplier.id }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
   const where: Prisma.ProductWhereInput = {
     supplierId: ctx.supplier.id,
@@ -80,8 +82,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
       where,
       include: { units: { orderBy: { sortOrder: "asc" } }, category: true },
       orderBy: { name: "asc" },
-      skip: pageIds ? 0 : (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      take: shown,
     }),
   ]);
   const products = pageIds ? pageIds.map((id) => found.find((p) => p.id === id)).filter((p) => !!p) : found;
@@ -177,7 +178,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
           </ul>
         </Card>
       )}
-      <Pagination page={page} total={total} basePath="/supplier/catalog" params={{ q, status: filter, stock }} />
+      <LoadMore shown={products.length} total={total} basePath="/supplier/catalog" params={{ q, status: filter, stock }} step={SUPPLIER_STEP} />
     </>
   );
 }

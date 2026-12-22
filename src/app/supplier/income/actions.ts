@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -11,6 +12,7 @@ import { success, type FormState } from "@/lib/forms";
 
 // «Приход» одним списком: в каждой строке коробки и/или штуки, одна кнопка сохраняет все строки сразу
 export async function saveIncomeAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 200) || null;
   const ids = [...new Set(formData.getAll("unitId").map(String))];

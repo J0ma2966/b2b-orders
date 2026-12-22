@@ -77,10 +77,9 @@ await phone.getByTestId("sales-mode").scrollIntoViewIfNeeded();
 await shot(phone, "02-telefon-kak-vy-prodaete");
 
 await go(phone, "/supplier/orders");
-const where = phone.getByTestId("where-am-i");
-assert.equal(await where.getAttribute("data-group"), "orders");
-const chips = await phone.getByTestId("group-sections").locator("a").allInnerTexts();
-assert.ok(!chips.some((c) => c.includes(L("Мои доставки", "Mening yetkazib"))), "«Мои доставки» скрыты для «Через доставщиков»");
+// Главный раздел нижнего меню: без «Назад», кнопка «Заказы» внизу подсвечена
+assert.equal(await phone.getByTestId("where-am-i").count(), 0, "в «Заказах» нет «Назад»");
+assert.equal(await phone.locator('nav a.tab-item[aria-current="page"]').count(), 1, "кнопка раздела подсвечена");
 await shot(phone, "03-telefon-zakazy");
 
 await go(phone, `/supplier/orders/${orderId}`);
@@ -89,7 +88,7 @@ await shot(phone, "04-telefon-zakaz");
 await phone.getByTestId("back-button").click();
 await phone.waitForURL((u) => u.pathname === "/supplier/orders");
 
-await go(phone, "/supplier/stock");
+await go(phone, "/supplier/income");
 assert.equal(await phone.getByTestId("where-am-i").getAttribute("data-group"), "stock");
 await shot(phone, "05-telefon-sklad");
 

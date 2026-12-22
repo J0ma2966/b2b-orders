@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { revalidatePath } from "next/cache";
 import { requireActiveSupplier } from "@/lib/auth/current";
@@ -38,6 +39,7 @@ export async function setCreditAction(_prev: FormState, formData: FormData): Pro
 }
 
 export async function debtPaymentAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const shopId = String(formData.get("shopId") ?? "");
   if (!(await supplierServesShop(db, ctx.supplier.id, shopId))) return { error: "Магазин не найден" };

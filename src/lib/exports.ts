@@ -215,11 +215,13 @@ export function xlsxFileName(kind: string) {
   return `${kind}-${day}.xlsx`;
 }
 
-export function xlsxResponse(kind: string, sheets: Sheet[]) {
+// name — понятное имя по-русски/узбекски («Продажи_01.12–22.12.2026.xlsx»); латинское — запасное для старых программ
+export function xlsxResponse(kind: string, sheets: Sheet[], name?: string) {
+  const ascii = xlsxFileName(kind);
   return new Response(new Uint8Array(buildXlsx(sheets)), {
     headers: {
       "Content-Type": XLSX_MIME,
-      "Content-Disposition": `attachment; filename="${xlsxFileName(kind)}"`,
+      "Content-Disposition": `attachment; filename="${ascii}"${name ? `; filename*=UTF-8''${encodeURIComponent(name)}` : ""}`,
       "Cache-Control": "no-store",
     },
   });

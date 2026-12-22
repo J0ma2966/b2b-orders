@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -130,6 +131,7 @@ function readUnitRows(formData: FormData, skipBlank = false): { rows: UnitRow[];
 }
 
 export async function createProductAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const parsed = parseForm(productSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);
@@ -356,6 +358,7 @@ const stockSchema = z.object({
 });
 
 export async function stockOperationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const parsed = parseForm(stockSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);

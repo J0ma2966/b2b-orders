@@ -14,22 +14,37 @@ assert.ok(delivered > 0, "нужны доставленные заказы");
 const day = (d) => d.toISOString().slice(0, 10);
 const YEAR = `period=custom&from=${day(new Date(Date.now() - 365 * 864e5))}&to=${day(new Date())}`;
 const phone = await login(PHONE);
+const ru = (process.argv[2] ?? "ru") !== "uz";
+// «Скачать Excel» внизу отчёта: файл с понятным именем за тот же период
+async function excel(page, ruName, uzName) {
+  const href = await page.getByTestId("export-bar").locator("a").getAttribute("href");
+  const res = await page.request.get(new URL(href, page.url()).href);
+  assert.equal(res.status(), 200, "файл скачивается");
+  const star = /filename\*=UTF-8''([^;]+)/.exec(res.headers()["content-disposition"] ?? "");
+  const name = star ? decodeURIComponent(star[1]) : "";
+  assert.ok(name.startsWith(`${ru ? ruName : uzName}_`) && name.endsWith(".xlsx"), `имя файла: ${name}`);
+  log("Excel:", name);
+}
 await go(phone, `/supplier/reports?${YEAR}`);
 await phone.getByTestId("sales-chart").waitFor();
 assert.equal(await phone.getByTestId("report-tabs").count(), 0, "без вкладок");
 assert.equal(await phone.getByTestId("report-period").locator("a").count(), 3, "День / Неделя / Месяц");
 await shot(phone, "01-telefon-obzor", true);
+await excel(phone, "Продажи", "Sotuvlar");
 
 await go(phone, `/supplier/reports/shops?${YEAR}`);
 assert.ok((await phone.getByTestId("shops-report").locator("li").count()) > 0, "отчёт по магазинам");
 await shot(phone, "02a-telefon-magaziny", true);
+await excel(phone, "Покупки магазинов", "Doʻkonlar xaridi");
 await go(phone, `/supplier/reports/products?${YEAR}`);
 assert.ok((await phone.getByTestId("products-report").locator("li").count()) > 0, "отчёт по товарам");
 await shot(phone, "02b-telefon-tovary", true);
+await excel(phone, "Продажи товаров", "Mahsulotlar savdosi");
 
 await go(phone, `/supplier/reports/couriers?${YEAR}`);
 await phone.getByTestId("courier-cards").waitFor();
 await shot(phone, "02-telefon-dostavshiki", true);
+await excel(phone, "Доставщики", "Kuryerlar");
 await phone.getByTestId("courier-history").first().click();
 await phone.waitForURL(/courier=/);
 await phone.getByTestId("deliveries").waitFor();

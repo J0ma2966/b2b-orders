@@ -10,3 +10,21 @@ export async function ExportLink({ href }: { href: string }) {
     </a>
   );
 }
+
+// «Скачать Excel» внизу отчёта: большая кнопка на всю ширину; в файле — ровно то, что на экране
+export async function ExportBar({ href, testId = "export-bar" }: { href: string; testId?: string }) {
+  const t = await getT();
+  return (
+    <div className="mt-6 space-y-1.5" data-testid={testId}>
+      <a
+        href={href}
+        download
+        className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-[15px] font-semibold text-emerald-800 ring-1 ring-emerald-300 hover:bg-emerald-100"
+      >
+        <span aria-hidden>⤓</span>
+        {t("Скачать Excel")}
+      </a>
+      <p className="text-center text-sm text-gray-600">{t("В файле — то же, что на экране, за этот период")}</p>
+    </div>
+  );
+}

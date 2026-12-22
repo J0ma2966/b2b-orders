@@ -192,3 +192,23 @@ export async function soldPoints(f: { supplierId: string; from: Date; to: Date }
   });
   return rows.map((o) => ({ at: o.completedAt!, value: orderValue(n(o.total), n(o.correctionTotal)) }));
 }
+
+// Доставщики за период: сколько доставил (в т. ч. частично), не доставил, на какую сумму и сколько денег принял
+export function courierList(rows: DeliveryRow[]) {
+  const map = new Map<string, { id: string; name: string; delivered: number; partial: number; failed: number; sum: number; received: number; last: Date | null }>();
+  for (const r of rows) {
+    if (!r.courierId) continue;
+    const c = map.get(r.courierId) ?? { id: r.courierId, name: r.courier ?? "—", delivered: 0, partial: 0, failed: 0, sum: 0, received: 0, last: null };
+    if (r.status === "NOT_DELIVERED") c.failed++;
+    else {
+      c.delivered++;
+      if (r.status === "PARTIALLY_ACCEPTED") c.partial++;
+      c.sum += r.value;
+      c.received += r.received;
+    }
+    if (r.deliveredAt && (!c.last || r.deliveredAt > c.last)) c.last = r.deliveredAt;
+    map.set(r.courierId, c);
+  }
+  return [...map.values()].sort((a, b) => b.delivered - a.delivered);
+}
+

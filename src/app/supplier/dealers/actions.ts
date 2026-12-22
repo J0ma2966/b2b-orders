@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -25,6 +26,7 @@ export async function saveDebtOwnerAction(_prev: FormState, formData: FormData):
 }
 
 export async function addDealerAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const userId = String(formData.get("userId") ?? "");
   const markup = parseMarkup(String(formData.get("markup") ?? "0") || "0");

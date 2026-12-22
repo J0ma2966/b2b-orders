@@ -7,6 +7,7 @@ import { buildReport } from "@/lib/reports";
 import { ORDER_STATUS_LABEL, orderStatusFilter } from "@/lib/order-core";
 import { parsePeriod, periodRange } from "@/lib/report-core";
 import type { Sheet } from "@/lib/xlsx";
+import { REPORT_KINDS, supplierReportSheets } from "@/lib/report-export";
 
 // П7: выгрузка сайта в Excel — /api/export/{supplier|shop|admin}/{orders|debts|report|catalog}?…
 // Параметры те же, что у страниц списков и отчётов. Права — по текущему входу.
@@ -21,6 +22,7 @@ export async function siteExportSheets(scope: string, kind: string, sp: URLSearc
   const q = { status, period: str("period"), from: str("from"), to: str("to") };
   if (scope === "supplier") {
     const ctx = await requireActiveSupplier();
+    if ((REPORT_KINDS as readonly string[]).includes(kind)) return supplierReportSheets(ctx.supplier.id, kind, sp, t);
     return supplierExportSheets(ctx.supplier.id, kind, q, t);
   }
   if (scope === "shop") {

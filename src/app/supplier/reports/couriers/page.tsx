@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/ui";
+import { ExportBar } from "@/components/ui/export-link";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { supplierDeliveries } from "@/lib/reports";
 import { getT } from "@/lib/i18n/server";
@@ -18,7 +19,7 @@ export default async function SupplierCouriersReportPage({ searchParams }: PageP
   const all = await supplierDeliveries({ supplierId: ctx.supplier.id, from: range.from, to: range.to });
   return (
     <>
-      <PageHeader title="Отчёт по доставщикам" subtitle={allTime ? t("За всё время") : `${from} — ${to}`} />
+      <PageHeader title="Кто сколько доставил" subtitle={allTime ? t("За всё время") : `${from} — ${to}`} />
       <SimplePeriod t={t} base={base} period={period} from={from} to={to} keep={courierId ? { courier: courierId } : {}} />
       {courierId ? (
         <Deliveries
@@ -32,6 +33,7 @@ export default async function SupplierCouriersReportPage({ searchParams }: PageP
       ) : (
         <Couriers t={t} rows={all} href={href} />
       )}
+      <ExportBar href={`/api/export/supplier/couriers?${new URLSearchParams({ period: "custom", from, to, ...(courierId && { courier: courierId }), ...(allTime && { all: "1" }) })}`} />
     </>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/components/ui";
 import { Icon } from "@/components/ui/icon";
 import { useT } from "@/lib/i18n/client";
-import { supplierWhere, type NavGroup } from "@/app/supplier/nav";
+import { supplierTabs, supplierWhere, type NavGroup } from "@/app/supplier/nav";
 import type { NavBadges } from "./nav-links";
 import { GROUP_TONE } from "./group-tone";
 import { useCrumbName } from "./crumb-name";
@@ -115,9 +115,18 @@ export function GroupBarNav({ groups, badges }: { groups: NavGroup[]; badges?: N
 export function WhereAmI({ groups }: { groups: NavGroup[]; badges?: NavBadges }) {
   const pathname = usePathname() ?? "";
   const t = useT();
+  // «Показать ещё» (n) и поиск (q) не делают страницу внутренней
+  const params = new URLSearchParams(useSearchParams()?.toString() ?? "");
+  params.delete("n");
+  params.delete("q");
+  const query = params.toString();
   const where = supplierWhere(pathname);
   const named = useCrumbName(pathname);
   if (!where || !where.back || !groups.length) return null;
+  // 5 главных разделов нижнего меню — основные страницы: без «Назад», название один раз (заголовок страницы),
+  // текущая кнопка подсвечена внизу. С плитки (?status=…) — «Назад» на месте: это уже узкий экран раздела.
+  const path = pathname.replace(/\/+$/, "");
+  if (!query && supplierTabs(groups).some((tab) => tab.href === path)) return null;
   const tone = GROUP_TONE[where.group.key];
   const n = where.crumbs.length;
   // На телефоне — один пункт: группа, а на вложенной странице — раздел, из которого пришли

@@ -1,4 +1,4 @@
-import { ExportLink } from "@/components/ui/export-link";
+import { ExportBar } from "@/components/ui/export-link";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/ui";
@@ -16,9 +16,10 @@ export default async function SupplierSalesReportPage({ searchParams }: PageProp
   const [report, points] = await Promise.all([buildReport({ ...range, supplierId: ctx.supplier.id }), soldPoints({ supplierId: ctx.supplier.id, ...range })]);
   return (
     <>
-      <PageHeader title="Продажи" subtitle={`${from} — ${to}`} actions={<ExportLink href={`/api/export/supplier/report?period=custom&from=${from}&to=${to}`} />} />
+      <PageHeader title="Продажи за период" subtitle={`${from} — ${to}`} />
       <SimplePeriod t={t} base="/supplier/reports" period={period} from={from} to={to} />
       <Overview t={t} report={report} points={salesSeries(points, range.from, range.to).points} />
+      <ExportBar href={`/api/export/supplier/sales?period=custom&from=${from}&to=${to}`} />
       {/* Остальные отчёты — по одному нажатию, каждый отдельным экраном */}
       <h2 className="mt-6 mb-2 px-1 text-base font-semibold">{t("Другие отчёты")}</h2>
       <div className="grid gap-2 sm:grid-cols-3" data-testid="other-reports">
@@ -34,7 +35,7 @@ export default async function SupplierSalesReportPage({ searchParams }: PageProp
 }
 
 const OTHER = [
-  { href: "/supplier/reports/couriers", label: "По доставщикам" },
-  { href: "/supplier/reports/shops", label: "По магазинам" },
-  { href: "/supplier/reports/products", label: "По товарам" },
+  { href: "/supplier/reports/couriers", label: "Кто сколько доставил" },
+  { href: "/supplier/reports/shops", label: "Кто сколько купил" },
+  { href: "/supplier/reports/products", label: "Что лучше продаётся" },
 ];

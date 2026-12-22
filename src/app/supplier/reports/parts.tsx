@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Badge, Card, EmptyState, cn, actionLink, summaryButton } from "@/components/ui";
 import { SalesChart } from "@/components/reports/sales-chart";
 import { PERIOD_LABEL, parsePeriod, periodRange, salesSeries, toLocalDateInput, type Period } from "@/lib/report-core";
-import type { buildReport, DeliveryRow } from "@/lib/reports";
+import { courierList, type buildReport, type DeliveryRow } from "@/lib/reports";
 import { ORDER_STATUS_COLOR, ORDER_STATUS_LABEL } from "@/lib/order-core";
 import type { T } from "@/lib/i18n/core";
 
@@ -142,24 +142,6 @@ export function Top({ t, title, rows, more }: { t: T; title: string; rows: { key
       )}
     </Card>
   );
-}
-
-function courierList(rows: DeliveryRow[]) {
-  const map = new Map<string, { id: string; name: string; delivered: number; partial: number; failed: number; sum: number; received: number; last: Date | null }>();
-  for (const r of rows) {
-    if (!r.courierId) continue;
-    const c = map.get(r.courierId) ?? { id: r.courierId, name: r.courier ?? "—", delivered: 0, partial: 0, failed: 0, sum: 0, received: 0, last: null };
-    if (r.status === "NOT_DELIVERED") c.failed++;
-    else {
-      c.delivered++;
-      if (r.status === "PARTIALLY_ACCEPTED") c.partial++;
-      c.sum += r.value;
-      c.received += r.received;
-    }
-    if (r.deliveredAt && (!c.last || r.deliveredAt > c.last)) c.last = r.deliveredAt;
-    map.set(r.courierId, c);
-  }
-  return [...map.values()].sort((a, b) => b.delivered - a.delivered);
 }
 
 export function Deliveries({ t, rows, couriers, courierId, allTime, href }: { t: T; rows: DeliveryRow[]; couriers: DeliveryRow[]; courierId: string; allTime: boolean; href: Href }) {

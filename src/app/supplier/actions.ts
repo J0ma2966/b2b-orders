@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { ALL_TILES } from "./tiles";
 import { redirect } from "next/navigation";
@@ -244,6 +245,7 @@ const memberSchema = z.object({
 });
 
 export async function addMemberAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
   const parsed = parseForm(memberSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);

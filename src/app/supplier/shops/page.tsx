@@ -1,4 +1,6 @@
 import { ExportLink } from "@/components/ui/export-link";
+import { LoadMore } from "@/components/ui/load-more";
+import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { Card, cn, EmptyState, PageHeader } from "@/components/ui";
@@ -48,6 +50,9 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
     })
     .filter(({ shop }) => (filter !== "new" || shop.status === "NEW") && (filter !== "credit" || !!shop.accounts[0]?.creditAllowed) && (filter !== "blocked" || shop.isBlocked))
     .sort((a, b) => DEBT_TONE_ORDER[a.state.tone] - DEBT_TONE_ORDER[b.state.tone] || Math.abs(b.state.balance) - Math.abs(a.state.balance));
+  // По 15 магазинов, дальше «Показать ещё» (сначала самые важные — с просрочкой и долгом)
+  const shown = shownFrom(sp, SUPPLIER_STEP);
+  const visible = rows.slice(0, shown);
   const link = (status: string) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
@@ -124,7 +129,7 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
         ) : (
           <Card className="overflow-hidden p-0!">
             <ul className="divide-y divide-gray-100">
-              {rows.map(({ shop: s, state }) => (
+              {visible.map(({ shop: s, state }) => (
                 <li key={s.id}>
                   <Link href={`/supplier/shops/${s.id}`} className="relative flex items-center gap-3 px-4 py-3 hover:bg-brand-50/40" data-tone={state.tone} data-testid="shop-row">
                     {state.tone !== "none" && <span className={cn("absolute inset-y-3.5 left-0 w-[3px] rounded-r", TONE[state.tone].bar)} aria-hidden />}
@@ -148,6 +153,7 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
             </ul>
           </Card>
         )}
+        <LoadMore shown={visible.length} total={rows.length} basePath="/supplier/shops" params={{ q, status: filter || undefined }} step={SUPPLIER_STEP} />
       </div>
     </>
   );

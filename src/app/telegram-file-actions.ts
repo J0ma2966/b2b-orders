@@ -2,8 +2,9 @@
 
 import { requireAuth } from "@/lib/auth/current";
 import { getT } from "@/lib/i18n/server";
-import { XLSX_MIME, xlsxFileName } from "@/lib/exports";
+import { XLSX_MIME } from "@/lib/exports";
 import { siteExportSheets } from "@/lib/site-export";
+import { exportFileName } from "@/lib/report-export";
 import { buildXlsx } from "@/lib/xlsx";
 import { appBotConfigured, appBotUrl, sendAppBotDocument } from "@/lib/telegram-app-bot";
 import { verifyInitData } from "@/lib/telegram-initdata";
@@ -58,7 +59,7 @@ export async function sendExportToTelegram(href: string, initData?: string): Pro
   if (!parts) return { ok: false, error: t("Этот файл нельзя отправить в чат.") };
   const sheets = await siteExportSheets(parts.scope, parts.kind, parts.params);
   if (!sheets) return { ok: false, error: t("Этот файл нельзя отправить в чат.") };
-  return deliver({ name: xlsxFileName(parts.kind), bytes: buildXlsx(sheets), type: XLSX_MIME }, initData, "OptoLink");
+  return deliver({ name: exportFileName(parts.kind, parts.params, t), bytes: buildXlsx(sheets), type: XLSX_MIME }, initData, "OptoLink");
 }
 
 // Документ для печати (чек, накладная, лист сборки): страница целиком одним HTML-файлом —

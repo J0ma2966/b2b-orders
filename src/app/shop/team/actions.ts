@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -19,6 +20,7 @@ const staffSchema = z.object({
 });
 
 export async function addShopStaffAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireShopOwner();
   const parsed = parseForm(staffSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);

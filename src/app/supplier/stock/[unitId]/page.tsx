@@ -9,9 +9,11 @@ import { MOVEMENT_LABEL } from "@/lib/stock-core";
 import { getT } from "@/lib/i18n/server";
 import { ThresholdForm } from "./threshold-form";
 import { StockTiles } from "@/components/supplier/stock-tiles";
+import { LoadMore } from "@/components/ui/load-more";
+import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 
 // Журнал складских операций по единице товара (ТЗ п. 20)
-export default async function StockJournalPage({ params }: PageProps<"/supplier/stock/[unitId]">) {
+export default async function StockJournalPage({ params, searchParams }: PageProps<"/supplier/stock/[unitId]">) {
   const t = await getT();
   const ctx = await requireActiveSupplier();
   const { unitId } = await params;
@@ -31,7 +33,12 @@ export default async function StockJournalPage({ params }: PageProps<"/supplier/
       </>
     );
   }
-  const moves = await db.stockMovement.findMany({ where: { productUnitId: unitId }, orderBy: { createdAt: "desc" }, take: 200 });
+  // По 15 операций, дальше «Показать ещё»
+  const shown = shownFrom(await searchParams, SUPPLIER_STEP);
+  const [moves, total] = await Promise.all([
+    db.stockMovement.findMany({ where: { productUnitId: unitId }, orderBy: { createdAt: "desc" }, take: shown }),
+    db.stockMovement.count({ where: { productUnitId: unitId } }),
+  ]);
   const userIds = [...new Set(moves.flatMap((m) => [m.userId, m.onBehalfOfUserId]).filter((x): x is string => !!x))];
   const users = new Map((await db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
   const signed = (v: { toString(): string }) => {
@@ -88,6 +95,7 @@ export default async function StockJournalPage({ params }: PageProps<"/supplier/
           </tbody>
         </table>
       </Card>
+      <LoadMore shown={moves.length} total={total} basePath={`/supplier/stock/${unit.id}`} params={{}} step={SUPPLIER_STEP} />
     </>
   );
 }

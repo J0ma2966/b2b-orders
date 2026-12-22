@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { availableSuppliersForShop } from "@/lib/territory";
 import type { Prisma } from "@/generated/prisma/client";
+import { applyDealerPrices, shopDealerMarkups } from "@/lib/dealer-price";
 
 // Поставщик, доступный магазину (территория, активен, не скрыт), или null (ТЗ п. 61).
 export async function supplierForShop(shopTerritoryId: string, supplierId: string) {
@@ -69,6 +70,8 @@ export async function shopCatalog(
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
   ]);
+  // В районе дилера магазин видит цену дилера
+  if (opts.shopId) applyDealerPrices(products, await shopDealerMarkups(opts.shopId, [supplierId]));
   return { total, products, categories };
 }
 
@@ -108,6 +111,7 @@ export async function shopFeed(
       select: { name: true },
     }),
   ]);
+  applyDealerPrices(products, await shopDealerMarkups(opts.shopId, ids));
   return { total, products, categories: [...new Set(categories.map((c) => c.name))] };
 }
 

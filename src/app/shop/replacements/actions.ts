@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -12,6 +13,7 @@ import { realFiles, saveImage, saveVideo, UploadError } from "@/lib/storage";
 import { formValues, type FormState } from "@/lib/forms";
 
 export async function createReplacementAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireShop();
   const values = formValues(formData);
   const orderId = String(formData.get("orderId") ?? "");
