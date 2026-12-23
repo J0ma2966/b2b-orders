@@ -238,7 +238,7 @@ export function ProductBuy({ supplierId, units, canOrder }: { supplierId: string
                 <span className={cn("block text-sm font-semibold", u.id === unit.id ? "text-white/80" : "text-gray-500")}>{u.label}</span>
                 <span className={cn("block font-display text-lg font-bold whitespace-nowrap tabular-nums", u.id === unit.id && "text-lime")}>{u.priceText}</span>
                 <span className={cn("block text-xs", u.avail > 0 ? (u.id === unit.id ? "text-white/60" : "text-gray-500") : "text-red-600")}>
-                  {u.avail > 0 ? t("в наличии {qty}", { qty: formatQty(u.avail) }) : t("нет в наличии")}
+                  {u.avail > 0 ? t("в наличии") : t("нет в наличии")}
                   {u.min > 0 && ` · ${t("от {qty}", { qty: formatQty(u.min) })}`}
                   {u.inCart > 0 && ` · ${t("в корзине {qty}", { qty: formatQty(u.inCart) })}`}
                 </span>
@@ -440,7 +440,7 @@ export function RepeatOrderForm({ orderId }: { orderId: string }) {
       <FormMessage state={state} />
       <input type="hidden" name="orderId" value={orderId} />
       {state.ok && state.values?.supplierId ? (
-        <Link href={`/shop/cart/${state.values.supplierId}`} className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-on-brand">{t("Перейти в корзину")}</Link>
+        <Link href={`/shop/cart/${state.values.supplierId}`} className="inline-flex min-h-11 items-center rounded-full border border-black/15 bg-accent px-5 text-sm font-semibold text-on-accent">{t("Перейти в корзину")}</Link>
       ) : (
         <SubmitButton variant="secondary" pendingText="Добавляю…">{t("Повторить заказ")}</SubmitButton>
       )}
@@ -520,10 +520,74 @@ export function CheckoutAllForm({ count, total, defaults, itemIds }: { count: nu
           <Input name="contactPhone" type="tel" inputMode="tel" defaultValue={v.contactPhone ?? defaults.contactPhone} />
         </Field>
       </div>
-      <Field label="Комментарий" name="comment" hint="Дата доставки у каждого поставщика — ближайшая доступная">
+      <Field label="Комментарий" name="comment" hint="Каждый поставщик привезёт в свой день — даты написаны выше у каждого">
         <Textarea name="comment" defaultValue={v.comment} />
       </Field>
       <SubmitButton pendingText="Оформляю…" className="w-full sm:w-auto" confirm="Оформить все заказы? Товар зарезервируется, поставщики получат заказы.">{t("Оформить все ({n}) на {sum}", { n: count, sum: total })}</SubmitButton>
     </ActionForm>
+  );
+}
+
+export type PickUnit = { id: string; short: string; label: string; priceText: string; avail: number; inCart: number; min: number };
+
+// Карточка товара в ленте и каталоге: одна кнопка «+». Если единиц несколько (шт. / коробка) —
+// сверху переключатель, «+» кладёт выбранную. Остаток поставщика магазину не показываем, только «нет в наличии».
+export function UnitPick({
+  supplierId,
+  name,
+  units,
+  canOrder,
+  prefer,
+  row,
+}: {
+  supplierId: string;
+  name: string;
+  units: PickUnit[];
+  canOrder: boolean;
+  prefer?: string;
+  row?: boolean;
+}) {
+  const t = useT();
+  const start =
+    units.find((u) => u.inCart > 0) ?? units.find((u) => u.id === prefer && u.avail > 0) ?? units.find((u) => u.avail > 0) ?? units[0];
+  const [id, setId] = useState(start?.id);
+  const u = units.find((x) => x.id === id) ?? start;
+  if (!u) return null;
+  const out = u.avail <= 0;
+  return (
+    <div className="space-y-2">
+      {units.length > 1 && (
+        <div role="radiogroup" aria-label={t("Единица продажи")} className="flex flex-wrap gap-1.5">
+          {units.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              role="radio"
+              aria-checked={x.id === u.id}
+              data-testid="unit-pick"
+              onClick={() => setId(x.id)}
+              className={cn(
+                "relative min-h-8 max-w-full rounded-full border px-3 py-1 text-[13px] leading-tight font-semibold",
+                x.id === u.id ? "border-night bg-night text-white" : "border-black/15 bg-page text-gray-700",
+              )}
+            >
+              <span className="line-clamp-1 text-left">{x.short}</span>
+              {x.inCart > 0 && <span className="absolute -top-1.5 -right-1.5 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{formatQty(x.inCart)}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+        <div className="min-w-0 leading-tight">
+          {(units.length === 1 || u.label !== u.short) && <div className="text-[13px] text-gray-500">{u.label}</div>}
+          <div className={cn("font-bold tabular-nums", row ? "font-display text-[17px]" : "text-[15px]")}>{u.priceText}</div>
+          {out && <div className="text-xs font-semibold text-red-700">{t("нет в наличии")}</div>}
+          {!out && u.min > 0 && <div data-testid="min-qty" className="text-xs font-semibold text-brand-700">{t("от {qty}", { qty: `${formatQty(u.min)} ${u.label}` })}</div>}
+        </div>
+        {canOrder && (!out || u.inCart > 0) && (
+          <CartStepper key={u.id} supplierId={supplierId} unitId={u.id} qty={u.inCart} max={u.avail} min={u.min} label={`${name}, ${u.label}`} unit={u.label} row={row} />
+        )}
+      </div>
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import { Badge, Card, DefinitionList } from "@/components/ui";
 import { formatQty } from "@/lib/catalog";
 import { getT } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/core";
-import { actorRoleText, CLOSED, ITEM_KIND_LABEL, PAYMENT_LABEL, lineTotal, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL, orderEventText } from "@/lib/order-core";
+import { actorRoleText, CLOSED, ITEM_KIND_LABEL, PAYMENT_LABEL, lineTotal, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL, orderEventText, shopActorText, shopEventText } from "@/lib/order-core";
 import type { OrderItemKind, OrderStatus } from "@/generated/prisma/enums";
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
@@ -184,7 +184,7 @@ type FinanceView = {
 };
 
 // Финансы заказа (ТЗ п. 76): первоначальная и итоговая сумма, оплата, долги.
-export async function OrderFinance({ o, currentBalance }: { o: FinanceView; currentBalance?: number }) {
+async function OrderFinanceRows({ o, currentBalance }: { o: FinanceView; currentBalance?: number }) {
   if (o.receivedAmount === null) return null;
   const t = await getT();
   const formatMoney = t.money;
@@ -203,10 +203,16 @@ export async function OrderFinance({ o, currentBalance }: { o: FinanceView; curr
     ...(currentBalance !== undefined ? [["Задолженность сейчас", balanceLabel(currentBalance, t)] as [string, ReactNode]] : []),
     ["Получение подтверждено", o.qrUsedAt ? t("по QR, {date}", { date: t.dateTime(o.qrUsedAt) }) : "—"],
   ];
+  return <DefinitionList items={rows} />;
+}
+
+export async function OrderFinance({ o, currentBalance }: { o: FinanceView; currentBalance?: number }) {
+  if (o.receivedAmount === null) return null;
+  const t = await getT();
   return (
     <Card>
       <h2 className="mb-2 font-semibold">{t("Финансы")}</h2>
-      <DefinitionList items={rows} />
+      <OrderFinanceRows o={o} currentBalance={currentBalance} />
     </Card>
   );
 }
@@ -215,4 +221,79 @@ export function balanceLabel(b: number, t: T) {
   if (b > 0) return t("долг {sum}", { sum: t.money(b) });
   if (b < 0) return t("переплата {sum}", { sum: t.money(-b) });
   return t("нет");
+}
+
+// История заказа для магазина: по дням, простыми словами, кто сделал — «Вы», «Поставщик», «Доставщик»
+export async function ShopOrderHistory({ events }: { events: EventView[] }) {
+  const t = await getT();
+  const time = (d: Date) => new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tashkent" }).format(d);
+  const days: { day: string; rows: EventView[] }[] = [];
+  for (const e of events) {
+    const day = t.day(e.createdAt);
+    if (days.at(-1)?.day !== day) days.push({ day, rows: [] });
+    days.at(-1)!.rows.push(e);
+  }
+  return (
+    <div className="space-y-4" data-testid="shop-history">
+      {days.map((g) => (
+        <div key={g.day}>
+          <div className="mb-1.5 text-sm font-bold text-gray-600">{g.day}</div>
+          <ol className="space-y-2">
+            {g.rows.map((e) => {
+              const who = shopActorText(e.actorRole);
+              return (
+                <li key={e.id} className="flex gap-3">
+                  <span className="w-11 shrink-0 pt-0.5 text-sm text-gray-500 tabular-nums">{time(e.createdAt)}</span>
+                  <span className="min-w-0">
+                    <span className="block leading-snug font-semibold">{t(shopEventText(e))}</span>
+                    {e.comment && <span className="block text-sm whitespace-pre-line text-gray-700">{t(e.comment)}</span>}
+                    {who && who !== "Вы" && <span className="block text-sm text-gray-500">{t(who)}{e.user && who !== "Платформа" ? `: ${t.person(e.user.fullName)}` : ""}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Деньги по заказу для магазина: три понятные строки, остальное — под «Подробнее»
+export async function ShopOrderMoney({ o, currentBalance }: { o: FinanceView; currentBalance?: number }) {
+  if (o.receivedAmount === null) return null;
+  const t = await getT();
+  const debt = Number(o.orderDebt ?? 0);
+  const paid = Number(o.paidToOrder ?? 0);
+  return (
+    <Card data-testid="shop-order-money">
+      <h2 className="mb-3 font-semibold">{t("Деньги по заказу")}</h2>
+      <dl className="space-y-2 text-[15px]">
+        <div className="flex justify-between gap-3">
+          <dt className="text-gray-600">{t("Сумма заказа")}</dt>
+          <dd className="font-semibold tabular-nums">{t.money(o.total)}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-gray-600">{o.receivedMethod ? t("Вы заплатили ({method})", { method: t(PAYMENT_LABEL[o.receivedMethod]).toLowerCase() }) : t("Вы заплатили")}</dt>
+          <dd className="font-semibold text-green-700 tabular-nums">{t.money(paid)}</dd>
+        </div>
+        <div className={debt > 0 ? "flex justify-between gap-3 rounded-xl bg-red-50 px-3 py-2 text-red-800" : "flex justify-between gap-3 rounded-xl bg-green-50 px-3 py-2 text-green-800"}>
+          <dt className="font-semibold">{debt > 0 ? t("Осталось оплатить") : t("Заказ оплачен")}</dt>
+          <dd className="font-bold tabular-nums">{debt > 0 ? t.money(debt) : "✓"}</dd>
+        </div>
+        {currentBalance !== undefined && currentBalance !== 0 && (
+          <div className="flex justify-between gap-3 text-sm">
+            <dt className="text-gray-600">{t("Всего у этого поставщика сейчас")}</dt>
+            <dd className="font-semibold tabular-nums">{balanceLabel(currentBalance, t)}</dd>
+          </div>
+        )}
+      </dl>
+      <details className="mt-3">
+        <summary className="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-black/15 bg-page px-4 text-sm font-semibold">{t("Подробнее")}</summary>
+        <div className="mt-3">
+          <OrderFinanceRows o={o} currentBalance={currentBalance} />
+        </div>
+      </details>
+    </Card>
+  );
 }
