@@ -55,6 +55,7 @@ model User {
   apiIdempotency    ApiIdempotency[]
   actingSessions    Session[]        @relation("SessionActingAs")
   supplierMembers   SupplierMember[]
+  dealerOf          Dealer[]
   shopMembers       ShopMember[]
   notifications     Notification[]
   courierOrders     Order[]          @relation("OrderCourier")
@@ -204,6 +205,11 @@ model Supplier {
   creditOverLimitBlock Boolean     @default(false)
   // П2: без отдельной сборки — «Принят» сразу переходит в «Готов к доставке»
   skipAssembly      Boolean        @default(false)
+  // «Как вы продаёте?» (вопрос при регистрации, меняется в профиле): прячет ненужные разделы меню.
+  // null — не отвечал (поставщики до этого вопроса): видны все разделы
+  salesMode         SalesMode?
+  // Этап 6 (дилеры): чей долг магазина — завода или дилера. Пусто — ещё не выбрано (считается как завода)
+  dealerDebt        DealerDebtOwner?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -223,6 +229,14 @@ model Supplier {
   returnedItems ReturnedItem[]
   cashHandovers CashHandover[]
   commissionInvoices CommissionInvoice[]
+  dealers     Dealer[]
+}
+
+// Как поставщик доводит товар до магазинов
+enum SalesMode {
+  SELF      // сам развожу магазинам
+  COURIERS  // через своих доставщиков
+  DEALERS   // через дилеров по районам (сейчас работает как доставщики, дилеры — отдельный этап)
 }
 
 enum SupplierRole {
@@ -242,10 +256,33 @@ model SupplierMember {
   // Владелец или администратор сам развозит заказы (ИП без доставщиков): ему можно
   // назначать доставки, и ему открыто приложение доставщика. Доставщику не нужен.
   delivers   Boolean      @default(false)
+  // Главная плитками: разделы, которые сотрудник убрал с главной («Настроить плитки»)
+  hiddenTiles String[]    @default([])
   createdAt  DateTime     @default(now())
 
   @@unique([supplierId, userId])
   @@index([userId])
+}
+
+// Этап 6, пилот: дилер завода — доставщик со своими районами (из «Районы и дни») и своей наценкой.
+// Заказы магазинов его районов назначаются ему; завод видит его продажи, магазины и деньги.
+model Dealer {
+  id            String   @id @default(cuid())
+  supplierId    String
+  supplier      Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Наценка дилера к цене завода, %
+  markupPercent Decimal  @default(0) @db.Decimal(6, 2)
+  createdAt     DateTime @default(now())
+
+  @@unique([supplierId, userId])
+  @@index([userId])
+}
+
+enum DealerDebtOwner {
+  FACTORY // долг магазина — заводу; дилер сдаёт собранные наличные
+  DEALER  // долг магазина — дилеру; дилер должен заводу за весь взятый товар
 }
 
 model SupplierTerritory {

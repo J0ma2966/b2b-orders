@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { revalidatePath } from "next/cache";
 import { requireActiveSupplier } from "@/lib/auth/current";
@@ -9,6 +10,7 @@ import { OrderError } from "@/lib/orders";
 import { formatMoney } from "@/lib/format";
 import { formValues, success, type FormState } from "@/lib/forms";
 import { db } from "@/lib/db";
+import { remindDebt } from "@/lib/debt-reminder";
 
 function roleTag(role: string) {
   return role === "OWNER" ? "SUPPLIER_OWNER" : "SUPPLIER_ADMIN";
@@ -37,6 +39,7 @@ export async function setCreditAction(_prev: FormState, formData: FormData): Pro
 }
 
 export async function debtPaymentAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const shopId = String(formData.get("shopId") ?? "");
   if (!(await supplierServesShop(db, ctx.supplier.id, shopId))) return { error: "Магазин не найден" };
@@ -57,4 +60,15 @@ export async function debtPaymentAction(_prev: FormState, formData: FormData): P
   await writeAudit({ entity: "DebtEntry", entityId: entry.id, action: "debt.payment", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, shopId, comment, changes: [{ field: "amount", old: null, new: amount }] });
   revalidatePath("/supplier/shops", "layout");
   return success(`Погашение ${formatMoney(amount)} записано`);
+}
+
+// Этап 2: «Напомнить о долге» — уведомление владельцу магазина (не чаще раза в сутки)
+export async function remindDebtAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireActiveSupplier();
+  const shopId = String(formData.get("shopId") ?? "");
+  if (!(await supplierServesShop(db, ctx.supplier.id, shopId))) return { error: "Магазин не найден" };
+  const r = await remindDebt(ctx.supplier, shopId);
+  if (!r.ok) return { error: r.reason };
+  await writeAudit({ entity: "Shop", entityId: shopId, action: "debt.remind", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, shopId });
+  return success("Напоминание отправлено магазину");
 }

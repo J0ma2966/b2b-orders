@@ -98,7 +98,7 @@ describe("Telegram: бот присылает файл в чат", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].url).toContain("/bot2:app/sendDocument");
     expect(sent[0].chatId).toBe("555");
-    expect(sent[0].name).toMatch(/^orders-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    expect(sent[0].name).toMatch(/^Заказы_\d{2}\.\d{2}\.\d{4}\.xlsx$/);
   });
 
   it("без подписи Telegram — в подключённый чат; не вышло — в следующий", async () => {

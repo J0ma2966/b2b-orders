@@ -1,4 +1,5 @@
 import "server-only";
+import { applyDealerPrices, shopDealerMarkups, shopUnitPrice } from "@/lib/dealer-price";
 import type { Prisma, Supplier } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import type { T } from "@/lib/i18n/core";
@@ -187,7 +188,7 @@ export async function catalogView(
     take: opts.limit + 1,
     ...(opts.cursor && { cursor: { id: opts.cursor }, skip: 1 }),
   });
-  const page = rows.slice(0, opts.limit);
+  const page = applyDealerPrices(rows.slice(0, opts.limit), await shopDealerMarkups(ctx.shop.id, [supplier.id]));
   const result = {
     serverTime: iso(serverTime)!,
     products: page.map((p) => productDto(p, t)),
@@ -236,6 +237,7 @@ export async function productView(ctx: ShopAuth, productId: string, t: T) {
   const p = await db.product.findUnique({ where: { id: productId }, include: { units: shopVisibleUnits } });
   if (!p || !(await supplierForShop(ctx.shop.territoryId, p.supplierId))) return null;
   const visible = await db.product.count({ where: { id: productId, ...shopVisibleProduct(p.supplierId) } });
+  if (visible) applyDealerPrices([p], await shopDealerMarkups(ctx.shop.id, [p.supplierId]));
   return visible ? productDto(p, t) : null;
 }
 
@@ -253,6 +255,9 @@ export async function cartView(ctx: ShopAuth, t: T, onlySupplierId?: string) {
     availableSuppliersForShop(ctx.shop.territoryId),
   ]);
   const reachable = new Set(available.map((s) => s.id));
+  // В районе дилера текущая цена — цена дилера
+  const markups = await shopDealerMarkups(ctx.shop.id, carts.map((c) => c.supplierId));
+  for (const c of carts) for (const i of c.items) if (i.productUnit.price !== null) i.productUnit.price = shopUnitPrice(i.productUnit.price, markups.get(c.supplierId));
   return Promise.all(
     carts.map(async (cart) => {
       const items = cart.items.map((i) => {

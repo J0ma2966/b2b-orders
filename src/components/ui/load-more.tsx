@@ -8,7 +8,7 @@ import { LOAD_MAX, LOAD_STEP } from "@/lib/load-more";
 // Подгрузка списка при прокрутке: когда пользователь доходит до конца, показываем ещё 10 карточек.
 // Число показанных хранится в адресе (?n=…), поэтому счётчики корзины на карточках остаются верными
 // после любого обновления страницы, а «Назад» возвращает к тому же месту списка.
-export function LoadMore({ shown, total, basePath, params }: { shown: number; total: number; basePath: string; params: Record<string, string | undefined> }) {
+export function LoadMore({ shown, total, basePath, params, step = LOAD_STEP }: { shown: number; total: number; basePath: string; params: Record<string, string | undefined>; step?: number }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -18,12 +18,12 @@ export function LoadMore({ shown, total, basePath, params }: { shown: number; to
 
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v) q.set(k, v);
-  q.set("n", String(shown + LOAD_STEP));
+  q.set("n", String(shown + step));
   const href = `${basePath}?${q.toString()}`;
 
   const load = () => {
-    if (asked.current >= shown + LOAD_STEP) return;
-    asked.current = shown + LOAD_STEP;
+    if (asked.current >= shown + step) return;
+    asked.current = shown + step;
     start(() => router.replace(href, { scroll: false }));
   };
   const loadRef = useRef(load);
@@ -39,7 +39,7 @@ export function LoadMore({ shown, total, basePath, params }: { shown: number; to
     return () => io.disconnect();
   }, [more, shown]);
 
-  if (!more) return total > LOAD_STEP ? <p className="mt-4 text-center text-xs text-gray-500" data-testid="load-more-end">{t("Показаны все: {n}", { n: total })}</p> : null;
+  if (!more) return total > step ? <p className="mt-4 text-center text-xs text-gray-500" data-testid="load-more-end">{t("Показаны все: {n}", { n: total })}</p> : null;
   return (
     <div ref={ref} className="mt-4 flex min-h-12 items-center justify-center" data-testid="load-more" data-shown={shown}>
       {pending ? (
@@ -48,7 +48,7 @@ export function LoadMore({ shown, total, basePath, params }: { shown: number; to
           {t("Загрузка…")}
         </span>
       ) : (
-        <button type="button" onClick={load} className="min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-black/10 hover:bg-black/5">
+        <button type="button" onClick={load} className="min-h-12 w-full max-w-sm rounded-xl bg-gray-50 px-5 text-[15px] font-semibold text-gray-800 ring-1 ring-gray-300 hover:bg-gray-100">
           {t("Показать ещё")}
         </button>
       )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { creditLeft, debtAging, requiredPayment } from "@/lib/finance-core";
-import { deliveryDateOptions, isoWeekday, planRoute, tashkentDay, yandexRouteUrl } from "@/lib/order-core";
+import { deliveryDateOptions, distanceKm, isoWeekday, pathKm, planRoute, shortestOrder, tashkentDay, yandexRouteUrl } from "@/lib/order-core";
 import { buildXlsx, readXlsx, zip } from "@/lib/xlsx";
 import { parseImportTable } from "@/lib/catalog-import-core";
 import { countBySection, mergeMax, sectionOf, seenLinks, withOverflow } from "@/lib/nav-badges-core";
@@ -77,6 +77,46 @@ describe("Д2: маршрут дня", () => {
   it("ручной порядок первым, остальные продолжают от последней ручной точки", () => {
     const r = planRoute([stop("a", 41.1), stop("b", 41.3, 1), stop("c", 41.2), stop("d", 41.38)], { lat: 41, lng: 69 });
     expect(r.map((s) => s.id)).toEqual(["b", "d", "c", "a"]);
+  });
+  it("кратчайший путь, а не «ближайшая следующая»: не бросает точку позади", () => {
+    // склад в центре; ближайшая — чуть левее, остальные цепочкой вправо.
+    // «Ближайший сосед» идёт влево, потом через весь путь вправо; кратчайший — сначала влево до конца
+    const start = { lat: 41, lng: 69 };
+    const pts = [69.01, 69.03, 69.05, 69.07, 68.988].map((lng, i) => ({ id: String(i), deliveryLat: 41, deliveryLng: lng, routeOrder: null }));
+    const r = planRoute(pts, start);
+    expect(r.map((s) => s.id)).toEqual(["4", "0", "1", "2", "3"]);
+  });
+  const rnd = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const len = (pts: { lat: number; lng: number }[], o: number[], start: { lat: number; lng: number }) => o.reduce((s, i, k) => s + distanceKm(k ? pts[o[k - 1]] : start, pts[i]), 0);
+  it("до 11 точек — точно самый короткий (сверка с полным перебором)", () => {
+    const r = rnd(7);
+    const perms = (a: number[]): number[][] => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));
+    for (let t = 0; t < 5; t++) {
+      const pts = Array.from({ length: 7 }, () => ({ lat: 41.2 + r() * 0.2, lng: 69.1 + r() * 0.3 }));
+      const start = { lat: 41.3, lng: 69.25 };
+      const best = Math.min(...perms([0, 1, 2, 3, 4, 5, 6]).map((o) => len(pts, o, start)));
+      expect(len(pts, shortestOrder(pts, start), start)).toBeCloseTo(best, 6);
+    }
+  });
+  it("много точек — путь не длиннее «ближайшего соседа» и считается быстро", () => {
+    const r = rnd(42);
+    const pts = Array.from({ length: 40 }, () => ({ lat: 41.2 + r() * 0.2, lng: 69.1 + r() * 0.3 }));
+    const start = { lat: 41.3, lng: 69.25 };
+    const t0 = Date.now();
+    const o = shortestOrder(pts, start);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect([...o].sort((a, b) => a - b)).toEqual(pts.map((_, i) => i));
+    const left = new Set(pts.map((_, i) => i));
+    const greedy: number[] = [];
+    let at = start;
+    while (left.size) {
+      const i = [...left].sort((a, b) => distanceKm(at, pts[a]) - distanceKm(at, pts[b]))[0];
+      greedy.push(i); left.delete(i); at = pts[i];
+    }
+    expect(len(pts, o, start)).toBeLessThanOrEqual(len(pts, greedy, start));
+  });
+  it("длина пути по точкам", () => {
+    expect(pathKm([stop("a", 41.1), stop("x", null), stop("b", 41.2)], { lat: 41, lng: 69 })).toBeCloseTo(distanceKm({ lat: 41, lng: 69 }, { lat: 41.2, lng: 69 }), 6);
   });
   it("ссылка на весь маршрут в Яндекс Картах", () => {
     expect(yandexRouteUrl([stop("a", 41.1), stop("x", null), stop("b", 41.2)])).toBe("https://yandex.ru/maps/?rtext=~41.1,69~41.2,69&rtt=auto");

@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -28,6 +29,7 @@ const dayStart = (d: string) => new Date(`${d}T00:00:00+05:00`);
 const dayEnd = (d: string) => new Date(`${d}T23:59:59.999+05:00`);
 
 export async function createBonusAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const parsed = parseForm(schema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);
@@ -66,6 +68,7 @@ export async function createBonusAction(_prev: FormState, formData: FormData): P
 }
 
 export async function toggleBonusAction(formData: FormData) {
+  if (isRepeat(formData)) return;
   const ctx = await requireActiveSupplier();
   const promo = await db.bonusPromotion.findUnique({ where: { id: String(formData.get("id") ?? "") } });
   if (!promo || promo.supplierId !== ctx.supplier.id) return;

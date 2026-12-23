@@ -12,7 +12,8 @@ import { formValues, success, type FormState } from "@/lib/forms";
 import { StockError } from "@/lib/stock";
 import { isProblemReason, problemText } from "@/lib/order-core";
 import { realFiles, saveImage, UploadError } from "@/lib/storage";
-import { moveInRoute, resetRoute } from "@/lib/route";
+import { moveInRoute, resetRoute, routeSaving } from "@/lib/route";
+import { redirect } from "next/navigation";
 import { actorRoleTag } from "@/lib/supplier-roles";
 
 function fail(e: unknown, formData: FormData): FormState {
@@ -110,8 +111,11 @@ export async function moveRouteAction(formData: FormData) {
   revalidatePath("/courier");
 }
 
+// «Построить кратчайший путь»: ручной порядок сбрасывается, доставщику показываем, сколько км сэкономили
 export async function resetRouteAction() {
   const { ctx, courierId } = await courier();
+  const { now, best } = await routeSaving(ctx.supplier.id, courierId);
   await resetRoute(ctx.supplier.id, courierId);
   revalidatePath("/courier");
+  redirect(now - best >= 0.1 ? `/courier?shorter=${(now - best).toFixed(1)}&was=${now.toFixed(1)}` : "/courier?shortest=1");
 }

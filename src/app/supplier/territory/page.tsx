@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { Card, PageHeader } from "@/components/ui";
+import { Card, PageHeader, actionLink } from "@/components/ui";
 import { db } from "@/lib/db";
 import { requireSupplier } from "@/lib/auth/current";
 import { getTerritoryOptions } from "@/lib/territory";
@@ -43,13 +43,13 @@ export default async function SupplierTerritoryPage() {
           <Card className="lg:col-span-2">
             <div className="mb-3 flex items-baseline justify-between gap-3">
               <h2 className="text-base font-semibold">{t("Расписание на неделю")}</h2>
-              <Link href="/supplier/territory/days" className="text-sm font-medium text-brand-700 hover:underline">{t("Изменить")}</Link>
+              <Link href="/supplier/territory/days" className={actionLink}>{t("Изменить")}</Link>
             </div>
             <WeekSummary view={view} />
             <p className="mt-3 text-sm text-gray-500">
               {view.cutoffHour !== null ? t("Заказы принимаются до {h}:00 — доставка со следующего дня", { h: view.cutoffHour }) : t("Время приёма заказов не задано: можно заказать на сегодня")}
             </p>
-            <Link href="/supplier/territory/couriers" className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 text-sm font-semibold text-brand-700 hover:bg-brand-100">
+            <Link href="/supplier/territory/couriers" className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 text-[15px] font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-100">
               {t("Разделить районы между доставщиками")}
               <ArrowRight className="size-4" aria-hidden />
             </Link>

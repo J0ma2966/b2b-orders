@@ -122,6 +122,19 @@ export default async function ShopDebtsPage() {
             })}
           </section>
 
+          {/* Акт сверки с каждым поставщиком: итог за месяц и операции по дням */}
+          <section data-testid="shop-acts">
+            <h2 className="mb-3 font-display text-xl font-bold">{t("Акт сверки")}</h2>
+            <div className="grid gap-2">
+              {rows.map(({ a }) => (
+                <Link key={a.id} href={`/shop/act/${a.supplierId}`} className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2.5 text-[15px] font-semibold ring-1 ring-black/10">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{a.supplier.displayName}</span>
+                  <span className="shrink-0 text-sm text-gray-600">{t("Открыть →")}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+
           <section>
             <h2 className="mb-3 font-display text-xl font-bold">{t("Операции")}</h2>
             {feed.length === 0 ? (

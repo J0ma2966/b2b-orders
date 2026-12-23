@@ -1,4 +1,5 @@
 import "server-only";
+import type { SalesMode } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { isLocalNetworkHost } from "@/lib/auth/cookie-secure";
 import { finishLoginAttempt, reserveLoginAttempt } from "@/lib/auth/login-attempts";
@@ -134,6 +135,8 @@ export type SupplierRegistration = {
   officeLat: number;
   officeLng: number;
   territoryIds: string[];
+  // «Как вы продаёте?»; в старом мобильном API не передаётся — тогда видны все разделы
+  salesMode?: SalesMode | null;
 };
 
 export async function assertSupplierRegistration(d: SupplierRegistration) {
@@ -168,8 +171,10 @@ export async function createSupplierWithOwner(who: Registrant, d: SupplierRegist
         officeAddress: d.officeAddress,
         officeLat: d.officeLat,
         officeLng: d.officeLng,
-        // Поставщик-ИП развозит сам с первого дня; с доставщиками выключается в «Доставке»
-        members: { create: { userId, role: "OWNER", delivers: true } },
+        salesMode: d.salesMode ?? null,
+        // Развозит сам — режим доставки включён с первого дня; с доставщиками и дилерами — выключен
+        // (включается в «Мои доставки»). Без ответа — как раньше, включён
+        members: { create: { userId, role: "OWNER", delivers: d.salesMode ? d.salesMode === "SELF" : true } },
         territories: { create: [...new Set(d.territoryIds)].map((territoryId) => ({ territoryId })) },
         statusHistory: { create: { toStatus: "PENDING", userId, comment: "Заявка подана" } },
       },

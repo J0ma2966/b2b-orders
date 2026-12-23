@@ -48,6 +48,8 @@ await sup.getByLabel("Город или район").selectOption({ label: "Ми
 await sup.getByLabel("Адрес офиса").fill("ул. Амира Темура, 10");
 await sup.getByRole("button", { name: /Моё местоположение/ }).click();
 await sup.waitForTimeout(500);
+// «Как вы продаёте?» — сам развожу (ниже сценарий «Поставщик-ИП развозит сам»)
+await sup.getByTestId("sales-mode").locator('input[value="SELF"]').check({ force: true });
 // Сначала без территории доставки — должна быть ошибка
 await sup.getByRole("button", { name: "Отправить заявку" }).click();
 await sup.waitForTimeout(1500);
@@ -212,12 +214,14 @@ log("категория:", await sup.getByText("Добавлена катего�
 await sup.goto(`${BASE}/supplier/catalog/new`);
 await sup.locator("[name=name]:visible").fill("Вода питьевая 1 л");
 await sup.getByLabel("Категория").selectOption({ label: "Напитки" });
+// Бренд и характеристики — под кнопкой «Ещё поля»
+await sup.getByTestId("more-fields").locator("summary").click();
 await sup.getByLabel("Бренд").fill("Hydrolife");
 await sup.getByLabel("Характеристики").fill("Объём: 1 л\nГаз: без газа");
 await sup.locator("input[name=photos]").setInputFiles(`${OUT}/water.png`);
 await sup.locator("[name=unitPrice]").first().fill("3 000");
 await sup.locator("[name=unitQty]").first().fill("100");
-await sup.getByRole("button", { name: "+ Единица" }).click();
+await sup.getByTestId("add-unit").click();
 await sup.locator("[name=unitKind]").nth(1).selectOption("BOX");
 await sup.locator("[name=unitPrice]").nth(1).fill("70000");
 await sup.locator("[name=unitQty]").nth(1).fill("5");
@@ -228,7 +232,8 @@ await sup.waitForTimeout(1000);
 const productUrl = sup.url().split("?")[0];
 log("товар создан:", productUrl);
 
-// списание больше остатка → ошибка
+// списание больше остатка → ошибка (редкие складские операции свёрнуты)
+await sup.getByText("Испортилось, потерялось или пересчитал").click();
 await sup.getByLabel("Операция").selectOption("WRITE_OFF");
 await sup.locator("[name=qty]").fill("200");
 await sup.locator("[name=reason]").fill("Бой");
@@ -240,11 +245,11 @@ await sup.locator("[name=qty]").fill("50");
 await sup.locator("[name=reason]").fill("Накладная 15");
 await sup.getByRole("button", { name: "Провести" }).click();
 await sup.waitForTimeout(1500);
-log("приход:", await sup.getByText("Остаток обновлён").locator("visible=true").count() > 0, (await sup.getByText(/Доступно:/).first().innerText()));
+log("приход:", await sup.getByText("Остаток обновлён").locator("visible=true").count() > 0, (await sup.getByTestId("product-stock").innerText()).split("\n").slice(0, 3).join(" "));
 
 // снижение цены 3000 → 1500
 await sup.locator("[name=existingPrice]").first().fill("1500");
-await sup.getByRole("button", { name: "Сохранить цены" }).click();
+await sup.getByTestId("product-save").click();
 await sup.waitForTimeout(1500);
 log("антифрод при снижении:", await sup.getByText(/отправлено на проверку/).locator("visible=true").count() > 0);
 await shot(sup, "11-product-page");
@@ -292,7 +297,7 @@ await shot(shop, "15-shop-product-mobile");
 
 // журнал склада
 await sup.goto(productUrl);
-await sup.getByText("Журнал склада →").first().click();
+await sup.getByRole("link", { name: "Журнал склада" }).first().click();
 await sup.waitForURL(/supplier\/stock\//, { waitUntil: "commit" });
 await sup.waitForTimeout(1000);
 log("журнал:", (await sup.locator("tbody tr:visible").count()), "операций");
@@ -302,7 +307,7 @@ const visible = (page, text) => page.getByText(text).locator("visible=true");
 const plusDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
 // Бонусная акция 10 + 1
-await sup.goto(`${BASE}/supplier/bonuses`);
+await sup.goto(`${BASE}/supplier/bonuses/new`);
 await sup.getByLabel("Название акции").fill("10 + 1 на воду");
 await sup.locator("[name=triggerUnitId]").selectOption({ label: "Вода питьевая 1 л — шт." });
 await sup.locator("[name=giftUnitId]").selectOption({ label: "Вода питьевая 1 л — шт." });
@@ -335,14 +340,16 @@ await shot(shop, "17-shop-order-placed-mobile");
 // Поставщик: новый заказ, принять, собрать, обязательная продажа (запрос → магазин согласен), готов, доставщик
 await sup.goto(`${BASE}/supplier`);
 await sup.waitForTimeout(800);
-log("плитка новых заказов:", (await sup.locator("a[href='/supplier/orders?status=PLACED']").first().innerText()).replace(/\n/g, " "));
+log("плитка новых заказов:", (await sup.locator("a[href='/supplier/orders?status=new']").first().innerText()).replace(/\n/g, " "));
 await sup.goto(`${BASE}/supplier/orders/${orderId}`);
 await sup.waitForTimeout(1000);
 for (const b of ["Принять заказ", "Начать сборку"]) {
   await sup.getByRole("button", { name: b }).click();
   await sup.waitForTimeout(1500);
 }
-log("статус после сборки:", await visible(sup, "Статус: Собирается").count() > 0);
+log("статус после сборки:", await sup.getByTestId("order-steps").locator("[aria-current]").count() > 0);
+// Обязательная продажа — среди редких действий под «Ещё действия»
+await sup.locator("[data-testid=more-actions]:visible > summary").first().click();
 await sup.locator("[name=unitId]").selectOption({ index: 2 });
 await sup.locator("[name=qty]:visible").fill("1");
 await sup.getByRole("button", { name: "Добавить как обязательную продажу" }).click();
@@ -495,6 +502,8 @@ await sup.waitForTimeout(800);
 await sup.getByRole("button", { name: "Принять оплату" }).click();
 const payForm = sup.getByTestId("pay-sheet");
 await payForm.locator("[name=amount]").fill("20000");
+// Дата и комментарий спрятаны под «Другая дата или комментарий»
+await payForm.getByTestId("payment-more").locator("summary").click();
 await payForm.locator("[name=comment]").fill("Наличными в офисе");
 log("после оплаты будет:", await payForm.getByTestId("payment-after").innerText());
 await payForm.getByRole("button", { name: "Подтвердить оплату" }).click();
@@ -524,7 +533,7 @@ await sup.waitForTimeout(800);
 await sup.locator("main a", { hasText: "Вода питьевая" }).first().click();
 await sup.waitForURL(/supplier\/replacements\/.+/, { waitUntil: "commit" });
 await sup.waitForTimeout(800);
-await sup.getByRole("button", { name: "Согласовать и зарезервировать" }).click();
+await sup.getByTestId("decide-approve").click();
 await sup.waitForTimeout(1500);
 await sup.reload();
 await sup.waitForTimeout(800);
@@ -542,8 +551,7 @@ log("замена выполнена:", JSON.stringify((await cour.locator("main
 
 await sup.goto(`${BASE}/supplier/returned`);
 await sup.waitForTimeout(800);
-await sup.getByLabel("Статус").first().selectOption("BACK_TO_STOCK");
-await sup.getByRole("button", { name: "Сохранить" }).first().click();
+await sup.getByTestId("returned-stock").first().click();
 await sup.waitForTimeout(1500);
 await sup.reload();
 await sup.waitForTimeout(800);
@@ -640,7 +648,7 @@ await sup.waitForTimeout(2500);
 await shot(sup, "34-supplier-map");
 await sup.goto(`${BASE}/supplier/audit`);
 await sup.waitForTimeout(800);
-log("журнал поставщика:", await sup.locator("tbody tr:visible").count(), "записей");
+log("журнал поставщика:", await sup.getByTestId("audit-row").count(), "записей");
 await admin.goto(`${BASE}/admin/reports?period=month`);
 await admin.waitForTimeout(1200);
 await shot(admin, "35-admin-reports");

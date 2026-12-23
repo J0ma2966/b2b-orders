@@ -42,15 +42,15 @@ export async function InvoiceList({ rows, action }: { rows: Row[]; action?: (row
               <tr key={r.id} className="align-top">
                 <td className="px-4 py-2 font-medium sm:font-normal">
                   №{r.number}
-                  <span className="block text-xs text-gray-500">{t(MONTHS[r.period.getUTCMonth()])} {r.period.getUTCFullYear()} · {t("заказов: {n}", { n: r.orders })}</span>
+                  <span className="block text-sm text-gray-500">{t(MONTHS[r.period.getUTCMonth()])} {r.period.getUTCFullYear()} · {t("заказов: {n}", { n: r.orders })}</span>
                 </td>
                 {r.supplier && <td data-label={t("Поставщик")} className="px-2 py-2">{r.supplier.displayName}</td>}
                 <td data-label={t("Оборот")} className="px-2 py-2 text-right whitespace-nowrap">{t.money(r.turnover)}</td>
                 <td data-label={t("Сумма")} className="px-2 py-2 text-right font-medium whitespace-nowrap">{t.money(r.amount)}</td>
-                <td data-label={t("Оплатить до")} className={overdue ? "px-2 py-2 font-medium text-red-600" : "px-2 py-2"}>{t.date(r.dueDate)}</td>
+                <td data-label={t("Оплатить до")} className={overdue ? "px-2 py-2 font-medium text-red-600" : "px-2 py-2"}>{t.day(r.dueDate)}</td>
                 <td data-label={t("Статус")} className="space-y-1 px-4 py-2 text-right">
                   <Badge color={overdue ? "red" : INVOICE_STATUS_COLOR[r.status]}>{overdue ? "Просрочен" : INVOICE_STATUS_LABEL[r.status]}</Badge>
-                  {r.paidAt && <div className="text-xs text-gray-500">{t.date(r.paidAt)}</div>}
+                  {r.paidAt && <div className="text-sm text-gray-500">{t.day(r.paidAt)}</div>}
                   {r.status === "ISSUED" && action?.(r)}
                 </td>
               </tr>

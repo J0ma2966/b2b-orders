@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Card, PageHeader } from "@/components/ui";
+import { Card, PageHeader, actionLink } from "@/components/ui";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { getT } from "@/lib/i18n/server";
 import { ImportForm } from "./form";
@@ -9,13 +8,13 @@ export default async function CatalogImportPage() {
   const [, t] = await Promise.all([requireActiveSupplier(), getT()]);
   return (
     <>
-      <PageHeader title="Загрузка из Excel" subtitle={<Link href="/supplier/catalog" className="text-brand-600">{t("← Каталог")}</Link>} />
+      <PageHeader title="Загрузка из Excel" />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-2">
           <h2 className="mb-2 font-semibold">{t("Как заполнить")}</h2>
           <ol className="list-decimal space-y-1.5 pl-5 text-sm text-gray-700">
             <li>
-              <a href="/api/export/supplier/catalog" download className="font-medium text-brand-600 hover:underline">{t("Скачайте текущий каталог")}</a> {t("— это и есть шаблон.")}
+              <a href="/api/export/supplier/catalog" download className={`${actionLink} my-1`}>{t("Скачайте текущий каталог")}</a> {t("— это и есть шаблон.")}
             </li>
             <li>{t("Поменяйте цены, допишите новые товары, в столбце «Приход» укажите, сколько поступило на склад.")}</li>
             <li>{t("Загрузите файл: сначала покажем, что изменится, и только после подтверждения применим.")}</li>

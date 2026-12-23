@@ -1,21 +1,41 @@
-import { ExportLink } from "@/components/ui/export-link";
+import { ExportBar } from "@/components/ui/export-link";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/ui";
-import { PeriodTabs, ReportView } from "@/components/reports/report-view";
 import { requireActiveSupplier } from "@/lib/auth/current";
-import { parsePeriod, periodRange, toLocalDateInput } from "@/lib/report-core";
-import { buildReport } from "@/lib/reports";
+import { salesSeries } from "@/lib/report-core";
+import { buildReport, soldPoints } from "@/lib/reports";
+import { getT } from "@/lib/i18n/server";
+import { Overview, reportPeriod, SimplePeriod, periodWords } from "./parts";
 
-export default async function SupplierReportsPage({ searchParams }: PageProps<"/supplier/reports">) {
+// «Продажи»: сколько продано за день / неделю / месяц, крупные цифры и график
+export default async function SupplierSalesReportPage({ searchParams }: PageProps<"/supplier/reports">) {
+  const t = await getT();
   const ctx = await requireActiveSupplier();
-  const sp = await searchParams;
-  const period = parsePeriod(sp.period);
-  const range = periodRange(period, new Date(), { from: typeof sp.from === "string" ? sp.from : undefined, to: typeof sp.to === "string" ? sp.to : undefined });
-  const report = await buildReport({ ...range, supplierId: ctx.supplier.id });
+  const { period, range, from, to } = reportPeriod(await searchParams);
+  const [report, points] = await Promise.all([buildReport({ ...range, supplierId: ctx.supplier.id }), soldPoints({ supplierId: ctx.supplier.id, ...range })]);
   return (
     <>
-      <PageHeader title="Отчёты" subtitle={`${toLocalDateInput(range.from)} — ${toLocalDateInput(new Date(range.to.getTime() - 1))}`} actions={<ExportLink href={`/api/export/supplier/report?period=custom&from=${toLocalDateInput(range.from)}&to=${toLocalDateInput(new Date(range.to.getTime() - 1))}`} />} />
-      <PeriodTabs base="/supplier/reports" period={period} params={{}} from={toLocalDateInput(range.from)} to={toLocalDateInput(new Date(range.to.getTime() - 1))} />
-      <ReportView r={report} scope="supplier" />
+      <PageHeader title="Продажи за период" subtitle={periodWords(t, from, to)} />
+      <SimplePeriod t={t} base="/supplier/reports" period={period} from={from} to={to} />
+      <Overview t={t} report={report} points={salesSeries(points, range.from, range.to).points} />
+      <ExportBar href={`/api/export/supplier/sales?period=custom&from=${from}&to=${to}`} />
+      {/* Остальные отчёты — по одному нажатию, каждый отдельным экраном */}
+      <h2 className="mt-6 mb-2 px-1 text-base font-semibold">{t("Другие отчёты")}</h2>
+      <div className="grid gap-2 sm:grid-cols-3" data-testid="other-reports">
+        {OTHER.filter((o) => o.href !== "/supplier/reports/couriers" || ctx.supplier.salesMode !== "SELF").map((o) => (
+          <Link key={o.href} href={`${o.href}?period=${period}${period === "custom" ? `&from=${from}&to=${to}` : ""}`} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-gray-200 hover:bg-gray-50">
+            <span className="flex-1 text-[15px] font-medium">{t(o.label)}</span>
+            <ChevronRight className="size-4 text-gray-400" aria-hidden />
+          </Link>
+        ))}
+      </div>
     </>
   );
 }
+
+const OTHER = [
+  { href: "/supplier/reports/couriers", label: "Кто сколько доставил" },
+  { href: "/supplier/reports/shops", label: "Кто сколько купил" },
+  { href: "/supplier/reports/products", label: "Что лучше продаётся" },
+];

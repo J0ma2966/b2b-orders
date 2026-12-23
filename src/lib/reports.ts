@@ -147,3 +147,68 @@ export async function buildReport(f: ReportFilter) {
 }
 
 export type Report = Awaited<ReturnType<typeof buildReport>>;
+
+// Доставки за период: когда заказан, когда доставлен и кто доставил (поставщик видит каждый заказ).
+// С courierId и без периода — вся история заказов доставщика.
+export async function supplierDeliveries(f: { supplierId: string; from: Date | null; to: Date | null; courierId?: string }) {
+  const inPeriod = f.from && f.to ? { gte: f.from, lt: f.to } : undefined;
+  const rows = await db.order.findMany({
+    where: {
+      supplierId: f.supplierId,
+      ...(f.courierId && { courierId: f.courierId }),
+      OR: [
+        { status: { in: RECEIVED }, ...(inPeriod && { completedAt: inPeriod }) },
+        { status: "NOT_DELIVERED", ...(inPeriod && { updatedAt: inPeriod }) },
+      ],
+    },
+    select: {
+      id: true, number: true, status: true, placedAt: true, deliveredAt: true, completedAt: true, updatedAt: true,
+      total: true, correctionTotal: true, receivedAmount: true,
+      courier: { select: { id: true, fullName: true } }, shop: { select: { name: true } },
+    },
+    orderBy: [{ completedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }],
+    take: 500,
+  });
+  return rows.map((o) => ({
+    id: o.id,
+    number: o.number,
+    status: o.status,
+    shop: o.shop.name,
+    courierId: o.courier?.id ?? null,
+    courier: o.courier?.fullName ?? null,
+    placedAt: o.placedAt,
+    deliveredAt: o.completedAt ?? o.deliveredAt ?? (o.status === "NOT_DELIVERED" ? o.updatedAt : null),
+    value: orderValue(n(o.total), n(o.correctionTotal)),
+    received: n(o.receivedAmount),
+  }));
+}
+export type DeliveryRow = Awaited<ReturnType<typeof supplierDeliveries>>[number];
+
+// Точки для графика продаж
+export async function soldPoints(f: { supplierId: string; from: Date; to: Date }) {
+  const rows = await db.order.findMany({
+    where: { supplierId: f.supplierId, status: { in: RECEIVED }, completedAt: { gte: f.from, lt: f.to } },
+    select: { completedAt: true, total: true, correctionTotal: true },
+  });
+  return rows.map((o) => ({ at: o.completedAt!, value: orderValue(n(o.total), n(o.correctionTotal)) }));
+}
+
+// Доставщики за период: сколько доставил (в т. ч. частично), не доставил, на какую сумму и сколько денег принял
+export function courierList(rows: DeliveryRow[]) {
+  const map = new Map<string, { id: string; name: string; delivered: number; partial: number; failed: number; sum: number; received: number; last: Date | null }>();
+  for (const r of rows) {
+    if (!r.courierId) continue;
+    const c = map.get(r.courierId) ?? { id: r.courierId, name: r.courier ?? "—", delivered: 0, partial: 0, failed: 0, sum: 0, received: 0, last: null };
+    if (r.status === "NOT_DELIVERED") c.failed++;
+    else {
+      c.delivered++;
+      if (r.status === "PARTIALLY_ACCEPTED") c.partial++;
+      c.sum += r.value;
+      c.received += r.received;
+    }
+    if (r.deliveredAt && (!c.last || r.deliveredAt > c.last)) c.last = r.deliveredAt;
+    map.set(r.courierId, c);
+  }
+  return [...map.values()].sort((a, b) => b.delivered - a.delivered);
+}
+

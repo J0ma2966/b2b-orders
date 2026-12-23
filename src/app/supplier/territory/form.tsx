@@ -18,9 +18,9 @@ export function TerritoryForm({ territories, selected }: { territories: Territor
       <FormMessage state={state} />
       <p className="text-sm text-gray-500">{t("Магазины из отмеченных регионов, городов и районов увидят ваш каталог.")}</p>
       <TerritoryMultiSelect territories={territories} defaultValue={selected} />
-      <div className="flex flex-wrap gap-2">
-        <SubmitButton name="next" value="1">{t("Сохранить и далее")}</SubmitButton>
-        <SubmitButton variant="secondary">{t("Сохранить")}</SubmitButton>
+      <div className="grid gap-2 sm:flex">
+        <SubmitButton name="next" value="1" className="min-h-12 w-full text-[15px] sm:w-auto" pendingText="Сохраняем…">{t("Сохранить и дальше →")}</SubmitButton>
+        <SubmitButton variant="secondary" className="min-h-12 w-full text-[15px] sm:w-auto" pendingText="Сохраняем…">{t("Сохранить")}</SubmitButton>
       </div>
     </ActionForm>
   );

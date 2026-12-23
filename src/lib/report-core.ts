@@ -63,3 +63,25 @@ export function groupSum<T>(rows: T[], key: (r: T) => string, amount: (r: T) => 
   }
   return [...map.values()].map((g) => ({ ...g, amount: Math.round(g.amount * 100) / 100 })).sort((a, b) => b.amount - a.amount || b.qty - a.qty);
 }
+
+// График продаж: по дням (до 2 месяцев) или по месяцам, местное время Ташкента; пустые дни — нулём
+export type SeriesPoint = { key: string; label: string; value: number };
+export function salesSeries(points: { at: Date; value: number }[], from: Date, to: Date): { unit: "day" | "month"; points: SeriesPoint[] } {
+  const days = Math.round((to.getTime() - from.getTime()) / 86_400_000);
+  const unit = days <= 62 ? "day" : "month";
+  const keyOf = (d: Date) => tashkentDate(d).toISOString().slice(0, unit === "day" ? 10 : 7);
+  const out = new Map<string, SeriesPoint>();
+  const start = tashkentDate(from);
+  for (let i = 0; ; i++) {
+    const d = unit === "day" ? fromLocal(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + i) : fromLocal(start.getUTCFullYear(), start.getUTCMonth() + i, 1);
+    if (d.getTime() >= to.getTime()) break;
+    const key = keyOf(d);
+    const [y, m, dd] = key.split("-");
+    out.set(key, { key, label: unit === "day" ? `${dd}.${m}` : `${m}.${y}`, value: 0 });
+  }
+  for (const p of points) {
+    const s = out.get(keyOf(p.at));
+    if (s) s.value += p.value;
+  }
+  return { unit, points: [...out.values()] };
+}

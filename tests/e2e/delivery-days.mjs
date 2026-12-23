@@ -80,7 +80,7 @@ const toggle = async (place, name) => sup.locator(`li[data-place="${place}"] lab
 for (const p of [D.chil, D.yunus, D.mirzo, D.shaykh]) await toggle(p, "Шерзод Турсунов");
 for (const p of [D.sergeli, D.yakka, D.almaz, D.yash, D.chil]) await toggle(p, "Отабек Мирзаев");
 await shot(sup, "1-postavshchik-shag2-rayony", false);
-await sup.getByRole("button", { name: L("Сохранить и далее", "Saqlash va davom etish") }).click();
+await sup.getByRole("button", { name: L("Сохранить и дальше →", "Saqlash va davom etish →") }).click();
 await sup.waitForURL((u) => u.pathname === "/supplier/territory/days", { timeout: 20000 });
 log("шаг 2 сохранён");
 

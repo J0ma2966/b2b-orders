@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shopDealerMarkups, shopUnitPrice } from "@/lib/dealer-price";
 import { notFound } from "next/navigation";
 import { Alert, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { AskOwnerForm, CartQtyForm, CheckoutForm } from "@/components/orders/shop-forms";
@@ -25,6 +26,9 @@ export default async function CartPage({ params, searchParams }: PageProps<"/sho
     include: { items: { include: { productUnit: { include: { product: true } } }, orderBy: { createdAt: "asc" } } },
   });
   const allItems = cart?.items ?? [];
+  // В районе дилера текущая цена — цена дилера
+  const markup = (await shopDealerMarkups(ctx.shop.id, [supplierId])).get(supplierId);
+  for (const i of allItems) if (i.productUnit.price !== null) i.productUnit.price = shopUnitPrice(i.productUnit.price, markup);
   // ?items=a,b — на странице «Корзина» отметили только часть товаров: оформляются они, остальные остаются
   const wanted = typeof sp.items === "string" ? new Set(sp.items.split(",").filter(Boolean)) : null;
   const chosen = wanted ? allItems.filter((i) => wanted.has(i.id)) : [];

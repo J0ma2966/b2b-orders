@@ -1,5 +1,8 @@
 import { ExportLink } from "@/components/ui/export-link";
+import { LoadMore } from "@/components/ui/load-more";
+import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { Card, cn, EmptyState, PageHeader } from "@/components/ui";
 import { DebtTag, debtAmount, NO_DEBT, shopInitials, TONE, TONE_ICON, TONE_LABEL } from "@/components/supplier/debt";
@@ -11,7 +14,7 @@ import { formatPhone } from "@/lib/phone";
 import { getT } from "@/lib/i18n/server";
 
 const TONES: DebtTone[] = ["overdue", "due", "prepay"];
-const FILTERS = ["overdue", "due", "prepay", "none", "credit"] as const;
+const FILTERS = ["overdue", "due", "prepay", "none", "new", "blocked", "credit"] as const;
 
 // Магазины поставщика и задолженность (ТЗ п. 73): сначала просроченные (красный), затем долги в срок (жёлтый),
 // переплаты (зелёный) и магазины без долга
@@ -22,13 +25,14 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const raw = typeof sp.status === "string" ? sp.status : "";
   // Старые ссылки: «С долгом» = просрочка и долг в срок
-  const filter = (FILTERS as readonly string[]).includes(raw) || raw === "debt" ? raw : "";
+  // Долги теперь на одном экране «Деньги и долги»
+  if (raw === "debt" || raw === "overdue") redirect(`/supplier/money?tab=${raw}`);
+  const filter = (FILTERS as readonly string[]).includes(raw) ? raw : "";
   const [shops, states] = await Promise.all([
     db.shop.findMany({
       where: {
         OR: [{ orders: { some: { supplierId: ctx.supplier.id, status: { not: "DRAFT" } } } }, { accounts: { some: { supplierId: ctx.supplier.id } } }],
         ...(q && { name: { contains: q, mode: "insensitive" as const } }),
-        ...(filter === "credit" && { accounts: { some: { supplierId: ctx.supplier.id, creditAllowed: true } } }),
       },
       include: {
         accounts: { where: { supplierId: ctx.supplier.id } },
@@ -47,7 +51,11 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
       if ((TONES as string[]).includes(filter) || filter === "none") return state.tone === filter;
       return true;
     })
+    .filter(({ shop }) => (filter !== "new" || shop.status === "NEW") && (filter !== "credit" || !!shop.accounts[0]?.creditAllowed) && (filter !== "blocked" || shop.isBlocked))
     .sort((a, b) => DEBT_TONE_ORDER[a.state.tone] - DEBT_TONE_ORDER[b.state.tone] || Math.abs(b.state.balance) - Math.abs(a.state.balance));
+  // По 15 магазинов, дальше «Показать ещё» (сначала самые важные — с просрочкой и долгом)
+  const shown = shownFrom(sp, SUPPLIER_STEP);
+  const visible = rows.slice(0, shown);
   const link = (status: string) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
@@ -55,53 +63,56 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
     const s = p.toString();
     return `/supplier/shops${s ? `?${s}` : ""}`;
   };
-  const chips: [string, string, string | null][] = [
-    ["", t("Все"), null],
-    ["overdue", t(TONE_LABEL.overdue), TONE.overdue.dot],
-    ["due", t(TONE_LABEL.due), TONE.due.dot],
-    ["prepay", t(TONE_LABEL.prepay), TONE.prepay.dot],
-    ["none", t(TONE_LABEL.none), null],
-    ["credit", t("Работают в долг"), null],
+  const all = shops.map((s) => ({ shop: s, state: states.get(s.id) ?? { ...NO_DEBT, shopId: s.id } }));
+  const filters: { key: string; label: string; tone: DebtTone | null; count: number; amount: number | null }[] = [
+    ...TONES.map((k) => ({ key: k, label: TONE_LABEL[k], tone: k, count: sum[k].shops, amount: sum[k].amount })),
+    { key: "none", label: TONE_LABEL.none, tone: null, count: all.filter((r) => r.state.tone === "none").length, amount: null },
+    { key: "new", label: "Новые магазины", tone: null, count: all.filter((r) => r.shop.status === "NEW").length, amount: null },
+    { key: "blocked", label: "Заблокированные", tone: null, count: all.filter((r) => r.shop.isBlocked).length, amount: null },
   ];
+  // Открыт с плитки главной (?status=…) — экран одной цели, без ряда фильтров
+  const focused = !!filter;
+  const title = focused ? (FOCUS_TITLE[filter] ?? "Магазины") : "Магазины";
+  const focusSum = filter === "debt" ? sum.owed : filter === "overdue" ? sum.overdue.amount : null;
   return (
     <>
-      <PageHeader title="Магазины и долги" subtitle={t("Магазины должны: {sum}", { sum: t.money(sum.owed) })} actions={<ExportLink href="/api/export/supplier/debts" />} />
+      <PageHeader
+        title={title}
+        subtitle={focusSum !== null ? t("Всего: {sum}", { sum: t.money(focusSum) }) : !focused ? t("Магазины должны: {sum}", { sum: t.money(sum.owed) }) : undefined}
+        actions={focused ? undefined : <ExportLink href="/api/export/supplier/debts" />}
+      />
       <div className="stagger space-y-3">
-        <div className="grid grid-cols-3 gap-2">
-          {TONES.map((k) => {
-            const Icon = TONE_ICON[k];
-            return (
-              <Link key={k} href={link(filter === k ? "" : k)} className={cn("block rounded-2xl px-3 py-2.5 ring-1", TONE[k].soft)} data-testid={`sum-${k}`}>
-                <span className="flex min-h-[2lh] items-start gap-1 text-[11px] leading-tight font-semibold">
-                  <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
-                  {t(TONE_LABEL[k])}
-                </span>
-                <span className="mt-1 block truncate text-[15px] font-bold tabular-nums">{t.money(sum[k].amount).replace(/\s\S+$/, "")}</span>
-                <span className="block text-[11px] opacity-75">{t("{n} маг.", { n: sum[k].shops })}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0" aria-label={t("Фильтр")}>
-          {chips.map(([v, label, dot]) => {
-            const on = filter === v || (v === "" && filter === "");
+        {(filter === "debt" || filter === "overdue") && (
+          <Link href="/supplier/pay" className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-brand-600 text-[15px] font-semibold text-on-brand shadow-sm" data-testid="go-pay">
+            {t("Принять оплату")}
+          </Link>
+        )}
+        {/* Одна строка фильтров без повторов: у каждого — число магазинов, у долгов — ещё и сумма */}
+        {!focused && <nav className="grid grid-cols-2 gap-2 min-[380px]:grid-cols-3 sm:grid-cols-6" aria-label={t("Фильтр")} data-testid="shop-filters">
+          {filters.map((f) => {
+            const on = filter === f.key;
+            const Icon = f.tone ? TONE_ICON[f.tone] : null;
             return (
               <Link
-                key={v || "all"}
-                href={link(v)}
+                key={f.key}
+                href={link(on ? "" : f.key)}
                 aria-current={on ? "page" : undefined}
+                data-testid={`sum-${f.key}`}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold ring-1",
-                  on ? "bg-brand-600 text-on-brand shadow-[0_4px_12px_-2px_rgb(109_40_217/0.35)] ring-brand-600" : "bg-surface text-gray-700 ring-gray-200",
+                  "flex flex-col rounded-2xl px-3 py-2.5 ring-1",
+                  on ? "bg-brand-600 text-on-brand ring-brand-600 shadow-[0_4px_12px_-2px_rgb(109_40_217/0.35)]" : f.tone ? TONE[f.tone].soft : "bg-surface text-gray-700 ring-gray-200",
                 )}
               >
-                {dot && <span className={cn("size-2 rounded-full", dot)} aria-hidden />}
-                {label}
+                <span className="flex min-h-[2lh] items-start gap-1 text-xs leading-tight font-semibold">
+                  {Icon && <Icon className="mt-px size-3.5 shrink-0" aria-hidden />}
+                  {t(f.label)}
+                </span>
+                <span className="mt-1 block text-[15px] font-bold tabular-nums">{t("{n} маг.", { n: f.count })}</span>
+                {f.amount !== null && <span className="block truncate text-xs tabular-nums opacity-80">{t.money(f.amount)}</span>}
               </Link>
             );
           })}
-        </nav>
+        </nav>}
 
         <form action="/supplier/shops" role="search" className="relative">
           {filter && <input type="hidden" name="status" value={filter} />}
@@ -121,7 +132,7 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
         ) : (
           <Card className="overflow-hidden p-0!">
             <ul className="divide-y divide-gray-100">
-              {rows.map(({ shop: s, state }) => (
+              {visible.map(({ shop: s, state }) => (
                 <li key={s.id}>
                   <Link href={`/supplier/shops/${s.id}`} className="relative flex items-center gap-3 px-4 py-3 hover:bg-brand-50/40" data-tone={state.tone} data-testid="shop-row">
                     {state.tone !== "none" && <span className={cn("absolute inset-y-3.5 left-0 w-[3px] rounded-r", TONE[state.tone].bar)} aria-hidden />}
@@ -145,7 +156,19 @@ export default async function SupplierShopsPage({ searchParams }: PageProps<"/su
             </ul>
           </Card>
         )}
+        <LoadMore shown={visible.length} total={rows.length} basePath="/supplier/shops" params={{ q, status: filter || undefined }} step={SUPPLIER_STEP} />
       </div>
     </>
   );
 }
+
+const FOCUS_TITLE: Record<string, string> = {
+  debt: "Долги магазинов",
+  overdue: "Просрочили оплату",
+  due: "Должны, срок не прошёл",
+  prepay: "Предоплата",
+  none: "Без долга",
+  new: "Новые магазины",
+  blocked: "Заблокированные",
+  credit: "Работают в долг",
+};

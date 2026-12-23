@@ -9,7 +9,7 @@ export function exportPathParts(href: string): { scope: string; kind: string; pa
   } catch {
     return null;
   }
-  const m = /^\/api\/export\/([a-z]+)\/([a-z]+)$/.exec(url.pathname);
+  const m = /^\/api\/export\/([a-z]+)\/([a-z]+(?:-[a-z]+)?)$/.exec(url.pathname);
   if (!m) return null;
   return { scope: m[1], kind: m[2], params: url.searchParams };
 }

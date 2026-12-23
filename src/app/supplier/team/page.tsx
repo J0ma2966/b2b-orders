@@ -2,7 +2,10 @@ import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 import { scheduleView } from "@/lib/delivery-schedule";
 import { WEEKDAY_SHORT } from "@/lib/order-core";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { actionLink, Badge, Card, cn, PageHeader } from "@/components/ui";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { LoadMore } from "@/components/ui/load-more";
+import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { db } from "@/lib/db";
 import { requireSupplier } from "@/lib/auth/current";
@@ -10,17 +13,30 @@ import { formatPhone } from "@/lib/phone";
 import { SUPPLIER_ROLE_LABEL } from "@/lib/statuses";
 import { assignableRoles, canManageMember, canSetDelivers } from "@/lib/supplier-roles";
 import { toggleMemberAction } from "../actions";
-import { AddMemberForm, DeliversToggle, ResetPasswordButton } from "./forms";
+import { AddMemberPanel, DeliversToggle, ResetPasswordButton } from "./forms";
 import { getT } from "@/lib/i18n/server";
 
-export default async function TeamPage() {
+// С плитки «Доставщики» (?only=couriers) — только те, кто развозит.
+// Сверху — «Добавить», потом поиск по имени или телефону, список — по 15 («Показать ещё»).
+export default async function TeamPage({ searchParams }: PageProps<"/supplier/team">) {
   const t = await getT();
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
-  const members = await db.supplierMember.findMany({
-    where: { supplierId: ctx.supplier.id },
-    include: { user: true },
-    orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-  });
+  const sp = await searchParams;
+  const couriersOnly = sp.only === "couriers";
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
+  const shown = shownFrom(sp, SUPPLIER_STEP);
+  const digits = q.replace(/\D/g, "");
+  const where = {
+    supplierId: ctx.supplier.id,
+    ...(couriersOnly && { OR: [{ role: "COURIER" as const }, { delivers: true }] }),
+    ...(q && {
+      AND: [{ OR: [{ user: { fullName: { contains: q, mode: "insensitive" as const } } }, ...(digits.length >= 2 ? [{ user: { phone: { contains: digits } } }] : [])] }],
+    }),
+  };
+  const [members, total] = await Promise.all([
+    db.supplierMember.findMany({ where, include: { user: true }, orderBy: [{ role: "asc" }, { createdAt: "asc" }], take: shown }),
+    db.supplierMember.count({ where }),
+  ]);
   const roles = assignableRoles(ctx.membership.role);
   // Районы и дни каждого, кто развозит (ссылка на его страницу)
   const view = await scheduleView(ctx.supplier.id, t);
@@ -28,63 +44,73 @@ export default async function TeamPage() {
   const scheduleOf = (userId: string) => view.assignments.filter((a) => a.courierId === userId);
   return (
     <>
-      <PageHeader title="Сотрудники и доставщики" />
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="p-0 sm:p-0 xl:col-span-2">
+      <PageHeader title={couriersOnly ? "Доставщики" : "Сотрудники и доставщики"} />
+      <div className="max-w-3xl space-y-4">
+        {roles.length > 0 && (
+          <AddMemberPanel
+            roles={roles.map((r) => [r, SUPPLIER_ROLE_LABEL[r]])}
+            title={couriersOnly ? "+ Добавить доставщика" : "+ Добавить сотрудника или доставщика"}
+            startOpen={total <= 1 && !q}
+          />
+        )}
+        <FilterBar q={q} placeholder="Имя или телефон" hidden={{ only: couriersOnly ? "couriers" : undefined }} />
+        {q && total === 0 && <p className="text-center text-sm text-gray-600">{t("Никого не нашли")}</p>}
+        <Card className="p-0 sm:p-0">
           <ul className="divide-y divide-gray-100">
             {members.map((m) => {
               const self = m.userId === ctx.auth.user.id;
               const manageable = canManageMember(ctx.membership.role, m.role) && !self;
+              const courier = m.isActive && (m.role === "COURIER" || m.delivers);
+              const plan = scheduleOf(m.userId);
               return (
-                <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                  <div className={m.isActive ? "" : "opacity-50"}>
-                    <div className="font-medium">{t.person(m.user.fullName)}</div>
-                    <div className="text-xs text-gray-500">
-                      {formatPhone(m.user.phone)} · {t("с {date}", { date: t.date(m.createdAt) })}
+                <li key={m.id} className="flex flex-col gap-3 px-4 py-3.5" data-testid="member">
+                  <div className={cn("flex flex-wrap items-start justify-between gap-2", !m.isActive && "opacity-60")}>
+                    <div className="min-w-0">
+                      <div className="font-medium">{t.person(m.user.fullName)}</div>
+                      <div className="text-sm text-gray-500">
+                        {formatPhone(m.user.phone)} · {t("с {date}", { date: t.date(m.createdAt) })}
+                      </div>
                     </div>
-                    {m.isActive && (m.role === "COURIER" || m.delivers) && (
-                      <Link href={`/supplier/team/${m.id}`} className="mt-1.5 flex max-w-md items-start gap-1.5 rounded-xl bg-brand-50 px-2.5 py-1.5 text-xs text-brand-700 hover:bg-brand-100">
-                        <CalendarDays className="mt-px size-3.5 shrink-0" aria-hidden />
-                        <span>
-                          <b>{t("Районы и дни")}</b>
-                          {": "}
-                          {scheduleOf(m.userId).length === 0
-                            ? t("не назначены")
-                            : scheduleOf(m.userId)
-                                .map((a) => `${placeName.get(a.territoryId)} (${a.weekdays.length ? a.weekdays.map((d) => t(WEEKDAY_SHORT[d - 1])).join(", ") : t("дни не отмечены")})`)
-                                .join("; ")}
-                        </span>
-                      </Link>
-                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge color={m.role === "COURIER" ? "blue" : "gray"}>{SUPPLIER_ROLE_LABEL[m.role]}</Badge>
+                      {!m.isActive && <Badge color="red">{t("Отключён")}</Badge>}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge color={m.role === "COURIER" ? "blue" : "gray"}>{SUPPLIER_ROLE_LABEL[m.role]}</Badge>
-                    {m.delivers && m.role !== "COURIER" && <Badge color="blue">{t("Развозит сам")}</Badge>}
-                    {!m.isActive && <Badge color="red">{t("Отключён")}</Badge>}
-                    {m.isActive && canSetDelivers(ctx.membership.role, m.role, self) && <DeliversToggle memberId={m.id} delivers={m.delivers} />}
-                    {manageable && (
-                      <>
-                        <ResetPasswordButton memberId={m.id} />
-                        <form action={toggleMemberAction}>
-                          <input type="hidden" name="memberId" value={m.id} />
-                          <SubmitButton variant="ghost" className="min-h-0 px-2 py-1 text-xs" confirm={m.isActive ? `Отключить ${m.user.fullName}?` : undefined}>
-                            {m.isActive ? "Отключить" : "Включить"}
-                          </SubmitButton>
-                        </form>
-                      </>
-                    )}
-                  </div>
+                  {courier && (
+                    <Link href={`/supplier/team/${m.id}`} className={cn(actionLink, "w-full justify-start gap-2 text-left")} data-testid="member-schedule">
+                      <CalendarDays className="size-4 shrink-0" aria-hidden />
+                      <span className="min-w-0">
+                        <b>{t("Районы и дни")}</b>
+                        {": "}
+                        {plan.length === 0
+                          ? t("не назначены")
+                          : plan.map((a) => `${placeName.get(a.territoryId)} (${a.weekdays.length ? a.weekdays.map((d) => t(WEEKDAY_SHORT[d - 1])).join(", ") : t("дни не отмечены")})`).join("; ")}
+                      </span>
+                    </Link>
+                  )}
+                  {m.isActive && canSetDelivers(ctx.membership.role, m.role, self) && <DeliversToggle memberId={m.id} delivers={m.delivers} className="block" />}
+                  {manageable && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <ResetPasswordButton memberId={m.id} />
+                      <form action={toggleMemberAction}>
+                        <input type="hidden" name="memberId" value={m.id} />
+                        <SubmitButton
+                          variant={m.isActive ? "dangerSoft" : "secondary"}
+                          className="min-h-11 w-full px-2 text-sm"
+                          confirm={m.isActive ? `Отключить ${m.user.fullName}?` : undefined}
+                          data-testid="member-toggle"
+                        >
+                          {m.isActive ? "Отключить" : "Включить"}
+                        </SubmitButton>
+                      </form>
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
         </Card>
-        {roles.length > 0 && (
-          <Card>
-            <h2 className="mb-3 font-semibold">{t("Добавить")}</h2>
-            <AddMemberForm roles={roles.map((r) => [r, SUPPLIER_ROLE_LABEL[r]])} />
-          </Card>
-        )}
+        <LoadMore shown={members.length} total={total} basePath="/supplier/team" params={{ only: couriersOnly ? "couriers" : undefined, q: q || undefined }} step={SUPPLIER_STEP} />
       </div>
     </>
   );

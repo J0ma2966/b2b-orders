@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -103,6 +104,7 @@ const checkoutSchema = z.object({
 });
 
 export async function checkoutAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireShop();
   if (ctx.membership.role !== "OWNER") return { error: "Оформить заказ может только владелец магазина" };
   const parsed = parseForm(checkoutSchema, formData);
@@ -245,6 +247,7 @@ const checkoutAllSchema = checkoutSchema.omit({ supplierId: true, deliveryDate: 
 
 // М5: оформить все корзины одной формой
 export async function checkoutAllAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireShop();
   if (ctx.membership.role !== "OWNER") return { error: "Оформить заказ может только владелец магазина" };
   const parsed = parseForm(checkoutAllSchema, formData);

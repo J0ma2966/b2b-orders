@@ -10,15 +10,23 @@ import { NavPendingOverlay, NavProgressBar } from "./nav-progress";
 // Каркас кабинета. Статическая часть пререндерится, данные пользователя подгружаются потоком.
 export function AppShell({
   title,
+  brand,
+  hideLogout,
   root,
   nav,
   mobileNav,
   bottom,
   side,
   context,
+  bar,
+  top,
   children,
 }: {
   title: string;
+  // Своя надпись в шапке вместо title (например, название фирмы поставщика)
+  brand?: ReactNode;
+  // Не показывать «Выйти» в шапке (выход есть на странице «Ещё»)
+  hideLogout?: boolean;
   root: string;
   nav: NavItem[];
   mobileNav?: NavItem[];
@@ -27,6 +35,10 @@ export function AppShell({
   // Своё меню слева (серверный компонент со счётчиками); пока грузится — nav без счётчиков
   side?: ReactNode;
   context?: ReactNode;
+  // Строка меню в шапке на планшете (вместо меню слева, разложенного строкой)
+  bar?: ReactNode;
+  // Над содержимым каждой страницы: «Где я» и «Назад» (кабинет поставщика)
+  top?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -42,23 +54,31 @@ export function AppShell({
               <span className="hidden size-9 shrink-0 place-items-center rounded-xl bg-brand-600 sm:grid text-on-brand shadow-sm shadow-brand-700/30" aria-hidden>
                 <Building className="size-[18px]" strokeWidth={2.2} />
               </span>
-              <span className="truncate"><Tr>{title}</Tr></span>
+              {brand ? (
+                <span className="line-clamp-2 min-w-0 text-[15px] leading-tight sm:truncate sm:text-base"><Suspense fallback="OptoLink">{brand}</Suspense></span>
+              ) : (
+                <span className="truncate"><Tr>{title}</Tr></span>
+              )}
             </Link>
             {/* На телефоне с нижней панелью место в шапке занимают язык и уведомления; контекст — на экране «Ещё» */}
             {context && <div className={mobileNav ? "hidden min-w-0 sm:block" : "min-w-0"}><Suspense>{context}</Suspense></div>}
           </div>
           <Suspense fallback={<div className="h-8" />}>
-            <UserMenu />
+            <UserMenu logout={!hideLogout} />
           </Suspense>
         </div>
         <div className={mobileNav ? "hidden md:block lg:hidden" : "lg:hidden"}>
-          <Suspense fallback={<SideNavView items={nav} root={root} />}>
-            {side ?? <SideNav items={nav} root={root} />}
-          </Suspense>
+          {bar ? (
+            <Suspense>{bar}</Suspense>
+          ) : (
+            <Suspense fallback={<SideNavView items={nav} root={root} />}>
+              {side ?? <SideNav items={nav} root={root} />}
+            </Suspense>
+          )}
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-4 py-4 sm:py-6">
-        <aside className="hidden w-56 shrink-0 lg:block">
+        <aside className="hidden w-60 shrink-0 lg:block">
           <div className="sticky top-20">
             <Suspense fallback={<SideNavView items={nav} root={root} />}>
               {side ?? <SideNav items={nav} root={root} />}
@@ -66,6 +86,7 @@ export function AppShell({
           </div>
         </aside>
         <main className={mobileNav ? "relative min-w-0 flex-1 pb-28 md:pb-0" : "relative min-w-0 flex-1"}>
+          {top && <Suspense>{top}</Suspense>}
           <Suspense fallback={<Spinner />}>{children}</Suspense>
           <NavPendingOverlay />
         </main>

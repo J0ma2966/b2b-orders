@@ -26,20 +26,20 @@ export function OrderTermsForm({ defaults }: { defaults: TermsDefaults }) {
         </Field>
       </div>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="creditOverLimitBlock" className="mt-1" defaultChecked={v ? v.creditOverLimitBlock === "on" : defaults.creditOverLimitBlock} />
+        <input type="checkbox" name="creditOverLimitBlock" className="mt-0.5 size-5 shrink-0 accent-brand-600" defaultChecked={v ? v.creditOverLimitBlock === "on" : defaults.creditOverLimitBlock} />
         <span>
           {t("Не принимать заказы сверх кредитного лимита")}
-          <span className="block text-xs text-gray-500">{t("Без галочки заказ оформляется, а вы видите пометку «выше лимита» и сумму, которую нужно получить")}</span>
+          <span className="mt-0.5 block text-sm text-gray-500">{t("Без галочки заказ оформляется, а вы видите пометку «выше лимита» и сумму, которую нужно получить")}</span>
         </span>
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="skipAssembly" className="mt-1" defaultChecked={v ? v.skipAssembly === "on" : defaults.skipAssembly} />
+        <input type="checkbox" name="skipAssembly" className="mt-0.5 size-5 shrink-0 accent-brand-600" defaultChecked={v ? v.skipAssembly === "on" : defaults.skipAssembly} />
         <span>
           {t("Пропускать сборку")}
-          <span className="block text-xs text-gray-500">{t("В принятом заказе сразу доступна кнопка «Готов и назначить доставщика»")}</span>
+          <span className="mt-0.5 block text-sm text-gray-500">{t("В принятом заказе сразу доступна кнопка «Готов и назначить доставщика»")}</span>
         </span>
       </label>
-      <SubmitButton>{t("Сохранить")}</SubmitButton>
+      <SubmitButton className="min-h-12 w-full text-[15px]">{t("Сохранить")}</SubmitButton>
     </ActionForm>
   );
 }

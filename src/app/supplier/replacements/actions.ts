@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { revalidatePath } from "next/cache";
 import { requireActiveSupplier } from "@/lib/auth/current";
@@ -20,11 +21,14 @@ function fail(e: unknown, formData: FormData): FormState {
 }
 
 export async function decideReplacementAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const id = String(formData.get("id") ?? "");
+  // Третья кнопка той же формы — «Зачесть деньгами»
+  if (formData.get("decision") === "credit") return creditReplacementAction(_prev, formData);
   const approve = formData.get("decision") === "approve";
   const comment = String(formData.get("comment") ?? "").trim() || null;
-  if (!approve && !comment) return { fieldErrors: { comment: ["Укажите причину отказа"] }, values: formValues(formData) };
+  if (!approve && !comment) return { fieldErrors: { comment: ["Напишите магазину, почему отказываете"] }, values: formValues(formData) };
   try {
     await decideReplacement(ctx.supplier.id, id, approve, comment);
   } catch (e) {
@@ -53,6 +57,7 @@ export async function creditReplacementAction(_prev: FormState, formData: FormDa
 }
 
 export async function assignReplacementAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const id = String(formData.get("id") ?? "");
   const courierId = String(formData.get("courierId") ?? "") || undefined;
@@ -69,6 +74,7 @@ export async function assignReplacementAction(_prev: FormState, formData: FormDa
 }
 
 export async function returnedStatusAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "") as ReturnedStatus;
@@ -82,5 +88,6 @@ export async function returnedStatusAction(_prev: FormState, formData: FormData)
   }
   await writeAudit({ entity: "ReturnedItem", entityId: id, action: "status", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, comment, changes: [{ field: "status", old: before.status, new: status }] });
   revalidatePath("/supplier/returned");
+  revalidatePath("/supplier/catalog", "layout");
   return success(`Статус: ${RETURNED_STATUS_LABEL[status]}`);
 }

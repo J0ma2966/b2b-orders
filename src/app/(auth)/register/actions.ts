@@ -203,6 +203,7 @@ const supplierSchema = z.object({
   officeLat: coord("Отметьте офис на карте"),
   officeLng: coord("Отметьте офис на карте"),
   "territoryIds[]": z.array(z.string()).min(1, "Выберите хотя бы одну территорию доставки"),
+  salesMode: z.enum(["SELF", "COURIERS", "DEALERS"], { message: "Выберите, как вы продаёте" }),
 });
 
 export async function registerSupplierAction(_prev: FormState, formData: FormData): Promise<FormState> {

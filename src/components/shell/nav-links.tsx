@@ -6,8 +6,11 @@ import { cn } from "@/components/ui";
 import { useT } from "@/lib/i18n/client";
 import { Icon } from "@/components/ui/icon";
 import { tapHaptic } from "@/lib/native";
+import { GROUP_TONE } from "./group-tone";
 
-export type NavItem = { href: string; label: string; icon?: string; also?: string[] };
+// tone — цвет группы (кабинет поставщика, group-tone.ts): им окрашена плашка активной кнопки
+// tile — короткая подпись для плитки на главной
+export type NavItem = { href: string; label: string; icon?: string; also?: string[]; tone?: string; tile?: string };
 export type NavBadges = Record<string, number>;
 
 function isActive(pathname: string, href: string, root: string, also: string[] = []) {
@@ -177,7 +180,11 @@ export function BottomNavView({
       >
         <span
           aria-hidden
-          className={cn("nav-indicator absolute inset-y-1.5 left-1.5 rounded-2xl", app ? "bg-brand-600" : "bg-brand-50", active < 0 && "opacity-0")}
+          className={cn(
+            "nav-indicator absolute inset-y-1.5 left-1.5 rounded-2xl",
+            app ? "bg-brand-600" : (GROUP_TONE[items[active]?.tone ?? ""]?.soft ?? "bg-brand-50"),
+            active < 0 && "opacity-0",
+          )}
           style={{ width: `calc((100% - 0.75rem) / ${items.length})`, transform: `translateX(${Math.max(active, 0) * 100}%)` }}
         />
         {items.map((item, i) => {
@@ -192,10 +199,10 @@ export function BottomNavView({
               aria-current={on ? "page" : undefined}
               className={cn(
                 "tab-item relative z-10 flex min-w-0 flex-col items-center gap-1 rounded-2xl pt-2 pb-1.5 text-[10px] leading-none min-[390px]:text-[11px]",
-                on ? (app ? "font-semibold text-on-brand" : "font-semibold text-brand-700") : "text-gray-500",
+                on ? (app ? "font-semibold text-on-brand" : cn("font-semibold", GROUP_TONE[item.tone ?? ""]?.text ?? "text-brand-700")) : "text-gray-500",
               )}
             >
-              <span className="tab-icon relative" data-on={on || undefined}>
+              <span className={cn("tab-icon relative", !app && GROUP_TONE[item.tone ?? ""]?.text)} data-on={on || undefined}>
                 <Icon emoji={item.icon} className="size-[22px]" strokeWidth={on ? 2.3 : 1.8} />
                 {badge > 0 && (
                   <span key={badge} data-testid="nav-badge" className="badge-pop absolute -top-1.5 -right-2.5 min-w-[18px] rounded-full bg-accent px-1 text-center text-[10px] leading-[18px] font-bold text-on-accent ring-2 ring-surface">

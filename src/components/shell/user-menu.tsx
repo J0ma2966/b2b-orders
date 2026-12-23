@@ -10,7 +10,8 @@ import { getT } from "@/lib/i18n/server";
 import { LanguageSwitcher } from "./language-switcher";
 
 // Правая часть шапки: колокольчик, имя, выход. Читает сессию, поэтому рендерится внутри Suspense.
-export async function UserMenu() {
+// logout={false}: выход только на странице «Ещё» (кабинет поставщика) — значок в шапке легко задеть случайно
+export async function UserMenu({ logout = true }: { logout?: boolean } = {}) {
   const [auth, t] = await Promise.all([getAuth(), getT()]);
   if (!auth) {
     return (
@@ -34,12 +35,12 @@ export async function UserMenu() {
         )}
       </Link>
       <Link href="/account" className="hidden max-w-40 truncate text-sm text-gray-700 sm:block">{auth.user.fullName}</Link>
-      <form action={logoutAction}>
+      {logout && <form action={logoutAction}>
         <button className="flex items-center gap-1.5 rounded-full p-2 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-900 sm:px-3" aria-label={t("Выйти")} title={t("Выйти")}>
           <LogOut className="size-5 sm:size-4" aria-hidden />
           <span className="hidden sm:inline">{t("Выйти")}</span>
         </button>
-      </form>
+      </form>}
     </div>
   );
 }

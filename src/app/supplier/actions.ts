@@ -1,5 +1,7 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
+import { ALL_TILES } from "./tiles";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -14,9 +16,10 @@ import { isRealFile, saveImage, UploadError } from "@/lib/storage";
 import { actorRoleTag, canManageMember, canSetDelivers } from "@/lib/supplier-roles";
 import { releaseCourierWork } from "@/lib/delivery";
 import { OrderError } from "@/lib/orders";
-import { INN_TAKEN, resubmitSupplier, saveOrderTerms, saveSupplierProfile, saveTerritories } from "@/lib/supplier-settings";
+import { INN_TAKEN, resubmitSupplier, saveOrderTerms, saveSalesMode, saveSupplierProfile, saveTerritories } from "@/lib/supplier-settings";
 import { saveCourierSchedule, saveCourierSplit, saveSchedule } from "@/lib/delivery-schedule";
 import { createMinOrderLimit, deleteMinOrderLimit, updateMinOrderLimit } from "@/lib/min-order";
+import { parseSalesMode } from "@/lib/sales-mode";
 import { coord, formValues, invalid, opt, parseForm, req, success, type FormState } from "@/lib/forms";
 
 const roleTag = actorRoleTag;
@@ -49,6 +52,17 @@ export async function updateOrderTermsAction(_prev: FormState, formData: FormDat
   if (changed === 0) return { ok: true, message: "Изменений нет" };
   revalidatePath("/supplier", "layout");
   return success("Условия заказа сохранены");
+}
+
+// «Как вы продаёте?» — какие разделы показывать в меню
+export async function updateSalesModeAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireSupplier(["OWNER", "ADMIN"]);
+  const mode = parseSalesMode(formData.get("salesMode"));
+  if (!mode) return { fieldErrors: { salesMode: ["Выберите, как вы продаёте"] } };
+  const changed = await saveSalesMode({ role: ctx.membership.role, supplier: ctx.supplier }, mode);
+  if (changed === 0) return { ok: true, message: "Изменений нет" };
+  revalidatePath("/supplier", "layout");
+  return success("Сохранено. Меню обновлено");
 }
 
 // ───────────── Профиль (ТЗ п. 9) ─────────────
@@ -231,6 +245,7 @@ const memberSchema = z.object({
 });
 
 export async function addMemberAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
   const parsed = parseForm(memberSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);
@@ -391,4 +406,15 @@ export async function deleteMinOrderLimitAction(_prev: FormState, formData: Form
   }
   revalidatePath("/supplier/territory", "layout");
   return success("Лимит удалён");
+}
+
+// «Настроить плитки»: что показывать на главной (личная настройка сотрудника, меню не меняется)
+export async function saveHomeTilesAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireSupplier(["OWNER", "ADMIN"]);
+  const all = ALL_TILES.map((i) => i.href);
+  const shown = new Set(formData.getAll("show").map(String));
+  const hiddenTiles = all.filter((h) => !shown.has(h));
+  await db.supplierMember.update({ where: { id: ctx.membership.id }, data: { hiddenTiles } });
+  revalidatePath("/supplier");
+  redirect("/supplier");
 }

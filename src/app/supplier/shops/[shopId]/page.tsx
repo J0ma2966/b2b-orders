@@ -1,6 +1,8 @@
-import Link from "next/link";
+import { CrumbName } from "@/components/shell/crumb-name";
 import { notFound } from "next/navigation";
-import { AlertTriangle, Banknote, CalendarClock, ChevronLeft, PenLine, Phone, Wallet } from "lucide-react";
+import Link from "next/link";
+import { RemindDebtButton } from "@/components/supplier/remind-debt";
+import { AlertTriangle, Banknote, FileText, CalendarClock, PenLine, Phone, Wallet } from "lucide-react";
 import { Alert, Badge, Card, cn, DefinitionList } from "@/components/ui";
 import { CountUp } from "@/components/ui/count-up";
 import { Sheet } from "@/components/ui/sheet";
@@ -47,9 +49,7 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
   return (
     <>
       <div className="mb-3 flex items-center gap-2">
-        <Link href="/supplier/shops" className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-gray-700 shadow-sm ring-1 ring-gray-200/70" aria-label={t("← Магазины")}>
-          <ChevronLeft className="size-5" aria-hidden />
-        </Link>
+        <CrumbName name={shop.name} />
         <h1 className="min-w-0 flex-1 truncate text-lg font-semibold sm:text-xl">{shop.name}</h1>
         <a href={`tel:${shop.phone}`} className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-gray-700 shadow-sm ring-1 ring-gray-200/70" aria-label={t("Позвонить")}>
           <Phone className="size-[18px]" aria-hidden />
@@ -74,7 +74,7 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
               <span className="ml-1.5 text-base font-semibold text-white/85">{t("сум")}</span>
             </div>
             {tone !== "none" && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl bg-white/18 px-3 py-2 text-[13px] leading-snug">
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-white/18 px-3 py-2 text-sm leading-snug">
                 <HeroIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                 <span>
                   {tone === "overdue" && aging
@@ -116,6 +116,14 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
             </Sheet>
           </div>
 
+          {/* Акт сверки за период и напоминание о долге */}
+          <div className="grid grid-cols-2 gap-2">
+            <Link href={`/supplier/act/${shop.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-surface px-3 text-sm font-medium ring-1 ring-gray-300 hover:bg-gray-50" data-testid="recon-link">
+              <FileText className="size-4" aria-hidden /> {t("Акт сверки")}
+            </Link>
+            {balance > 0 ? <RemindDebtButton shopId={shop.id} className="w-full" /> : <span />}
+          </div>
+
           <div className="grid grid-cols-3 gap-2">
             <Stat value={String(stats._count)} label={t("Получено заказов")} />
             <Stat value={compactMoney(Number(stats._sum.total ?? 0), t)} label={t("Оборот")} />
@@ -141,7 +149,7 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
           <h2 className="px-1 font-semibold">{t("История задолженности")}</h2>
           <DebtHistory entries={entries} orderHref={(id) => `/supplier/orders/${id}`} />
           <h2 className="px-1 font-semibold">{t("Заказы")}</h2>
-          <OrdersList rows={orders} href={(id) => `/supplier/orders/${id}`} party={() => shop.name} />
+          <OrdersList rows={orders} href={(id) => `/supplier/orders/${id}`} party={() => null} />
         </div>
         <div className="space-y-4">
           <Card>
@@ -152,7 +160,7 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
                 ["Контакт", shop.contactName],
                 ["Адрес", shop.address],
                 ["ИНН", shop.inn],
-                ["Регистрация", t.date(shop.createdAt)],
+                ["Регистрация", t.day(shop.createdAt)],
               ]}
             />
           </Card>
@@ -173,7 +181,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div className="rounded-2xl bg-surface px-3 py-2.5 ring-1 ring-gray-200/70">
       <b className="block text-sm leading-tight tabular-nums [overflow-wrap:anywhere]">{value}</b>
-      <span className="mt-0.5 block text-[11px] leading-tight text-gray-500">{label}</span>
+      <span className="mt-0.5 block text-xs leading-tight text-gray-500">{label}</span>
     </div>
   );
 }

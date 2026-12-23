@@ -125,7 +125,7 @@ const sup = await phone(supplierPhone, "supplier123", "/supplier");
   await until(() => sql(`SELECT amount::int FROM "MinOrderLimit" WHERE "supplierId" = '${supplierId}'`) === "5000000", "лимит сохранён");
   sql(`DELETE FROM "MinOrderLimit" WHERE "supplierId" = '${supplierId}'`);
 
-  await sup.goto(`${BASE}/supplier/profile`);
+  await sup.goto(`${BASE}/supplier/profile?part=terms`);
   const hour = sup.locator("[name=orderCutoffHour]:visible");
   assert.equal(await hour.getAttribute("inputmode"), "numeric");
   await hour.fill("");
@@ -143,6 +143,7 @@ const sup = await phone(supplierPhone, "supplier123", "/supplier");
 
   await sup.goto(`${BASE}/supplier/catalog/new`);
   assert.equal(await sup.locator("[name=sku]:visible").count(), 0, "поля ввода артикула нет");
+  await sup.locator("[data-testid=more-fields]:visible > summary").click();
   await sup.locator("[data-testid=sku-readonly]:visible").waitFor();
   await sup.locator("[name=name]:visible").fill(`Вафли ${sfx}`);
   // Большое фото (шум 2600×2600, несколько МБ) → в форму попадает файл не больше 1 МБ
@@ -176,6 +177,7 @@ const sup = await phone(supplierPhone, "supplier123", "/supplier");
   const stored = statSync(path.join(process.env.UPLOAD_DIR ?? "./storage/uploads", photo)).size;
   assert.ok(stored <= 100 * 1024, `на сервере фото ${stored} байт`);
   assert.equal(await sup.locator("[name=sku]:visible").count(), 0);
+  await sup.locator("[data-testid=more-fields]:visible > summary").click();
   assert.ok((await sup.locator("[data-testid=sku-readonly]:visible").innerText()).includes(sku), "артикул показан только для чтения");
   log(`артикул ${sku} присвоен автоматически, фото на сервере ${(stored / 1024).toFixed(0)} КБ`);
 }
@@ -351,6 +353,8 @@ let placedOrderId = "";
   assert.ok(cb.y < 400, `комментарий виден сразу: y=${cb.y}`);
   await shot(sup, "supplier-order-comment");
   // Обязательная продажа
+  // Обязательная продажа — среди редких действий под «Ещё действия»
+  await sup.locator("[data-testid=more-actions]:visible > summary").first().click();
   const forced = sup.locator("form:has([name=unitId]:visible)");
   await forced.locator("[name=unitId]:visible").selectOption(`fx-u-${sfx}-a5`);
   await forced.locator("[name=qty]:visible").fill("3");

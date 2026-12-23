@@ -83,7 +83,8 @@ export function DaysForm({
   const dayRow = (p: string, c: string | null) => {
     const cur = days.get(k(p, c)) ?? [];
     return (
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="space-y-2">
+      <div className="grid grid-cols-7 gap-1 sm:flex sm:gap-1.5">
         {DAYS.map((d) => {
           const other = takenBy(p, c, d);
           const on = cur.includes(d);
@@ -96,7 +97,7 @@ export function DaysForm({
               title={other ? t("Этот день у: {name}", { name: who.get(other) ?? "" }) : t(WEEKDAY_FULL[d - 1])}
               onClick={() => toggle(p, c, d)}
               className={cn(
-                "grid size-10 place-items-center rounded-xl text-sm font-semibold ring-1 transition-colors",
+                "grid h-11 place-items-center rounded-xl text-sm font-semibold ring-1 transition-colors sm:w-11",
                 on ? "bg-brand-600 text-on-brand ring-brand-600" : other ? "cursor-not-allowed bg-gray-50 text-gray-300 line-through ring-gray-100" : "bg-surface text-gray-700 ring-gray-200 hover:ring-brand-500",
               )}
             >
@@ -104,9 +105,10 @@ export function DaysForm({
             </button>
           );
         })}
-        <span className="ml-1 flex gap-1">
-          <button type="button" onClick={() => set(p, c, WORK_DAYS)} className="rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50">{t("Пн–Сб")}</button>
-          <button type="button" onClick={() => set(p, c, [])} className="rounded-lg px-2 py-1 text-xs font-medium text-gray-500 hover:bg-gray-100">{t("Сбросить")}</button>
+      </div>
+        <span className="flex w-full gap-2">
+          <button type="button" onClick={() => set(p, c, WORK_DAYS)} className="min-h-10 flex-1 rounded-xl bg-brand-50 px-3 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 sm:flex-none">{t("Пн–Сб")}</button>
+          <button type="button" onClick={() => set(p, c, [])} className="min-h-10 flex-1 rounded-xl bg-surface px-3 text-sm font-semibold text-gray-700 ring-1 ring-gray-300 sm:flex-none">{t("Сбросить")}</button>
         </span>
       </div>
     );
@@ -119,11 +121,11 @@ export function DaysForm({
       <li key={k(p, c)} className="space-y-2 py-3" data-place={p} data-courier={c ?? ""}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <span className="font-medium">{place.get(p)}</span>
-          {cur.length === 0 && <span className="text-xs text-amber-700">{others.length ? t("дни не отмечены") : t("дни не отмечены — доставка каждый день")}</span>}
+          {cur.length === 0 && <span className="text-sm text-amber-700">{others.length ? t("дни не отмечены") : t("дни не отмечены — доставка каждый день")}</span>}
         </div>
         {dayRow(p, c)}
         {others.length > 0 && (
-          <p className="text-xs text-gray-500">
+          <p className="text-sm text-gray-500">
             {others.map((o) => `${who.get(o.courierId!)}: ${o.weekdays.map((d) => t(WEEKDAY_SHORT[d - 1])).join(", ")}`).join(" · ")}
           </p>
         )}
@@ -165,9 +167,7 @@ export function DaysForm({
             <ul className="divide-y divide-gray-100">{free.map((p) => placeRow(p.id, null))}</ul>
           </Card>
         )}
-        <div className="flex flex-wrap gap-2">
-          <SubmitButton>{t("Сохранить расписание")}</SubmitButton>
-        </div>
+        <SubmitButton className="min-h-12 w-full text-[15px]" pendingText="Сохраняем…">{t("Сохранить расписание")}</SubmitButton>
       </div>
       <div className="lg:col-span-2">
         <Card className="lg:sticky lg:top-4">

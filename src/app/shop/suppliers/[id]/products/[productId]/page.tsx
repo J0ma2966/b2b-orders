@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { applyDealerPrices, shopDealerMarkups } from "@/lib/dealer-price";
 import { notFound } from "next/navigation";
 import { cn } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -23,6 +24,8 @@ export default async function ShopProductPage({ params }: PageProps<"/shop/suppl
     include: { units: shopVisibleUnits, category: true },
   });
   if (!product) notFound();
+  // В районе дилера — цена дилера
+  applyDealerPrices([product], await shopDealerMarkups(ctx.shop.id, [supplier.id]));
   const attrs = Array.isArray(product.attributes) ? (product.attributes as { name: string; value: string }[]) : [];
   const [inCart, favs] = await Promise.all([cartQtyByUnit(ctx.shop.id, product.units.map((u) => u.id)), favoriteIds(ctx.shop.id, [product.id])]);
   const photos = product.photoPaths.map((p) => fileUrl(p)!);

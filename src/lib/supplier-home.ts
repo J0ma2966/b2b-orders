@@ -66,8 +66,8 @@ export const TODO_URGENT: Record<TodoKey, boolean> = {
   overdueCommission: true,
 };
 
-// П1: «Сделать сейчас» — что ждёт решения поставщика (только непустые пункты, по порядку)
-export async function supplierTodo(supplierId: string, selfDeliverer: string | null) {
+// Счётчики дел: для «Сделать сейчас» и значков на плитках главной
+export async function supplierTodoCounts(supplierId: string, selfDeliverer: string | null): Promise<Record<TodoKey, number>> {
   const [placed, problems, cancelRequests, replacements, low, debts, overdueCommission, ready, myDeliveries] = await Promise.all([
     db.order.count({ where: { supplierId, status: "PLACED" } }),
     db.order.count({ where: { supplierId, status: "DELIVERY_PROBLEM" } }),
@@ -80,6 +80,14 @@ export async function supplierTodo(supplierId: string, selfDeliverer: string | n
     selfDeliverer ? db.order.count({ where: { supplierId, courierId: selfDeliverer, status: { in: ["ASSIGNED", "IN_TRANSIT"] } } }) : 0,
   ]);
   const overdueDebts = [...debts.values()].filter((d) => d.tone === "overdue").length;
-  const counts: Record<TodoKey, number> = { placed, problems, cancelRequests, overdueDebts, ready, myDeliveries, replacements, lowStock: low.length, overdueCommission };
+  return { placed, problems, cancelRequests, overdueDebts, ready, myDeliveries, replacements, lowStock: low.length, overdueCommission };
+}
+
+// П1: «Сделать сейчас» — что ждёт решения поставщика (только непустые пункты, по порядку)
+export function todoItems(counts: Record<TodoKey, number>) {
   return (Object.keys(TODO_LABEL) as TodoKey[]).filter((k) => counts[k] > 0).map((key) => ({ key, count: counts[key], urgent: TODO_URGENT[key] }));
+}
+
+export async function supplierTodo(supplierId: string, selfDeliverer: string | null) {
+  return todoItems(await supplierTodoCounts(supplierId, selfDeliverer));
 }

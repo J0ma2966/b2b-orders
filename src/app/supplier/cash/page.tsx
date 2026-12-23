@@ -1,48 +1,65 @@
-import { Card, PageHeader } from "@/components/ui";
-import { HandoverRow } from "@/components/orders/cash";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { Card, cn, EmptyState, PageHeader } from "@/components/ui";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { courierCash } from "@/lib/cash";
 import { db } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
-import { HandoverForm } from "./form";
 import { isDeliverer } from "@/lib/supplier-roles";
+import { formatPhone } from "@/lib/phone";
 
-// Д1: касса доставщиков — у кого сколько наличных на руках, приём наличных
+// Д1: касса доставщиков. Первый уровень — у кого сколько наличных на руках, одна крупная цифра на человека.
+// Нажал на доставщика — его страница: принять наличные и история по дням.
 export default async function SupplierCashPage() {
   const [ctx, t] = await Promise.all([requireActiveSupplier(), getT()]);
   // Сдают кассу доставщики и администраторы, которые развозят сами; владельцу сдавать некому
   const couriers = await db.supplierMember.findMany({ where: { supplierId: ctx.supplier.id, role: { in: ["COURIER", "ADMIN"] } }, include: { user: true }, orderBy: { createdAt: "asc" } });
-  const rows = await Promise.all(
-    couriers.map(async (c) => ({
-      c,
-      cash: await courierCash(ctx.supplier.id, c.userId),
-      history: await db.cashHandover.findMany({ where: { supplierId: ctx.supplier.id, courierId: c.userId }, orderBy: { createdAt: "desc" }, take: 5 }),
-    })),
-  );
-  const visible = rows.filter((r) => (r.c.isActive && isDeliverer(r.c)) || r.cash.onHand !== 0);
+  const rows = await Promise.all(couriers.map(async (c) => ({ c, cash: await courierCash(ctx.supplier.id, c.userId) })));
+  const visible = rows.filter((r) => (r.c.isActive && isDeliverer(r.c)) || r.cash.onHand !== 0).sort((a, b) => b.cash.onHand - a.cash.onHand);
+  const totalOnHand = visible.reduce((s, r) => s + r.cash.onHand, 0);
+  const holders = visible.filter((r) => r.cash.onHand > 0).length;
   return (
     <>
-      <PageHeader title="Касса доставщиков" subtitle={t("Наличные, полученные при доставке, минус принятые от доставщика")} />
-      {visible.length === 0 && <p className="text-sm text-gray-500">{t("Доставщиков пока нет")}</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {visible.map(({ c, cash, history }) => (
-          <Card key={c.id} className="space-y-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="font-semibold">{c.user.fullName}</h2>
-              <span className="text-xl font-bold tabular-nums">{t.money(cash.onHand)}</span>
-            </div>
-            <p className="text-sm text-gray-500">{t("Сегодня получено {sum} по {n} заказам", { sum: t.money(cash.today), n: cash.todayOrders })}</p>
-            {cash.onHand > 0 && <HandoverForm courierId={c.userId} onHand={cash.onHand} />}
-            {history.length > 0 && (
-              <ul className="divide-y divide-gray-100 rounded-lg ring-1 ring-gray-100">
-                {history.map((h) => (
-                  <HandoverRow key={h.id} h={h} t={t} />
-                ))}
-              </ul>
-            )}
+      <PageHeader title="Касса доставщиков" subtitle={t("Сколько наличных от магазинов сейчас у каждого доставщика")} />
+      {visible.length === 0 ? (
+        <EmptyState>{t("Доставщиков пока нет")}</EmptyState>
+      ) : (
+        <>
+          <Card className="mb-4" data-testid="cash-total">
+            <div className="text-sm text-gray-600">{t("Всего на руках у доставщиков")}</div>
+            <div className={cn("mt-1 text-3xl font-bold tabular-nums", totalOnHand > 0 ? "text-red-700" : "text-emerald-700")}>{t.money(totalOnHand)}</div>
+            <div className="mt-1 text-sm text-gray-600">{holders ? t("Нужно принять у {n} чел.", { n: holders }) : t("Все сдали деньги")}</div>
           </Card>
-        ))}
-      </div>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {visible.map(({ c, cash }) => (
+              <li key={c.id}>
+                <Link href={`/supplier/cash/${c.userId}`} className="block rounded-2xl bg-surface p-4 ring-1 ring-gray-200 hover:ring-brand-300" data-testid="courier-cash">
+                  <div className="flex items-center gap-3">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 font-bold text-brand-700" aria-hidden>
+                      {c.user.fullName.split(/\s+/).map((w) => w[0]).slice(0, 2).join("")}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{t.person(c.user.fullName)}</span>
+                      <span className="block text-sm text-gray-500">{formatPhone(c.user.phone)}</span>
+                    </span>
+                    <ChevronRight className="size-5 shrink-0 text-gray-400" aria-hidden />
+                  </div>
+                  <div className={cn("mt-3 flex items-baseline justify-between gap-3 rounded-xl px-3.5 py-2.5 ring-1", cash.onHand > 0 ? "bg-red-50 text-red-800 ring-red-200" : "bg-emerald-50 text-emerald-800 ring-emerald-200")}>
+                    <span className="text-sm font-medium">{t(cash.onHand > 0 ? "На руках" : "Всё сдал")}</span>
+                    <b className="text-xl tabular-nums">{t.money(cash.onHand)}</b>
+                  </div>
+                  <div className="mt-2 text-sm text-gray-600">
+                    {cash.todayOrders ? t("Сегодня собрал {sum} с {n} заказов", { sum: t.money(cash.today), n: cash.todayOrders }) : t("Сегодня денег не собирал")}
+                  </div>
+                  <span className={cn("mt-3 flex min-h-12 items-center justify-center rounded-xl text-[15px] font-semibold ring-1", cash.onHand > 0 ? "bg-brand-600 text-on-brand ring-brand-600" : "bg-surface text-gray-800 ring-gray-300")}>
+                    {t(cash.onHand > 0 ? "Принять наличные" : "История по дням")}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }

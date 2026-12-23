@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { revalidatePath } from "next/cache";
 import { requireActiveSupplier } from "@/lib/auth/current";
@@ -56,6 +57,7 @@ export async function assignCourierAction(_prev: FormState, formData: FormData):
 }
 
 export async function addForcedAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const orderId = String(formData.get("orderId") ?? "");
   const unitId = String(formData.get("unitId") ?? "");

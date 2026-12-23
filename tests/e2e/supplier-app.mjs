@@ -36,7 +36,7 @@ const L = (ru, uz) => (lang === "uz" ? uz : ru);
 
 await page.goto(`${BASE}/login`);
 await page.locator("[name=phone]").fill(phone);
-await page.locator("[name=password]").fill("supplier123");
+await page.locator("[name=password]").fill(process.env.SUPPLIER_PASSWORD ?? process.env.TEST_PASSWORD ?? "supplier123");
 await page.locator("button[type=submit]").click();
 await page.waitForURL(`${BASE}/supplier`, { timeout: 15000 });
 
@@ -49,12 +49,11 @@ for (const label of [L("Главная", "Bosh sahifa"), L("Заказы", "Buyu
 // Длинное верхнее меню на телефоне скрыто — разделы в нижней панели и «Ещё»
 assert.equal(await page.locator("header nav").first().isVisible(), false, "на телефоне видно верхнее меню разделов");
 log("нижняя панель: OK");
-// Главная: выручка за сегодня, расчёты с магазинами по цветам, «Мои доставки» (поставщик развозит сам)
+// Главная: выручка за сегодня и плитки разделов, среди них «Мои доставки» (поставщик развозит сам)
 await page.getByTestId("revenue-today").waitFor();
-const money = page.getByTestId("shop-money");
-for (const tone of ["overdue", "due", "prepay"]) assert.equal(await money.locator(`[data-tone=${tone}]`).count(), 1, `на главной нет строки ${tone}`);
-await page.getByTestId("my-deliveries").waitFor();
-log("главная: выручка, расчёты с магазинами, мои доставки: OK");
+await page.getByTestId("home-tiles").waitFor();
+await page.locator('[data-testid=tile][data-href="/supplier/delivery"]').waitFor();
+log("главная: выручка, плитки, мои доставки: OK");
 await page.waitForTimeout(1200);
 await shot("home");
 
@@ -92,7 +91,7 @@ assert.equal(await sheet.getAttribute("data-open"), null, "шторка не з�
 log(`карточка магазина (${heroTone}) и шторка оплаты: OK`);
 
 await bottom.getByText(L("Склад", "Ombor"), { exact: true }).click();
-await page.waitForURL(`${BASE}/supplier/stock`);
+await page.waitForURL(`${BASE}/supplier/catalog`);
 await page.locator("h1").first().waitFor();
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 assert.ok(overflow <= 1, `остатки шире экрана на ${overflow}px`);
@@ -101,21 +100,17 @@ await shot("stock");
 
 await bottom.getByText(L("Ещё", "Yana"), { exact: true }).click();
 await page.waitForURL(`${BASE}/supplier/more`);
-for (const href of ["/supplier/catalog", "/supplier/delivery", "/supplier/team", "/supplier/reports", "/account"]) {
-  await page.locator(`main a[href="${href}"]`).first().waitFor({ timeout: 5000 }).catch((e) => assert.fail(`на экране «Ещё» нет ${href}: ${e.message.split("\n")[0]}`));
+for (const href of ["/supplier/profile", "/supplier/team", "/account"]) {
+  await page.locator(`main a[href="${href}"]`).first().waitFor({ timeout: 5000 }).catch((e) => assert.fail(`в «Настройках» нет ${href}: ${e.message.split("\n")[0]}`));
 }
 await shot("more");
-log("экран «Ещё»: OK");
+log("экран «Настройки»: OK");
 
-// Раздел из «Ещё» — нижняя панель остаётся, подсвечено «Ещё»
-await page.locator('main a[href="/supplier/catalog"]').click();
-await page.waitForURL(`${BASE}/supplier/catalog`);
-await page.locator("h1").first().waitFor();
-assert.equal(await bottom.locator('a[aria-current="page"]').getAttribute("href"), "/supplier/more");
-// Профиль и уведомления — в оформлении кабинета поставщика с той же панелью
+// Профиль — в группе «Настройки», нижняя панель на месте
 await page.goto(`${BASE}/account`);
 await bottom.waitFor();
-log("разделы и профиль с нижней панелью: OK");
+assert.equal(await bottom.locator('a[aria-current="page"]').getAttribute("href"), "/supplier/more");
+log("профиль с нижней панелью: OK");
 
 // Режим доставки и обратно
 await page.goto(`${BASE}/supplier/more`);

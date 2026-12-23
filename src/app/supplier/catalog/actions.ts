@@ -1,4 +1,5 @@
 "use server";
+import { isRepeat, REPEATED } from "@/lib/once";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -130,6 +131,7 @@ function readUnitRows(formData: FormData, skipBlank = false): { rows: UnitRow[];
 }
 
 export async function createProductAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const parsed = parseForm(productSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);
@@ -189,14 +191,22 @@ export async function updateProductAction(_prev: FormState, formData: FormData):
   if (weightError) return { fieldErrors: { weightKg: ["Вес — число, например 1,5"] } };
   if (!(await checkCategory(ctx.supplier.id, data.categoryId))) return { fieldErrors: { categoryId: ["Неверная категория"] } };
   const remove = new Set(formData.getAll("removePhoto").map(String));
+  // «Изменить фото»: новое фото встаёт на место старого (пары replaceOf ↔ photoReplace по порядку)
+  const replaceOf = formData.getAll("replaceOf").map(String);
+  const replaced = new Map<string, string>();
   let added: string[];
   try {
     added = await savePhotos(formData);
+    const files = realFiles(formData, "photoReplace", MAX_PHOTOS);
+    for (const [i, f] of files.entries()) {
+      const old = replaceOf[i];
+      if (old && product.photoPaths.includes(old)) replaced.set(old, await saveProductPhoto(f));
+    }
   } catch (e) {
     if (e instanceof UploadError) return { fieldErrors: { photos: [e.message] } };
     throw e;
   }
-  const photoPaths = [...product.photoPaths.filter((p) => !remove.has(p)), ...added].slice(0, MAX_PHOTOS);
+  const photoPaths = [...product.photoPaths.filter((p) => !remove.has(p)).map((p) => replaced.get(p) ?? p), ...added].slice(0, MAX_PHOTOS);
   // Артикул в форме не меняется; у старого товара без артикула — присваиваем автоматический
   const next = { ...data, sku: product.sku ?? (await nextSku(db, ctx.supplier.id)), photoPaths };
   const changes = diffFields(product as unknown as Record<string, unknown>, next, [
@@ -271,6 +281,34 @@ export async function saveUnitsAction(_prev: FormState, formData: FormData): Pro
   );
 }
 
+// Карточка товара одной кнопкой «Сохранить»: описание, фото, цены, единицы и «коробка = N шт.»
+export async function saveProductCardAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const card = await updateProductAction(prev, formData);
+  if (!card.ok) return card;
+  const units = await saveUnitsAction(prev, formData);
+  if (!units.ok) return units;
+  const ctx = await requireActiveSupplier();
+  let linked = false;
+  for (const unitId of formData.getAll("linkUnit").map(String)) {
+    const baseUnitId = String(formData.get(`link_base_${unitId}`) ?? "");
+    const ratio = baseUnitId ? parseAmount(String(formData.get(`link_ratio_${unitId}`) ?? "")) : null;
+    if (baseUnitId && (ratio === null || Number.isNaN(ratio) || ratio <= 0)) return { error: "Сколько базовых единиц в одной — число больше нуля" };
+    try {
+      const r = await setUnitLink(ctx.supplier.id, unitId, baseUnitId ? { baseUnitId, ratio: ratio! } : null);
+      if (r.changed) {
+        linked = true;
+        await writeAudit({ entity: "ProductUnit", entityId: unitId, action: "unit.link", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, changes: [{ field: "baseQty", old: r.before ?? null, new: ratio }] });
+      }
+    } catch (e) {
+      if (e instanceof OrderError || e instanceof StockError) return { error: e.message };
+      throw e;
+    }
+  }
+  if (linked) revalidatePath("/supplier/catalog", "layout");
+  // Снижение цены на 30%+ уходит на проверку — об этом нужно сказать
+  return success(units.message !== "Единицы и цены сохранены" ? units.message! : "Товар сохранён");
+}
+
 // Л4: «коробка = N шт.»
 export async function setUnitLinkAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await requireActiveSupplier();
@@ -320,6 +358,7 @@ const stockSchema = z.object({
 });
 
 export async function stockOperationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (isRepeat(formData)) return REPEATED;
   const ctx = await requireActiveSupplier();
   const parsed = parseForm(stockSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);
