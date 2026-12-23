@@ -648,7 +648,7 @@ await sup.waitForTimeout(2500);
 await shot(sup, "34-supplier-map");
 await sup.goto(`${BASE}/supplier/audit`);
 await sup.waitForTimeout(800);
-log("журнал поставщика:", await sup.locator("tbody tr:visible").count(), "записей");
+log("журнал поставщика:", await sup.getByTestId("audit-row").count(), "записей");
 await admin.goto(`${BASE}/admin/reports?period=month`);
 await admin.waitForTimeout(1200);
 await shot(admin, "35-admin-reports");
