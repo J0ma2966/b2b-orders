@@ -24,6 +24,8 @@ const lanDevOrigins = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Декодер HEIC на сервере (WASM): подключаем из node_modules как есть, не собираем в бандл
+  serverExternalPackages: ["heic-decode", "libheif-js"],
   allowedDevOrigins: lanDevOrigins,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

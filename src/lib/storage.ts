@@ -4,6 +4,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PRODUCT_PHOTO_BYTES } from "./image-fit";
 import { shrinkImage } from "./image-shrink";
+import { convertibleKind, toJpeg } from "./image-convert";
+import { photoKind } from "./image-types";
 
 // Локальное хранилище файлов. В продакшене заменяется на S3-совместимое без изменения вызовов.
 const ROOT = path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR ?? "./storage/uploads");
@@ -54,10 +56,21 @@ export type CheckedImage = { data: Buffer; ext: string };
 // Проверка картинки без записи на диск: формы, где сохранение зависит от следующих шагов
 // (регистрация ждёт код подтверждения), проверяют файл заранее, а пишут его только в конце.
 export async function checkImage(file: File, maxBytes = MAX_IMAGE_BYTES): Promise<CheckedImage> {
-  const ext = IMAGE_TYPES[file.type];
-  if (!ext) throw new UploadError("Допустимы изображения JPG, PNG или WEBP");
+  const kind = photoKind(file);
+  if (!kind) throw new UploadError("Допустимы изображения JPG, PNG или WEBP");
   if (file.size > maxBytes) throw new UploadError(maxBytes === MAX_IMAGE_BYTES ? "Файл больше 10 МБ" : "Фото больше 1 МБ");
   const data = Buffer.from(await file.arrayBuffer());
+  if (kind === "convert") {
+    // HEIC/AVIF храним как JPG: их показывают не все браузеры
+    if (!convertibleKind(data)) throw new UploadError("Допустимы изображения JPG, PNG или WEBP");
+    try {
+      return { data: await toJpeg(data), ext: "jpg" };
+    } catch (e) {
+      console.error("[image-convert]", e);
+      throw new UploadError("Не удалось прочитать фото, выберите другое");
+    }
+  }
+  const ext = IMAGE_TYPES[file.type];
   if (!hasSignature(data, ext)) throw new UploadError("Допустимы изображения JPG, PNG или WEBP");
   return { data, ext };
 }

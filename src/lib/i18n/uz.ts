@@ -1941,6 +1941,7 @@ const uz: Record<string, string> = {
   "Выбрано {n} из {m}": "{m} tadan {n} tasi tanlandi",
   "Поиск поставщика": "Yetkazib beruvchini qidirish",
   "Не удалось сжать фото, выберите другое": "Fotoni siqib boʻlmadi, boshqasini tanlang",
+  "Не удалось прочитать фото, выберите другое": "Fotoni oʻqib boʻlmadi, boshqasini tanlang",
   "Сжимаем фото…": "Foto siqilmoqda…",
   "Фото больше 1 МБ": "Foto 1 MB dan katta",
   "Открыть заказ →": "Buyurtmani ochish →",

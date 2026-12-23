@@ -1,6 +1,7 @@
 "use client";
 
 import { FileInput } from "@/components/ui/file-input";
+import { PHOTO_ACCEPT } from "@/lib/image-types";
 import { Field, Input, RequiredMark, Textarea } from "@/components/ui";
 import { MapPicker } from "@/components/map/map-picker";
 import { TerritorySelect } from "@/components/territory/territory-select";
@@ -63,7 +64,7 @@ export function SupplierFields({
           <Textarea name="description" rows={5} defaultValue={v.description} />
         </Field>
         <Field label="Логотип" name="logo" error={e.logo} hint="JPG, PNG или WEBP до 10 МБ">
-          <FileInput name="logo" accept="image/jpeg,image/png,image/webp" label="Выбрать логотип" />
+          <FileInput name="logo" accept={PHOTO_ACCEPT} label="Выбрать логотип" />
         </Field>
       </fieldset>
       <fieldset className="space-y-4">
