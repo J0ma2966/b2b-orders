@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { Card, EmptyState, PageHeader, cn, actionLink } from "@/components/ui";
+import { ButtonLink, Card, EmptyState, PageHeader, cn } from "@/components/ui";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { dealerCandidates, dealersOverview, type DealerRow } from "@/lib/dealers";
 import { DEBT_OWNER } from "@/lib/dealer-core";
@@ -36,7 +36,7 @@ export default async function DealersPage() {
       )}
 
       {dealers.length === 0 ? (
-        <EmptyState>{t("Дилеров пока нет. Отметьте доставщика дилером ниже.")}</EmptyState>
+        <EmptyState>{t("Дилеров пока нет. Добавьте дилера ниже.")}</EmptyState>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2" data-testid="dealers">
           {dealers.map((d) => (
@@ -48,12 +48,14 @@ export default async function DealersPage() {
       <Card className="mt-6">
         <h2 className="font-semibold">{t("Добавить дилера")}</h2>
         <p className="mb-3 text-sm text-gray-500">{t("Дилер — доставщик из «Сотрудники и доставщики». Его районы задаются в «Районы и дни доставки»: заказы магазинов этих районов назначаются ему.")}</p>
+        <ButtonLink href="/supplier/team?add=dealer" className="mb-3 w-full" data-testid="new-dealer">{t("+ Новый дилер (имя и телефон)")}</ButtonLink>
         {candidates.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            {t("Все доставщики уже дилеры.")} <Link href="/supplier/team" className={`${actionLink} mt-2`}>{t("Добавить сотрудника →")}</Link>
-          </p>
+          <p className="text-sm text-gray-500">{t("Все доставщики уже дилеры.")}</p>
         ) : (
-          <AddDealerForm candidates={candidates} />
+          <>
+            <p className="mb-2 text-sm font-semibold text-gray-700">{t("Или сделайте дилером того, кто уже развозит:")}</p>
+            <AddDealerForm candidates={candidates} />
+          </>
         )}
       </Card>
     </>

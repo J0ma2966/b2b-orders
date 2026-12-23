@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { addToCart, assignCourier, checkout, makeReady, suggestedCourier, supplierOrderAction } from "@/lib/orders";
 import { confirmDelivery, startDelivery } from "@/lib/delivery";
 import { applyStock } from "@/lib/stock";
-import { acceptHandover, courierCash } from "@/lib/cash";
+import { acceptHandover, cashOnHandTotal, courierCash } from "@/lib/cash";
 import { canSetDelivers, delivererWhere, handsOverCash, isDeliverer } from "@/lib/supplier-roles";
 
 const enabled = !!process.env.TEST_DATABASE_URL;
@@ -100,6 +100,8 @@ describe.skipIf(!enabled)("поставщик-ИП развозит сам", () 
     // Наличные видны в кассе, но владелец не сдаёт их сам себе
     expect((await courierCash(supplierId, ownerId)).today).toBe(8000);
     await expect(acceptHandover(supplierId, ownerId, 8000, null)).rejects.toThrow("Доставщик не найден");
+    // …и в «У доставщиков» на главной эти деньги не попадают (как и в «Кассе доставщиков»)
+    expect(await cashOnHandTotal(supplierId)).toBe(0);
   });
 
   it("администратор, который развозит, сдаёт кассу как доставщик", async () => {
@@ -112,6 +114,7 @@ describe.skipIf(!enabled)("поставщик-ИП развозит сам", () 
     const h1 = await acceptHandover(supplierId, adminId, 2000, null);
     expect(h1.diff).toBe(0);
     expect((await courierCash(supplierId, adminId)).onHand).toBe(0);
+    expect(await cashOnHandTotal(supplierId)).toBe(0);
   });
 
   it("закреплённым за районом может быть сам поставщик", async () => {

@@ -88,11 +88,32 @@ export async function courierCashDays(supplierId: string, courierId: string, onH
   return cashByDay(days, new Map(took.map((r) => [r.day, r.sum])), new Map(handed.map((r) => [r.day, r.sum])), onHandNow);
 }
 
-// Наличные у всех доставщиков вместе (главная): получено наличными минус сданное
-export async function cashOnHandTotal(supplierId: string) {
-  const [got, handed] = await Promise.all([
-    db.order.aggregate({ where: { supplierId, courierId: { not: null }, receivedMethod: "CASH", receivedAmount: { not: null } }, _sum: { receivedAmount: true } }),
-    db.cashHandover.aggregate({ where: { supplierId }, _sum: { amount: true } }),
+// Кто держит кассу поставщика: доставщики и администраторы (и уволенные, если у них остались деньги).
+// Владелец сюда не входит: если он развозит сам, наличные уже у него, сдавать некому.
+// Один расчёт для главной («У доставщиков») и для страницы «Касса доставщиков».
+export async function cashHolders(supplierId: string) {
+  const [members, got, handed] = await Promise.all([
+    db.supplierMember.findMany({ where: { supplierId }, include: { user: true }, orderBy: { createdAt: "asc" } }),
+    db.order.groupBy({ by: ["courierId"], where: { supplierId, courierId: { not: null }, receivedMethod: "CASH", receivedAmount: { not: null } }, _sum: { receivedAmount: true } }),
+    db.cashHandover.groupBy({ by: ["courierId"], where: { supplierId }, _sum: { amount: true } }),
   ]);
-  return r2(num(got._sum.receivedAmount) - num(handed._sum.amount));
+  const gotBy = new Map(got.map((g) => [g.courierId!, num(g._sum.receivedAmount)]));
+  const handedBy = new Map(handed.map((h) => [h.courierId, num(h._sum.amount)]));
+  const onHandOf = (id: string) => r2((gotBy.get(id) ?? 0) - (handedBy.get(id) ?? 0));
+  const owners = new Set(members.filter((m) => m.role === "OWNER").map((m) => m.userId));
+  const staff = members.filter((m) => m.role !== "OWNER");
+  const known = new Set(members.map((m) => m.userId));
+  // Бывшие сотрудники (запись удалена), у которых остались несданные наличные
+  const goneIds = [...new Set([...gotBy.keys(), ...handedBy.keys()])].filter((id) => !known.has(id) && !owners.has(id) && onHandOf(id) !== 0);
+  const gone = goneIds.length ? await db.user.findMany({ where: { id: { in: goneIds } } }) : [];
+  return [
+    ...staff.map((m) => ({ userId: m.userId, user: m.user, member: m, onHand: onHandOf(m.userId) })),
+    ...gone.map((u) => ({ userId: u.id, user: u, member: null, onHand: onHandOf(u.id) })),
+  ];
+}
+
+// Наличные у всех доставщиков вместе (главная) — та же сумма, что «Всего на руках» в кассе
+export async function cashOnHandTotal(supplierId: string) {
+  const holders = await cashHolders(supplierId);
+  return r2(holders.reduce((sum, h) => sum + h.onHand, 0));
 }

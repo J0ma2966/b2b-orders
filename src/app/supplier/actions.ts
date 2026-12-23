@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { parseMarkup } from "@/lib/dealer-core";
 import { getAuth, requireSupplier } from "@/lib/auth/current";
 import { generateTempPassword, hashPassword } from "@/lib/auth/password";
 import { writeAudit } from "@/lib/audit";
@@ -241,7 +242,8 @@ const memberSchema = z.object({
     if (!p) ctx.addIssue({ code: "custom", message: "Телефон в формате +998 90 123-45-67" });
     return p ?? "";
   }),
-  role: z.enum(["ADMIN", "COURIER"]),
+  // «Дилер» (режим «через дилеров по районам») — это доставщик с отметкой дилера и наценкой
+  role: z.enum(["ADMIN", "COURIER", "DEALER"]),
 });
 
 export async function addMemberAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -249,8 +251,12 @@ export async function addMemberAction(_prev: FormState, formData: FormData): Pro
   const ctx = await requireSupplier(["OWNER", "ADMIN"]);
   const parsed = parseForm(memberSchema, formData);
   if (!parsed.success) return invalid(parsed.error, formData);
-  const { fullName, phone, role } = parsed.data;
+  const { fullName, phone } = parsed.data;
+  const asDealer = parsed.data.role === "DEALER";
+  const role: "ADMIN" | "COURIER" = parsed.data.role === "DEALER" ? "COURIER" : parsed.data.role;
   if (!canManageMember(ctx.membership.role, role)) return { error: "Недостаточно прав для добавления этой роли" };
+  const markup = asDealer ? parseMarkup(String(formData.get("markup") ?? "").trim() || "0") : 0;
+  if (markup === null) return { fieldErrors: { markup: ["Наценка — число от 0 до 500"] }, values: formValues(formData) };
 
   let user = await db.user.findUnique({ where: { phone } });
   let tempPassword: string | undefined;
@@ -268,6 +274,11 @@ export async function addMemberAction(_prev: FormState, formData: FormData): Pro
     user = await db.user.create({ data: { phone, fullName, passwordHash: await hashPassword(tempPassword), mustChangePassword: true } });
   }
   const member = await db.supplierMember.create({ data: { supplierId: ctx.supplier.id, userId: user.id, role } });
+  if (asDealer) {
+    const d = await db.dealer.upsert({ where: { supplierId_userId: { supplierId: ctx.supplier.id, userId: user.id } }, update: { markupPercent: markup }, create: { supplierId: ctx.supplier.id, userId: user.id, markupPercent: markup } });
+    await writeAudit({ entity: "Dealer", entityId: d.id, action: "create", actorRole: roleTag(ctx.membership.role), supplierId: ctx.supplier.id, changes: [{ field: "markupPercent", old: null, new: markup }] });
+    revalidatePath("/supplier/dealers");
+  }
   await writeAudit({
     entity: "SupplierMember",
     entityId: member.id,
