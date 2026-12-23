@@ -3,9 +3,9 @@
 import { BigPhotos } from "./big-photos";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useT } from "@/lib/i18n/client";
-import { compressImage } from "@/lib/image-compress";
+import { compressImage, needsConvert } from "@/lib/image-compress";
+import { PHOTO_ACCEPT, photoKind } from "@/lib/image-types";
 
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 10 * 1024 * 1024;
 
 type Item = { file: File; url: string };
@@ -70,17 +70,22 @@ export function PhotoInput({
   async function add(e: ChangeEvent<HTMLInputElement>) {
     const picked = Array.from(e.target.files ?? []);
     e.target.value = "";
-    // С сжатием исходник может быть большим: на сервер уйдёт уже уменьшенный файл
-    const limit = compressTo ? 40 * 1024 * 1024 : MAX_BYTES;
-    let ok = picked.filter((f) => TYPES.includes(f.type) && f.size <= limit);
+    // С сжатием исходник может быть большим: на сервер уйдёт уже уменьшенный файл.
+    // HEIC/AVIF тоже переводятся в JPG здесь, в браузере.
+    const limit = (f: File) => (compressTo || needsConvert(f) ? 40 * 1024 * 1024 : MAX_BYTES);
+    let ok = picked.filter((f) => photoKind(f) && f.size <= limit(f));
     let failed: string | null =
-      ok.length === picked.length ? null : t(picked.some((f) => !TYPES.includes(f.type)) ? "Допустимы изображения JPG, PNG или WEBP" : compressTo ? "Файл слишком большой" : "Файл больше 10 МБ");
-    if (compressTo && ok.length) {
+      ok.length === picked.length ? null : t(picked.some((f) => !photoKind(f)) ? "Допустимы изображения JPG, PNG или WEBP" : compressTo ? "Файл слишком большой" : "Файл больше 10 МБ");
+    if (ok.some((f) => compressTo || needsConvert(f))) {
       setBusy(true);
       const done: File[] = [];
       for (const f of ok) {
+        if (!compressTo && !needsConvert(f)) {
+          done.push(f);
+          continue;
+        }
         try {
-          done.push(await compressImage(f, compressTo));
+          done.push(await compressImage(f, compressTo ?? MAX_BYTES));
         } catch {
           failed = t("Не удалось сжать фото, выберите другое");
         }
@@ -115,9 +120,9 @@ export function PhotoInput({
   return (
     <div role="group" aria-labelledby={`${name}-label`}>
       <span id={`${name}-label`} className="mb-1 block text-sm font-medium text-gray-700">{t(label)}</span>
-      <input ref={field} type="file" name={name} multiple={max > 1} accept={TYPES.join(",")} className="sr-only" tabIndex={-1} aria-hidden="true" />
+      <input ref={field} type="file" name={name} multiple={max > 1} accept={PHOTO_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true" />
       <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={add} />
-      <input ref={gallery} type="file" accept={TYPES.join(",")} multiple={max > 1} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={add} />
+      <input ref={gallery} type="file" accept={PHOTO_ACCEPT} multiple={max > 1} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={add} />
       {/* Две кнопки рядом на всю ширину; на узком экране — друг под другом, тоже на всю ширину */}
       <div className="grid grid-cols-1 gap-2 min-[340px]:grid-cols-2">
         <button type="button" className={button} disabled={full || busy} onClick={() => camera.current?.click()}>{t("📷 Снять фото")}</button>
