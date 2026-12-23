@@ -151,13 +151,15 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
               <ul className="mt-2 divide-y divide-black/[0.06] text-[15px]">
                 {c.items.map((it) => (
                   <li key={it.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5", !on(it.id) && "opacity-55")}>
-                    <input type="checkbox" className={box} checked={on(it.id)} onChange={(e) => change([it.id], e.target.checked)} aria-label={it.name} data-testid="cart-item-check" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block leading-snug font-semibold break-words">{it.name}</span>
-                      <span className="block text-sm text-gray-600 tabular-nums">
-                        {it.price} × {it.qty} = <b className="text-ink">{t.money(it.sum)}</b>
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                      <input type="checkbox" className={cn(box, "mt-0.5")} checked={on(it.id)} onChange={(e) => change([it.id], e.target.checked)} data-testid="cart-item-check" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block leading-snug font-semibold break-words">{it.name}</span>
+                        <span className="block text-sm text-gray-600 tabular-nums">
+                          {it.price} × {it.qty} = <b className="text-ink">{t.money(it.sum)}</b>
+                        </span>
                       </span>
-                    </span>
+                    </label>
                     {it.editable && (
                       <span className="ml-8 flex w-full justify-end min-[400px]:ml-0 min-[400px]:w-auto">
                         <CartStepper supplierId={c.supplierId} unitId={it.unitId} qty={it.count} max={it.max} min={it.min} label={it.name} unit={it.unit} row />

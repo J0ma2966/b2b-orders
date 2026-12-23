@@ -96,9 +96,9 @@ export async function SupplierStrip({ suppliers, shopTerritoryId }: { suppliers:
   const terms = await Promise.all(shown.map((s) => supplierTermsForShop(db, s.id, shopTerritoryId)));
   return (
     <section>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="font-display text-xl font-bold">{t("Вам доставляют")}</h2>
-        <span className="flex shrink-0 gap-2">
+        <span className="flex flex-wrap gap-2">
           <Link href="/shop/delivery-days" className="rounded-full border border-black/15 bg-surface px-3 py-1.5 text-sm font-bold">{t("Дни доставки")}</Link>
           <Link href="/shop/suppliers" className="rounded-full border border-black/15 bg-surface px-3 py-1.5 text-sm font-bold">{t("Все")}</Link>
         </span>
