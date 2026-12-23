@@ -52,7 +52,7 @@ export default async function ReconciliationPage({ params, searchParams }: PageP
   const side = (n: number) => (n > 0 ? t("долг магазина") : n < 0 ? t("переплата магазина") : t("расчёты закрыты"));
   return (
     <>
-      <PrintBar back={`/supplier/shops/${shopId}`} />
+      <PrintBar back={`/supplier/act/${shopId}?period=custom&from=${fromStr}&to=${toStr}`} />
       <form className="mb-4 flex flex-wrap items-end gap-2 print:hidden" data-testid="recon-period">
         <label className="text-xs text-gray-500">
           {t("С")}

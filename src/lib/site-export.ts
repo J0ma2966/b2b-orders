@@ -7,6 +7,7 @@ import { buildReport } from "@/lib/reports";
 import { ORDER_STATUS_LABEL, orderStatusFilter } from "@/lib/order-core";
 import { parsePeriod, periodRange } from "@/lib/report-core";
 import type { Sheet } from "@/lib/xlsx";
+import { actPeriod, actSheets, buildAct } from "@/lib/act";
 import { REPORT_KINDS, supplierReportSheets } from "@/lib/report-export";
 
 // П7: выгрузка сайта в Excel — /api/export/{supplier|shop|admin}/{orders|debts|report|catalog}?…
@@ -23,6 +24,11 @@ export async function siteExportSheets(scope: string, kind: string, sp: URLSearc
   if (scope === "supplier") {
     const ctx = await requireActiveSupplier();
     if ((REPORT_KINDS as readonly string[]).includes(kind)) return supplierReportSheets(ctx.supplier.id, kind, sp, t);
+    if (kind === "act") {
+      const { fromStr, toStr } = actPeriod(Object.fromEntries(sp));
+      const act = await buildAct(ctx.supplier.id, str("shop"), fromStr, toStr);
+      return act && actSheets(act, fromStr, toStr, ctx.supplier.displayName, t);
+    }
     return supplierExportSheets(ctx.supplier.id, kind, q, t);
   }
   if (scope === "shop") {

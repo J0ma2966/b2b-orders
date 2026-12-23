@@ -39,6 +39,17 @@ await shot(phone, "04-telefon-kassa", true);
 await phone.getByTestId("courier-cash").first().click();
 await phone.getByTestId("cash-days").waitFor();
 await shot(phone, "04-telefon-kassa-po-dnyam", true);
+// Акт сверки на телефоне: итог словами, операции по дням, «Должен на …» = долг магазина
+await go(phone, `/supplier/act/${debtor}?period=custom&from=2026-01-01&to=${new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10)}`);
+await phone.getByTestId("act-total").waitFor();
+const actClosing = (await phone.getByTestId("act-closing").locator("b").innerText()).replace(/\D/g, "");
+const actBalance = one(`SELECT round(balance)::text FROM "ShopAccount" WHERE "shopId" = '${debtor}' AND "supplierId" = '${supplierId}'`);
+assert.equal(actClosing, actBalance, "итог акта = долг магазина");
+assert.ok((await phone.getByTestId("act-ops").locator("li").count()) > 0, "операции по дням");
+const actXlsx = await phone.request.get(new URL(await phone.getByTestId("export-bar").locator("a").getAttribute("href"), phone.url()).href);
+assert.equal(actXlsx.status(), 200, "Excel акта скачивается");
+assert.match(decodeURIComponent(actXlsx.headers()["content-disposition"] ?? ""), /\.xlsx/);
+await shot(phone, "04b-telefon-akt-sverki", true);
 await phone.context().close();
 
 const desk = await login(DESKTOP);

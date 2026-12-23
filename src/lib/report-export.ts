@@ -105,8 +105,9 @@ const FILE_TITLE: Record<string, string> = {
   couriers: "Доставщики",
   "shops-report": "Покупки магазинов",
   "products-report": "Продажи товаров",
+  act: "Акт сверки",
 };
-const PERIOD_KINDS = new Set(["report", "sales", "couriers", "shops-report", "products-report"]);
+const PERIOD_KINDS = new Set(["report", "sales", "couriers", "shops-report", "products-report", "act"]);
 
 const dmy = (iso: string) => {
   const [y, m, d] = iso.split("-");

@@ -118,7 +118,7 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
 
           {/* Акт сверки за период и напоминание о долге */}
           <div className="grid grid-cols-2 gap-2">
-            <Link href={`/documents/supplier/reconciliation/${shop.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-surface px-3 text-sm font-medium ring-1 ring-gray-300 hover:bg-gray-50" data-testid="recon-link">
+            <Link href={`/supplier/act/${shop.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-surface px-3 text-sm font-medium ring-1 ring-gray-300 hover:bg-gray-50" data-testid="recon-link">
               <FileText className="size-4" aria-hidden /> {t("Акт сверки")}
             </Link>
             {balance > 0 ? <RemindDebtButton shopId={shop.id} className="w-full" /> : <span />}
