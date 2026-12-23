@@ -3,7 +3,7 @@
 import { FileInput } from "@/components/ui/file-input";
 import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Field, Input } from "@/components/ui";
+import { Alert, Field } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatQty } from "@/lib/catalog";
 import { useT } from "@/lib/i18n/client";

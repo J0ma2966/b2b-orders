@@ -87,7 +87,7 @@ export default async function SupplierMorePage() {
                 <ChevronRight className="size-4 text-gray-300" aria-hidden />
               </Link>
             ))}
-            <Link href="/supplier/profile#sales-mode" className={row} data-testid="sales-mode-link">
+            <Link href="/supplier/profile?part=sales" className={row} data-testid="sales-mode-link">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700" aria-hidden><Icon emoji="🚚" className="size-[18px]" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block">{t("Как вы продаёте?")}</span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { NumInput, formatDigits } from "@/components/ui/num-input";
+
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, Field, Input, Select } from "@/components/ui";
@@ -161,7 +163,7 @@ function UnitBlock({ unit: u, bases, single }: { unit: UnitView; bases: { id: st
       </div>
       <div className="mt-2 grid grid-cols-2 items-start gap-2">
         <Field label="Цена, сум">
-          <Input name="existingPrice" inputMode="decimal" defaultValue={u.price} placeholder={t("без цены")} />
+          <NumInput name="existingPrice" group defaultValue={u.price ? formatDigits(String(Math.round(Number(u.price)))) : ""} placeholder={t("без цены")} />
         </Field>
         <Field label="Минимум в заказе" hint="Пусто — сколько угодно">
           <Input name="existingMin" inputMode="decimal" defaultValue={u.minQty === "0" ? "" : u.minQty} />

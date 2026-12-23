@@ -1,5 +1,7 @@
 "use client";
 
+import { NumInput } from "@/components/ui/num-input";
+
 import { useActionState, useEffect, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Field, Input } from "@/components/ui";
@@ -23,7 +25,7 @@ export function CreditForm({ shopId, creditAllowed, creditLimit, paymentTermDays
         <input type="checkbox" name="creditAllowed" defaultChecked={creditAllowed} className="size-5 accent-brand-600" /> {t("Разрешить работу в долг")}
       </label>
       <Field label="Лимит задолженности, сум" name="creditLimit" error={state.fieldErrors?.creditLimit} hint="Пусто — без лимита">
-        <Input name="creditLimit" inputMode="decimal" defaultValue={state.values?.creditLimit ?? creditLimit} />
+        <NumInput name="creditLimit" group defaultValue={state.values?.creditLimit ?? (creditLimit ? String(Math.round(Number(creditLimit))) : "")} />
       </Field>
       <Field label="Отсрочка оплаты, дней" name="paymentTermDays" error={state.fieldErrors?.paymentTermDays} hint="Пусто — без срока. При просрочке новые заказы только с полной оплатой">
         <Input name="paymentTermDays" type="number" min={1} max={365} defaultValue={state.values?.paymentTermDays ?? paymentTermDays} />

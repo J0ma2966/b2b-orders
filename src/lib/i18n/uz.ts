@@ -2786,6 +2786,12 @@ const uz: Record<string, string> = {
   "Выбрать логотип": "Logotipni tanlash",
   "Выбрать файл": "Faylni tanlash",
   "Файл не выбран": "Fayl tanlanmagan",
+  // акт сверки у магазина
+  "Открыть →": "Ochish →",
+  "Вы должны сейчас": "Hozir qarzingiz",
+  "Взяли товара ({n})": "Tovar oldingiz ({n})",
+  "Оплатили ({n})": "Toʻladingiz ({n})",
+  "Вы должны на {date}": "{date} holatiga qarzingiz",
 };
 
 export default uz;

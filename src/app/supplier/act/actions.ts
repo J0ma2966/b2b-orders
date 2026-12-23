@@ -37,7 +37,7 @@ export async function sendActAction(_prev: FormState, formData: FormData): Promi
       `Оплатили ${formatMoney(act.paid.sum)}`,
       `Долг на ${d(toStr)}: ${formatMoney(act.closing)}`,
     ].join(" · "),
-    link: "/shop/debts",
+    link: `/shop/act/${ctx.supplier.id}?period=custom&from=${fromStr}&to=${toStr}`,
     entity: "ActPeriod",
     entityId: key,
   }, db, true);

@@ -105,6 +105,7 @@ export const METHOD_WORD: Record<PaymentMethod, string> = { CASH: "наличн�
 
 // Excel: шапка, «было на начало», все операции, «должен на конец»
 export function actSheets(act: Act, fromStr: string, toStr: string, supplierName: string, t: T): Sheet[] {
+  // Шапка: «Поставщик — Магазин»
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const plus = act.rows.reduce((s, e) => s + Math.max(0, e.amount), 0);
   const minus = act.rows.reduce((s, e) => s - Math.min(0, e.amount), 0);

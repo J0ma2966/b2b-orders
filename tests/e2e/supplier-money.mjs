@@ -51,6 +51,14 @@ assert.equal(actXlsx.status(), 200, "Excel акта скачивается");
 assert.match(decodeURIComponent(actXlsx.headers()["content-disposition"] ?? ""), /\.xlsx/);
 await shot(phone, "04b-telefon-akt-sverki", true);
 await phone.context().close();
+// Тот же акт глазами магазина: «Вы должны на …» = тот же долг
+const shopPhone = one(`SELECT u.phone FROM "ShopMember" m JOIN "User" u ON u.id = m."userId" WHERE m."shopId" = '${debtor}' AND m.role = 'OWNER' LIMIT 1`);
+const shopPage = await login(PHONE, shopPhone);
+await go(shopPage, `/shop/act/${supplierId}?period=custom&from=2026-01-01&to=${new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10)}`);
+await shopPage.getByTestId("act-total").waitFor();
+assert.equal((await shopPage.getByTestId("act-closing").locator("b").innerText()).replace(/\D/g, ""), actBalance, "акт у магазина = акт у поставщика");
+await shot(shopPage, "04c-telefon-akt-u-magazina", true);
+await shopPage.context().close();
 
 const desk = await login(DESKTOP);
 await go(desk, "/supplier/money");

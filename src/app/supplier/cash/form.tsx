@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDigits } from "@/components/ui/num-input";
+
 import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -12,7 +14,7 @@ import { acceptHandoverAction } from "./actions";
 export function HandoverForm({ courierId, onHand }: { courierId: string; onHand: number }) {
   const t = useT();
   const [state, action, pending] = useActionState(acceptHandoverAction, initialFormState);
-  const [amount, setAmount] = useState(String(onHand));
+  const [amount, setAmount] = useState(() => formatDigits(String(Math.round(onHand)), { group: true }));
   const n = Number(amount.replace(/\s/g, "").replace(",", "."));
   const diff = Number.isFinite(n) ? Math.round((onHand - n) * 100) / 100 : 0;
   return (
@@ -21,7 +23,7 @@ export function HandoverForm({ courierId, onHand }: { courierId: string; onHand:
       <input type="hidden" name="courierId" value={courierId} />
       <div className="grid gap-3">
         <Field label="Принято, сум" name="amount" error={state.fieldErrors?.amount}>
-          <Input name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="text-lg font-semibold" />
+          <Input name="amount" inputMode="numeric" autoComplete="off" value={amount} onChange={(e) => setAmount(formatDigits(e.target.value, { group: true, maxLength: 13 }))} className="text-lg font-semibold tabular-nums" />
         </Field>
         <Field label="Комментарий" name="comment" hint="Необязательно">
           <Input name="comment" defaultValue={state.values?.comment} />

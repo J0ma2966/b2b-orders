@@ -35,6 +35,11 @@ export default async function ShopSupplierPage({ params, searchParams }: PagePro
     <>
       <SupplierHero supplier={supplier} shop={ctx.shop} subtitle={supplier.description ?? categories.slice(0, 3).map((c) => c.name).join(" · ")} />
       {account && <ShopMoneyNote balance={Number(account.balance)} viewer="shop" className="mb-4" />}
+      {account && (
+        <Link href={`/shop/act/${supplier.id}`} className="mb-4 flex min-h-12 items-center justify-center rounded-2xl bg-surface px-4 text-[15px] font-semibold ring-1 ring-black/10" data-testid="shop-act-link">
+          {t("Акт сверки")}
+        </Link>
+      )}
       {supplier.ordersDisabled && <div className="mb-4"><Alert tone="warning">{t("Поставщик временно не принимает новые заказы.")}</Alert></div>}
       <form className="mb-3 flex gap-2" role="search">
         {categoryId && <input type="hidden" name="c" value={categoryId} />}

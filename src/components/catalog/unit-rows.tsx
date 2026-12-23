@@ -1,5 +1,7 @@
 "use client";
 
+import { NumInput } from "@/components/ui/num-input";
+
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Input, Select } from "@/components/ui";
@@ -51,12 +53,7 @@ export function UnitRows({ initial = 1 }: { initial?: number }) {
             <span className="mb-1 block text-sm font-medium text-gray-700 sm:hidden">
               {t("Цена, сум")}
             </span>
-            <Input
-              name="unitPrice"
-              aria-label={t("Цена")}
-              inputMode="decimal"
-              placeholder={t("Цена")}
-            />
+            <NumInput name="unitPrice" group aria-label={t("Цена")} placeholder={t("Цена")} />
           </label>
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-gray-700 sm:hidden">

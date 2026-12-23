@@ -125,7 +125,7 @@ const sup = await phone(supplierPhone, "supplier123", "/supplier");
   await until(() => sql(`SELECT amount::int FROM "MinOrderLimit" WHERE "supplierId" = '${supplierId}'`) === "5000000", "лимит сохранён");
   sql(`DELETE FROM "MinOrderLimit" WHERE "supplierId" = '${supplierId}'`);
 
-  await sup.goto(`${BASE}/supplier/profile`);
+  await sup.goto(`${BASE}/supplier/profile?part=terms`);
   const hour = sup.locator("[name=orderCutoffHour]:visible");
   assert.equal(await hour.getAttribute("inputmode"), "numeric");
   await hour.fill("");

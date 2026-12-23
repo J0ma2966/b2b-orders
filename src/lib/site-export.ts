@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma, OrderStatus } from "@/generated/prisma/client";
 import { requireActiveSupplier, requireShopOwner, requireShop, requireSuperAdmin } from "@/lib/auth/current";
 import { getT } from "@/lib/i18n/server";
+import { db } from "@/lib/db";
 import { ordersSheet, reportSheets, shopExportSheets, supplierExportSheets } from "@/lib/exports";
 import { buildReport } from "@/lib/reports";
 import { ORDER_STATUS_LABEL, orderStatusFilter } from "@/lib/order-core";
@@ -33,6 +34,11 @@ export async function siteExportSheets(scope: string, kind: string, sp: URLSearc
   }
   if (scope === "shop") {
     const ctx = kind === "orders" ? await requireShop() : await requireShopOwner();
+    if (kind === "act") {
+      const { fromStr, toStr } = actPeriod(Object.fromEntries(sp));
+      const [act, supplier] = await Promise.all([buildAct(str("supplier"), ctx.shop.id, fromStr, toStr), db.supplier.findUnique({ where: { id: str("supplier") }, select: { displayName: true } })]);
+      return act && supplier && actSheets(act, fromStr, toStr, supplier.displayName, t);
+    }
     return shopExportSheets(ctx.shop.id, kind, q, t);
   }
   if (scope === "admin") {

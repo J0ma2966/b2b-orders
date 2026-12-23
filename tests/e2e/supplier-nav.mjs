@@ -65,7 +65,7 @@ await phone.getByTestId("sales-mode-ask").waitFor();
 await shot(phone, "01-telefon-glavnaya");
 
 // Отвечаем «Через доставщиков» в профиле — «Мои доставки» пропадает из меню
-await go(phone, "/supplier/profile#sales-mode");
+await go(phone, "/supplier/profile?part=sales");
 await phone.locator("[name=salesMode][value=COURIERS]").check({ force: true });
 await phone.getByTestId("sales-mode").locator("xpath=..").getByRole("button").click();
 await phone.waitForFunction(() => /Сохранено|Saqlandi/.test(document.body.innerText), null, { timeout: 30000 }).catch(async (e) => {
