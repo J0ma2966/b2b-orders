@@ -60,7 +60,7 @@ export async function OrderTracker({ status, compact = false }: { status: OrderS
               {!compact && (done ? "✓" : i + 1)}
             </span>
             {!compact && (
-              <span className={cn("mt-1.5 px-0.5 text-[10px] leading-tight [overflow-wrap:anywhere] min-[400px]:text-[11px] sm:text-xs", now ? "font-semibold text-ink" : "text-gray-500")}>
+              <span className={cn("mt-1.5 text-[10px] leading-tight tracking-tight [overflow-wrap:anywhere] min-[400px]:text-[11px] sm:text-xs", now ? "font-semibold text-ink" : "text-gray-500")}>
                 {now && trouble ? t(ORDER_STATUS_LABEL[status]) : t(label)}
               </span>
             )}
