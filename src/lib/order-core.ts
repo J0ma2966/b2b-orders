@@ -370,28 +370,115 @@ export function distanceKm(a: Point, b: Point) {
 type Stop = { id: string; routeOrder: number | null; deliveryLat: number | null; deliveryLng: number | null };
 const pointOf = (s: Stop): Point | null => (s.deliveryLat != null && s.deliveryLng != null ? { lat: s.deliveryLat, lng: s.deliveryLng } : null);
 
-// Сначала точки, расставленные доставщиком вручную, затем остальные — каждый раз ближайшая
-// к предыдущей (старт — склад поставщика). Точки без координат — в конце.
+// Кратчайший незамкнутый путь от start через все точки (возвращает порядок индексов).
+// До EXACT_MAX точек — точный перебор (Хелд — Карп), больше — «ближайший сосед»,
+// затем улучшения 2-opt и перенос точки (or-opt), пока путь укорачивается.
+const EXACT_MAX = 11;
+export function shortestOrder(points: Point[], start: Point | null): number[] {
+  const n = points.length;
+  if (n <= 1) return points.map((_, i) => i);
+  const d = (a: number, b: number) => distanceKm(points[a], points[b]);
+  const s0 = (i: number) => (start ? distanceKm(start, points[i]) : 0);
+  if (n <= EXACT_MAX) {
+    const full = 1 << n;
+    const cost = new Float64Array(full * n).fill(Infinity);
+    const prev = new Int8Array(full * n).fill(-1);
+    for (let i = 0; i < n; i++) cost[(1 << i) * n + i] = s0(i);
+    for (let mask = 1; mask < full; mask++) {
+      for (let last = 0; last < n; last++) {
+        const c = cost[mask * n + last];
+        if (!(mask & (1 << last)) || c === Infinity) continue;
+        for (let nx = 0; nx < n; nx++) {
+          if (mask & (1 << nx)) continue;
+          const m2 = mask | (1 << nx);
+          const c2 = c + d(last, nx);
+          if (c2 < cost[m2 * n + nx]) [cost[m2 * n + nx], prev[m2 * n + nx]] = [c2, last];
+        }
+      }
+    }
+    let mask = full - 1;
+    let last = 0;
+    for (let i = 1; i < n; i++) if (cost[mask * n + i] < cost[mask * n + last]) last = i;
+    const out: number[] = [];
+    while (last >= 0) {
+      out.push(last);
+      const p = prev[mask * n + last];
+      mask &= ~(1 << last);
+      last = p;
+    }
+    return out.reverse();
+  }
+  // ближайший сосед
+  const left = new Set(points.map((_, i) => i));
+  const order: number[] = [];
+  let at: Point | null = start;
+  while (left.size) {
+    let best = -1;
+    let bestD = Infinity;
+    for (const i of left) {
+      const dd = at ? distanceKm(at, points[i]) : 0;
+      if (dd < bestD) [best, bestD] = [i, dd];
+    }
+    order.push(best);
+    left.delete(best);
+    at = points[best];
+  }
+  const len = (o: number[]) => o.reduce((sum, i, k) => sum + (k === 0 ? s0(i) : d(o[k - 1], i)), 0);
+  let cur = order;
+  let curLen = len(cur);
+  for (let round = 0, improved = true; improved && round < 50; round++) {
+    improved = false;
+    // 2-opt: развернуть отрезок i..j
+    for (let i = 0; i < n - 1; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const cand = [...cur.slice(0, i), ...cur.slice(i, j + 1).reverse(), ...cur.slice(j + 1)];
+        const l = len(cand);
+        if (l < curLen - 1e-9) [cur, curLen, improved] = [cand, l, true];
+      }
+    }
+    // or-opt: перенести одну точку на другое место
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        const cand = [...cur];
+        const [x] = cand.splice(i, 1);
+        cand.splice(j, 0, x);
+        const l = len(cand);
+        if (l < curLen - 1e-9) [cur, curLen, improved] = [cand, l, true];
+      }
+    }
+  }
+  return cur;
+}
+
+// Длина пути по точкам (км по прямой). Без координат точки пропускаются.
+export function pathKm(stops: Stop[], start: Point | null) {
+  let at = start;
+  let km = 0;
+  for (const p of stops.map(pointOf)) {
+    if (!p) continue;
+    if (at) km += distanceKm(at, p);
+    at = p;
+  }
+  return km;
+}
+
+// Примерно по дорогам: город ≈ прямая × 1,3, средняя скорость 25 км/ч
+export const ROAD_FACTOR = 1.3;
+export function routeEstimate(stops: Stop[], start: Point | null) {
+  const km = pathKm(stops, start) * ROAD_FACTOR;
+  return { km, minutes: Math.round((km / 25) * 60) };
+}
+
+// Сначала точки, расставленные доставщиком вручную, затем остальные — в порядке
+// кратчайшего объезда от последней ручной точки (или от старта). Точки без координат — в конце.
 export function planRoute<T extends Stop>(stops: T[], start: Point | null): T[] {
   const manual = stops.filter((s) => s.routeOrder !== null).sort((a, b) => a.routeOrder! - b.routeOrder!);
   const rest = stops.filter((s) => s.routeOrder === null && pointOf(s));
   const noPoint = stops.filter((s) => s.routeOrder === null && !pointOf(s));
-  const out = [...manual];
-  let at = [...manual].reverse().map(pointOf).find((p) => p) ?? start;
-  while (rest.length) {
-    let best = 0;
-    if (at) {
-      let bestD = Infinity;
-      rest.forEach((s, i) => {
-        const d = distanceKm(at!, pointOf(s)!);
-        if (d < bestD) [best, bestD] = [i, d];
-      });
-    }
-    const [next] = rest.splice(best, 1);
-    out.push(next);
-    at = pointOf(next);
-  }
-  return [...out, ...noPoint];
+  const at = [...manual].reverse().map(pointOf).find((p) => p) ?? start;
+  const order = shortestOrder(rest.map((s) => pointOf(s)!), at);
+  return [...manual, ...order.map((i) => rest[i]), ...noPoint];
 }
 
 // Весь маршрут одной ссылкой: от текущего места доставщика через все точки по порядку
