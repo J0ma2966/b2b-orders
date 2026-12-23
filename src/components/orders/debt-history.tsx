@@ -43,17 +43,19 @@ export async function DebtHistory({ entries, orderHref }: { entries: Entry[]; or
                 <Icon className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 text-sm font-semibold leading-snug">
+                <span className="block text-[15px] font-semibold leading-snug">
                   {t(DEBT_TYPE_LABEL[e.type])}
                   {e.order && <> · <Link className="text-brand-600" href={orderHref(e.order.id)}>№{e.order.number}</Link></>}
                 </span>
-                <span className="line-clamp-2 text-xs text-gray-500">
-                  {t.dateTime(e.occurredAt)}{e.paymentMethod ? ` · ${t(PAYMENT_LABEL[e.paymentMethod])}` : ""}{e.comment ? ` · ${t(e.comment)}` : ""}
+                <span className="mt-0.5 block text-sm text-gray-600">
+                  {t.day(e.occurredAt)}, {t.dateTime(e.occurredAt).slice(-5)}{e.paymentMethod ? ` · ${t(PAYMENT_LABEL[e.paymentMethod])}` : ""}
+                  {/* У заказов комментарий повторяет название операции */}
+                  {e.comment && !e.order && !/^погашение долга$/i.test(e.comment.trim()) ? ` · ${t(e.comment)}` : ""}
                 </span>
               </span>
               <span className="shrink-0 text-right">
-                <span className={amount > 0 ? "block text-sm font-bold tabular-nums" : "block text-sm font-bold text-emerald-600 tabular-nums"}>{amount > 0 ? "+" : "−"}{t.money(Math.abs(amount))}</span>
-                <span className="block text-[11px] text-gray-400">{balanceLabel(Number(e.balanceAfter), t)}</span>
+                <span className={amount > 0 ? "block text-[15px] font-bold whitespace-nowrap tabular-nums" : "block text-[15px] font-bold whitespace-nowrap text-emerald-700 tabular-nums"}>{amount > 0 ? "+" : "−"}{t.money(Math.abs(amount))}</span>
+                <span className="block text-xs whitespace-nowrap text-gray-500">{balanceLabel(Number(e.balanceAfter), t)}</span>
               </span>
             </li>
           );

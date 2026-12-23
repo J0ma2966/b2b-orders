@@ -16,7 +16,7 @@ export function SalesModeForm({ defaultValue }: { defaultValue: string | null })
     <ActionForm action={action} pending={pending} className="space-y-4">
       <FormMessage state={state} />
       <SalesModeField defaultValue={defaultValue} error={state.fieldErrors?.salesMode} />
-      <SubmitButton>{t("Сохранить")}</SubmitButton>
+      <SubmitButton className="min-h-12 w-full text-[15px]">{t("Сохранить")}</SubmitButton>
     </ActionForm>
   );
 }

@@ -150,9 +150,10 @@ export async function OrdersList<R extends OrderRow>({
             )}
             <Link href={href(o.id)} className="flex min-w-0 flex-1 items-start justify-between gap-3 px-4 py-3 hover:bg-gray-50">
               <div className="min-w-0 flex-1">
-                <div className="font-medium">№{o.number} · {party(o)}</div>
-                <div className="text-xs text-gray-500">
-                  {t.dateTime(o.placedAt)} · {t.money(o.total)}
+                {/* party пустой — в карточке магазина имя магазина не повторяем */}
+                <div className="font-medium">№{o.number}{party(o) ? <> · {party(o)}</> : null}</div>
+                <div className="text-sm text-gray-500">
+                  {t.day(o.placedAt)}, {t.dateTime(o.placedAt).slice(-5)} · {t.money(o.total)}
                 </div>
                 {extra?.(o)}
                 <OrderFlags comment={o.comment} forced={o.items?.some((i) => i.kind === "FORCED")} waiting={!!o.forcedRequestedAt && !CLOSED.includes(o.status)} />

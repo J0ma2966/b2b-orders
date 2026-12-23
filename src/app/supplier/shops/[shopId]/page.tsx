@@ -74,7 +74,7 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
               <span className="ml-1.5 text-base font-semibold text-white/85">{t("сум")}</span>
             </div>
             {tone !== "none" && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl bg-white/18 px-3 py-2 text-[13px] leading-snug">
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-white/18 px-3 py-2 text-sm leading-snug">
                 <HeroIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                 <span>
                   {tone === "overdue" && aging
@@ -149,7 +149,7 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
           <h2 className="px-1 font-semibold">{t("История задолженности")}</h2>
           <DebtHistory entries={entries} orderHref={(id) => `/supplier/orders/${id}`} />
           <h2 className="px-1 font-semibold">{t("Заказы")}</h2>
-          <OrdersList rows={orders} href={(id) => `/supplier/orders/${id}`} party={() => shop.name} />
+          <OrdersList rows={orders} href={(id) => `/supplier/orders/${id}`} party={() => null} />
         </div>
         <div className="space-y-4">
           <Card>
@@ -160,7 +160,7 @@ export default async function SupplierShopPage({ params }: PageProps<"/supplier/
                 ["Контакт", shop.contactName],
                 ["Адрес", shop.address],
                 ["ИНН", shop.inn],
-                ["Регистрация", t.date(shop.createdAt)],
+                ["Регистрация", t.day(shop.createdAt)],
               ]}
             />
           </Card>

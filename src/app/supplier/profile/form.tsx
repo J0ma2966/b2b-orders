@@ -17,7 +17,7 @@ export function ProfileForm({ territories, defaults }: { territories: TerritoryO
     <ActionForm action={action} pending={pending} className="space-y-6">
       <FormMessage state={state} />
       <SupplierFields state={state} territories={territories} defaults={defaults} showDeliveryTerritory={false} innReadOnly={!!defaults.inn} />
-      <SubmitButton>{t("Сохранить")}</SubmitButton>
+      <SubmitButton className="min-h-12 w-full text-[15px]">{t("Сохранить профиль")}</SubmitButton>
     </ActionForm>
   );
 }

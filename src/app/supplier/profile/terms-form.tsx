@@ -39,7 +39,7 @@ export function OrderTermsForm({ defaults }: { defaults: TermsDefaults }) {
           <span className="block text-xs text-gray-500">{t("В принятом заказе сразу доступна кнопка «Готов и назначить доставщика»")}</span>
         </span>
       </label>
-      <SubmitButton>{t("Сохранить")}</SubmitButton>
+      <SubmitButton className="min-h-12 w-full text-[15px]">{t("Сохранить")}</SubmitButton>
     </ActionForm>
   );
 }

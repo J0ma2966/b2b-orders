@@ -19,8 +19,8 @@ export function CreditForm({ shopId, creditAllowed, creditLimit, paymentTermDays
     <ActionForm action={action} pending={pending} className="space-y-3">
       <FormMessage state={state} />
       <input type="hidden" name="shopId" value={shopId} />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="creditAllowed" defaultChecked={creditAllowed} /> {t("Разрешить работу в долг")}
+      <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface px-3.5 text-[15px] ring-1 ring-gray-300">
+        <input type="checkbox" name="creditAllowed" defaultChecked={creditAllowed} className="size-5 accent-brand-600" /> {t("Разрешить работу в долг")}
       </label>
       <Field label="Лимит задолженности, сум" name="creditLimit" error={state.fieldErrors?.creditLimit} hint="Пусто — без лимита">
         <Input name="creditLimit" inputMode="decimal" defaultValue={state.values?.creditLimit ?? creditLimit} />
@@ -28,7 +28,7 @@ export function CreditForm({ shopId, creditAllowed, creditLimit, paymentTermDays
       <Field label="Отсрочка оплаты, дней" name="paymentTermDays" error={state.fieldErrors?.paymentTermDays} hint="Пусто — без срока. При просрочке новые заказы только с полной оплатой">
         <Input name="paymentTermDays" type="number" min={1} max={365} defaultValue={state.values?.paymentTermDays ?? paymentTermDays} />
       </Field>
-      <SubmitButton variant="secondary">{t("Сохранить")}</SubmitButton>
+      <SubmitButton className="w-full py-3 text-[15px]">{t("Сохранить")}</SubmitButton>
     </ActionForm>
   );
 }

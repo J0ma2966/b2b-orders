@@ -15,7 +15,19 @@ export default async function SupplierProfilePage() {
   return (
     <>
       <PageHeader title="Профиль компании" subtitle={s.inn ? `ИНН ${s.inn} · изменить ИНН может только администратор платформы` : "ИНН не указан — его можно добавить ниже"} />
-      <Card className="max-w-3xl">
+      {/* Форма длинная — сразу видно, какие в ней части, и можно перейти к нужной */}
+      <nav className="mb-4 grid max-w-3xl grid-cols-3 gap-2" data-testid="profile-jump">
+        {[
+          ["#company", "Компания"],
+          ["#sales-mode", "Как продаёте"],
+          ["#terms", "Условия заказа"],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl bg-surface px-1 text-center text-sm leading-tight font-semibold text-gray-800 ring-1 ring-gray-300">
+            <Tr>{label}</Tr>
+          </a>
+        ))}
+      </nav>
+      <Card className="max-w-3xl scroll-mt-24" id="company">
         {logo && <img src={logo} alt="" className="mb-4 size-20 rounded-lg object-cover ring-1 ring-gray-200" />}
         <ProfileForm
           territories={territories}
@@ -36,10 +48,10 @@ export default async function SupplierProfilePage() {
           }}
         />
       </Card>
-      <Card className="mt-6 max-w-3xl" id="sales-mode">
+      <Card className="mt-6 max-w-3xl scroll-mt-24" id="sales-mode">
         <SalesModeForm defaultValue={s.salesMode} />
       </Card>
-      <Card className="mt-6 max-w-3xl">
+      <Card className="mt-6 max-w-3xl scroll-mt-24" id="terms">
         <h2 className="mb-1 text-base font-semibold"><Tr>Условия заказа</Tr></h2>
         <p className="mb-4 text-sm text-gray-500"><Tr>Дни доставки и минимальная сумма заказа задаются по районам на странице «Районы и дни доставки».</Tr></p>
         <OrderTermsForm

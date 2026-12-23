@@ -1,5 +1,6 @@
 "use client";
 
+import { FileInput } from "@/components/ui/file-input";
 import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Field, Input } from "@/components/ui";
@@ -90,9 +91,9 @@ function ImportRound({ onAgain }: { onAgain: () => void }) {
       ) : (
         <ActionForm action={action} pending={pending} className="space-y-3">
           <Field label="Файл Excel (.xlsx)" name="file">
-            <Input name="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required />
+            <FileInput name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required label="Выбрать файл Excel" />
           </Field>
-          <SubmitButton pendingText="Проверяю…">{t("Проверить файл")}</SubmitButton>
+          <SubmitButton pendingText="Проверяю…" className="min-h-12 w-full text-[15px]">{t("Проверить файл")}</SubmitButton>
         </ActionForm>
       )}
     </div>

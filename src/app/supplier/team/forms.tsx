@@ -84,7 +84,7 @@ export function DeliversToggle({ memberId, delivers, className, big = false }: {
       <input type="hidden" name="memberId" value={memberId} />
       <input type="hidden" name="delivers" value={delivers ? "0" : "1"} />
       {big ? (
-        <SubmitButton variant={delivers ? "secondary" : "primary"}>{delivers ? t("Не развожу сам") : t("Сам развожу заказы")}</SubmitButton>
+        <SubmitButton variant={delivers ? "secondary" : "primary"} className="min-h-12 w-full text-[15px]">{delivers ? t("Не развожу сам") : t("Сам развожу заказы")}</SubmitButton>
       ) : (
         // Переключатель: сразу видно, включено или нет
         <SubmitButton
