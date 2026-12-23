@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowRight, Check, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Trash2, Truck } from "lucide-react";
 import { Card, cn } from "@/components/ui";
-import { CheckoutAllForm, type CheckoutDefaults } from "@/components/orders/shop-forms";
+import { CartStepper, CheckoutAllForm, type CheckoutDefaults } from "@/components/orders/shop-forms";
 import { Avatar, Money, Progress } from "@/components/shop/ui";
 import { removeCartItemsAction } from "@/app/shop/orders/actions";
 import { initialFormState } from "@/lib/forms";
@@ -18,9 +18,10 @@ export type CartView = {
   logo: string | null;
   // Минимальная сумма заказа поставщика (0 — нет)
   min: number;
-  // Ближайшая дата доставки, уже в виде текста
+  // Ближайшая дата доставки «Чт, 24 дек.» и дни поставщика «Пн, Чт»
   next: string | null;
-  items: { id: string; name: string; qty: string; sum: number }[];
+  days: string;
+  items: { id: string; name: string; unitId: string; unit: string; count: number; qty: string; price: string; sum: number; editable: boolean; max: number; min: number }[];
 };
 
 const box = "size-5 shrink-0 cursor-pointer rounded accent-brand-600";
@@ -135,22 +136,35 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
                 <Link href={`/shop/cart/${c.supplierId}`} className="flex min-w-0 flex-1 items-center gap-3">
                   <Avatar name={c.name} src={c.logo} className="size-12 text-sm" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display text-lg leading-tight font-bold">{c.name}</span>
-                    <span className="block truncate text-sm text-gray-500">{c.next ? t("Доставка: {days}", { days: c.next }) : t("{n} позиций", { n: c.items.length })}</span>
+                    <span className="line-clamp-2 font-display text-lg leading-tight font-bold break-words">{c.name}</span>
+                    <span className="block font-display text-lg font-bold tabular-nums">{t.money(c.total)}</span>
                   </span>
-                  <span className="shrink-0 font-display text-lg font-bold tabular-nums">{t.money(c.total)}</span>
                 </Link>
               </div>
-              <ul className="mt-3 space-y-0.5 text-[15px]">
+              <div className="mt-3 flex items-start gap-2 rounded-2xl bg-page px-3.5 py-2.5 text-sm" data-testid="cart-date">
+                <Truck className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span>
+                  {c.next ? <b>{t("Привезут: {date}", { date: c.next })}</b> : <b>{t("Дата доставки уточнится у поставщика")}</b>}
+                  <span className="block text-gray-600">{t("Дни доставки: {days}", { days: c.days })}</span>
+                </span>
+              </div>
+              <ul className="mt-2 divide-y divide-black/[0.06] text-[15px]">
                 {c.items.map((it) => (
-                  <li key={it.id}>
-                    <label className={cn("flex min-h-10 cursor-pointer items-center gap-3 py-1", !on(it.id) && "text-gray-400")}>
-                      <input type="checkbox" className={box} checked={on(it.id)} onChange={(e) => change([it.id], e.target.checked)} data-testid="cart-item-check" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {it.name} <span className="text-gray-500">× {it.qty}</span>
+                  <li key={it.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5", !on(it.id) && "opacity-55")}>
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                      <input type="checkbox" className={cn(box, "mt-0.5")} checked={on(it.id)} onChange={(e) => change([it.id], e.target.checked)} data-testid="cart-item-check" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block leading-snug font-semibold break-words">{it.name}</span>
+                        <span className="block text-sm text-gray-600 tabular-nums">
+                          {it.price} × {it.qty} = <b className="text-ink">{t.money(it.sum)}</b>
+                        </span>
                       </span>
-                      <span className="shrink-0 tabular-nums">{t.money(it.sum)}</span>
                     </label>
+                    {it.editable && (
+                      <span className="ml-8 flex w-full justify-end min-[400px]:ml-0 min-[400px]:w-auto">
+                        <CartStepper supplierId={c.supplierId} unitId={it.unitId} qty={it.count} max={it.max} min={it.min} label={it.name} unit={it.unit} row />
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

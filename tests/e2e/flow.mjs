@@ -482,7 +482,7 @@ await shot(cour, "25-courier-history-mobile");
 
 await shop.goto(orderUrlShop);
 await shop.waitForTimeout(1000);
-log("статус у магазина:", await visible(shop, "Частично принят").count() > 0);
+log("статус у магазина:", await visible(shop, "Получен частично").count() > 0);
 await shot(shop, "26-shop-order-received-mobile");
 await shop.goto(`${BASE}/documents/orders/${orderId}/receipt`);
 await shop.waitForTimeout(800);
@@ -630,7 +630,7 @@ await selfCour.waitForTimeout(2000);
 log("приёмка поставщиком:", JSON.stringify((await selfCour.locator("main").innerText()).slice(0, 200)));
 await shop.goto(selfOrderUrl);
 await shop.waitForTimeout(1000);
-check("магазин получил заказ от поставщика:", (await visible(shop, /Завершён|Частично принят/).count()) > 0);
+check("магазин получил заказ от поставщика:", (await visible(shop, /Получен|Получен частично/).count()) > 0);
 await selfCour.goto(`${BASE}/courier/cash`);
 await selfCour.waitForTimeout(800);
 check("касса владельца без «сдать поставщику»:", (await visible(selfCour, "Наличными сегодня").count()) > 0 && (await visible(selfCour, /Сдайте наличные/).count()) === 0);

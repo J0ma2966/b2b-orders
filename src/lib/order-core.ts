@@ -41,6 +41,46 @@ export const ORDER_STATUS_COLOR = {
   DELIVERY_PROBLEM: "red",
 } as const satisfies Record<OrderStatus, string>;
 
+// Магазину — статус простыми словами и только тремя цветами: красный — нужна реакция или не вышло,
+// жёлтый — в работе у поставщика, зелёный — едет или получен
+export const SHOP_ORDER_LABEL: Record<OrderStatus, string> = {
+  DRAFT: "В корзине",
+  PLACED: "Ждёт поставщика",
+  ACCEPTED: "Принят",
+  ASSEMBLING: "Собирают",
+  READY: "Собран",
+  ASSIGNED: "Скоро выедет",
+  IN_TRANSIT: "Едет к вам",
+  DELIVERED: "Привезли",
+  COMPLETED: "Получен",
+  PARTIALLY_ACCEPTED: "Получен частично",
+  NEEDS_CONFIRMATION: "Нужен ваш ответ",
+  DELIVERY_PROBLEM: "Проблема с доставкой",
+  NOT_DELIVERED: "Не привезли",
+  CANCELLED_BY_SHOP: "Вы отменили",
+  CANCELLED_BY_SUPPLIER: "Поставщик отменил",
+  REJECTED: "Поставщик отклонил",
+};
+export type Tone = "red" | "yellow" | "green" | "gray";
+export const SHOP_ORDER_TONE: Record<OrderStatus, Tone> = {
+  DRAFT: "gray",
+  PLACED: "yellow",
+  ACCEPTED: "yellow",
+  ASSEMBLING: "yellow",
+  READY: "yellow",
+  ASSIGNED: "yellow",
+  IN_TRANSIT: "green",
+  DELIVERED: "green",
+  COMPLETED: "green",
+  PARTIALLY_ACCEPTED: "yellow",
+  NEEDS_CONFIRMATION: "red",
+  DELIVERY_PROBLEM: "red",
+  NOT_DELIVERED: "red",
+  CANCELLED_BY_SHOP: "red",
+  CANCELLED_BY_SUPPLIER: "red",
+  REJECTED: "red",
+};
+
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   CASH: "Наличные",
   CARD: "Банковская карта",
@@ -212,6 +252,7 @@ export function orderEventText(e: { type: string; fromStatus: OrderStatus | null
     case "status":
       return e.fromStatus === "DRAFT" ? "Заказ оформлен" : `Статус: ${ORDER_STATUS_LABEL[e.toStatus!]}`;
     case "courier.assigned":
+      if (!d.courierName) return d.previousCourierId ? "Доставщик заменён" : "Назначен доставщик";
       return d.previousCourierId ? `Доставщик заменён: ${d.courierName}` : `Назначен доставщик: ${d.courierName}`;
     case "courier.unassigned":
       return "Доставщик снят с заказа";
@@ -228,7 +269,7 @@ export function orderEventText(e: { type: string; fromStatus: OrderStatus | null
     case "forced.rejected":
       return "Магазин отклонил обязательную продажу, заказ отменён";
     case "delivery.confirmed":
-      return `Получение подтверждено по QR, получено ${d.received}`;
+      return d.received == null ? "Получение подтверждено по QR" : `Получение подтверждено по QR, получено ${d.received}`;
     case "delivery.problem":
       return "Доставщик сообщил о проблеме";
     case "delivery.not_delivered":
@@ -260,6 +301,23 @@ export function actorRoleText(role: string | null) {
   if (!role) return "";
   const [a, b] = role.split("→");
   return b ? `${ACTOR_ROLE_LABEL.SUPER_ADMIN} от имени: ${ACTOR_ROLE_LABEL[b] ?? b}` : (ACTOR_ROLE_LABEL[a] ?? a);
+}
+
+// История заказа для магазина — простыми словами («Едет к вам», «Вы оформили заказ»)
+export function shopEventText(e: { type: string; fromStatus: OrderStatus | null; toStatus: OrderStatus | null; data: unknown }) {
+  if (e.type === "status") return e.fromStatus === "DRAFT" ? "Вы оформили заказ" : SHOP_ORDER_LABEL[e.toStatus!];
+  if (e.type === "delivery.confirmed") return "Вы приняли заказ";
+  return orderEventText(e);
+}
+
+// Кто сделал шаг — для магазина: «Вы», «Поставщик», «Доставщик»
+export function shopActorText(role: string | null) {
+  const a = (role ?? "").split("→")[0];
+  if (a.startsWith("SHOP")) return "Вы";
+  if (a === "COURIER") return "Доставщик";
+  if (a.startsWith("SUPPLIER")) return "Поставщик";
+  if (a === "SUPER_ADMIN" || a === "SYSTEM" || a === "PLATFORM") return "Платформа";
+  return "";
 }
 
 // Фильтр списков заказов: группы и отдельные статусы. Черновики (корзины) в списки не попадают.

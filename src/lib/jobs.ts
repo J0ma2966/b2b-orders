@@ -5,6 +5,9 @@ import { formatMoney } from "@/lib/format";
 import { notifySupplierStaff, notifyUsers } from "@/lib/notify";
 import { addEvent, lockOrder, notifyShop, releaseAll, shopNote } from "@/lib/orders";
 import { accountState } from "@/lib/accounts";
+import { tashkentDay } from "@/lib/order-core";
+import { availableSuppliersForShop } from "@/lib/territory";
+import { reorderHints } from "@/lib/shop-today";
 import { issueCommissionInvoices, remindCommissionInvoices } from "@/lib/commission-invoices";
 
 // Фоновые задачи (Л2, Л3, Л7, А1). Каждая идемпотентна: повторный запуск ничего не дублирует
@@ -144,6 +147,76 @@ async function forgottenCarts(now: Date, s: JobSettings) {
   return rows.length;
 }
 
+const localHour = (now: Date) => new Date(now.getTime() + 5 * HOUR).getUTCHours();
+
+// Вечером накануне доставки (после 18:00 по Ташкенту) — магазину: «Завтра привезут заказ №…». Один раз на заказ.
+async function deliveryTomorrow(now: Date) {
+  if (localHour(now) < 18) return 0;
+  const orders = await db.order.findMany({
+    where: { deliveryDate: tashkentDay(now, 1), status: { in: ["PLACED", "ACCEPTED", "ASSEMBLING", "READY", "ASSIGNED"] } },
+    select: { id: true, number: true, shopId: true, total: true, supplier: { select: { displayName: true } } },
+    take: 2000,
+  });
+  if (orders.length === 0) return 0;
+  const sent = new Set(
+    (await db.notification.findMany({ where: { type: "order.tomorrow", entity: "Order", entityId: { in: orders.map((o) => o.id) } }, select: { entityId: true } })).map((n) => n.entityId),
+  );
+  let n = 0;
+  for (const o of orders) {
+    if (sent.has(o.id)) continue;
+    await notifyShop(o.shopId, {
+      type: "order.tomorrow",
+      title: `Завтра привезут заказ №${o.number}: ${o.supplier.displayName}`,
+      body: `Сумма ${formatMoney(Number(o.total))}. Подготовьте место и деньги к приёмке.`,
+      link: `/shop/orders/${o.id}`,
+      entity: "Order",
+      entityId: o.id,
+    });
+    n++;
+  }
+  return n;
+}
+
+// «Пора заказать»: днём (10:00–19:00) — владельцу магазина список товаров, которые он берёт регулярно
+// и срок подошёл. Не чаще раза в 3 дня на магазин.
+async function reorderNudge(now: Date) {
+  const h = localHour(now);
+  if (h < 10 || h >= 19) return 0;
+  const since = new Date(now.getTime() - 120 * 24 * HOUR);
+  const shops = await db.order.findMany({
+    where: { status: { in: ["COMPLETED", "PARTIALLY_ACCEPTED"] }, placedAt: { gte: since }, shop: { isBlocked: false } },
+    distinct: ["shopId"],
+    select: { shopId: true, shop: { select: { territoryId: true } } },
+    take: 5000,
+  });
+  const recent = new Set(
+    (await db.notification.findMany({ where: { type: "shop.reorder", createdAt: { gt: new Date(now.getTime() - 72 * HOUR) } }, select: { entityId: true } })).map((r) => r.entityId),
+  );
+  let n = 0;
+  for (const s of shops) {
+    if (recent.has(s.shopId)) continue;
+    const suppliers = await availableSuppliersForShop(s.shop.territoryId);
+    const hints = await reorderHints(s.shopId, suppliers.filter((x) => !x.ordersDisabled).map((x) => x.id), now, 5);
+    if (hints.length === 0) continue;
+    const names = await db.product.findMany({ where: { id: { in: hints.map((x) => x.productId) } }, select: { name: true } });
+    await notifyShop(
+      s.shopId,
+      {
+        type: "shop.reorder",
+        title: `Пора заказать: ${names.length} товар(ов)`,
+        body: `${names.slice(0, 3).map((x) => x.name).join(", ")}${names.length > 3 ? " и другие" : ""}. Обычно вы берёте их в это время.`,
+        link: "/shop",
+        entity: "Shop",
+        entityId: s.shopId,
+      },
+      db,
+      true,
+    );
+    n++;
+  }
+  return n;
+}
+
 export async function runJobs(now = new Date()) {
   const s = await jobSettings();
   return {
@@ -151,6 +224,8 @@ export async function runJobs(now = new Date()) {
     problems: await staleProblems(now, s),
     debts: await debtDue(now),
     carts: await forgottenCarts(now, s),
+    tomorrow: await deliveryTomorrow(now),
+    reorder: await reorderNudge(now),
     commissionInvoices: await issueCommissionInvoices(now),
     commissionReminders: await remindCommissionInvoices(now),
     apiKeys: await purgeIdempotency(now),

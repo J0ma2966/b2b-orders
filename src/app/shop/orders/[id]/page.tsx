@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert, Card, DefinitionList, PageHeader } from "@/components/ui";
 import QRCode from "qrcode";
-import { OrderFinance, OrderHistory, OrderItems, OrderStatusBadge } from "@/components/orders/order-view";
+import { OrderItems, ShopOrderHistory, ShopOrderMoney } from "@/components/orders/order-view";
 import { CancelOrderForm, ConfirmReceiptQr, ForcedDecisionForm, RepeatOrderForm, RequestCancelForm } from "@/components/orders/shop-forms";
 import { ForcedNotice } from "@/components/orders/order-notes";
 import { ShopMoneyNote } from "@/components/orders/shop-money";
@@ -13,7 +13,7 @@ import { formatPhone } from "@/lib/phone";
 import { CLOSED, forcedState, ORDER_CHANGED, PAYMENT_LABEL, RECEIVED, shopCanCancel, shopCanRequestCancel } from "@/lib/order-core";
 import { FlashToast } from "@/components/ui/toast";
 import { orderEvents } from "@/lib/orders";
-import { isTracked, OrderTracker } from "@/components/shop/order-tracker";
+import { isTracked, OrderTracker, StatusChip } from "@/components/shop/order-tracker";
 
 export default async function ShopOrderPage({ params, searchParams }: PageProps<"/shop/orders/[id]">) {
   const [ctx, t] = await Promise.all([requireShop(), getT()]);
@@ -45,8 +45,8 @@ export default async function ShopOrderPage({ params, searchParams }: PageProps<
         title={t("Заказ №{n}", { n: order.number })}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            <OrderStatusBadge status={order.status} />
-            <Link href={`/shop/suppliers/${order.supplierId}`} className="text-brand-600">{order.supplier.displayName}</Link>
+            <StatusChip status={order.status} />
+            <Link href={`/shop/suppliers/${order.supplierId}`} className="inline-flex min-h-9 items-center rounded-full border border-black/15 bg-surface px-3.5 text-sm font-semibold text-ink">{order.supplier.displayName}</Link>
           </span>
         }
       />
@@ -104,10 +104,10 @@ export default async function ShopOrderPage({ params, searchParams }: PageProps<
         <div className="grid gap-4 lg:grid-cols-5">
           <div className="space-y-4 lg:col-span-3">
             <OrderItems items={order.items} total={order.total} />
-            <OrderFinance o={order} currentBalance={account && RECEIVED.includes(order.status) ? Number(account.balance) : undefined} />
+            <ShopOrderMoney o={order} currentBalance={account && RECEIVED.includes(order.status) ? Number(account.balance) : undefined} />
             <Card>
               <h2 className="mb-3 font-semibold">{t("История")}</h2>
-              <OrderHistory events={events} />
+              <ShopOrderHistory events={events} />
             </Card>
           </div>
           <div className="space-y-4 lg:col-span-2">
@@ -119,7 +119,7 @@ export default async function ShopOrderPage({ params, searchParams }: PageProps<
                   ["Адрес", order.deliveryAddress],
                   ["Контакт", order.contactName && `${order.contactName}, ${formatPhone(order.contactPhone ?? "")}`],
                   ["Желаемая дата", order.deliveryDate ? t.date(order.deliveryDate) : null],
-                  ["Доставщик", order.courier ? <>{t.person(order.courier.fullName)}, <a className="text-brand-600" href={`tel:${order.courier.phone}`}>{formatPhone(order.courier.phone)}</a></> : null],
+                  ["Доставщик", order.courier ? <>{t.person(order.courier.fullName)}, <a className="font-semibold text-ink underline underline-offset-4" href={`tel:${order.courier.phone}`}>{formatPhone(order.courier.phone)}</a></> : null],
                   ["Комментарий", order.comment],
                 ]}
               />

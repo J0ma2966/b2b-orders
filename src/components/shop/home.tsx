@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Bell, Search } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bell, CalendarDays, Search, TriangleAlert, Truck } from "lucide-react";
 import { db } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 import { LanguageSwitcher } from "@/components/shell/language-switcher";
-import { creditLeft } from "@/lib/finance-core";
-import { orderStatusFilter, WEEKDAY_SHORT } from "@/lib/order-core";
+import { WEEKDAY_SHORT } from "@/lib/order-core";
+import type { shopMoney, shopDeliveries } from "@/lib/shop-today";
+import { StatusChip } from "./order-tracker";
 import { supplierTermsForShop } from "@/lib/supplier-terms";
 import { fileUrl } from "@/lib/storage-url";
 import { cn } from "@/components/ui";
@@ -13,29 +14,12 @@ import { Avatar, CategoryIcon, initials, tileByIndex } from "./ui";
 type Shop = { id: string; name: string; territoryId: string };
 
 // Большая тёмная шапка главной (телефон): магазин и район, язык, уведомления, вопрос дня, поиск и карточка денег
-export async function HomeHero({ shop, userId, q }: { shop: Shop; userId: string; q: string }) {
+export async function HomeHero({ shop, userId, q, money }: { shop: Shop; userId: string; q: string; money: ShopMoney }) {
   const t = await getT();
-  const [territory, unread, accounts, active] = await Promise.all([
+  const [territory, unread] = await Promise.all([
     db.territory.findUnique({ where: { id: shop.territoryId }, select: { name: true } }),
     db.notification.count({ where: { userId, readAt: null } }),
-    db.shopAccount.findMany({ where: { shopId: shop.id }, select: { balance: true, creditAllowed: true, creditLimit: true } }),
-    db.order.count({ where: { shopId: shop.id, status: orderStatusFilter("active") } }),
   ]);
-  // Остаток лимита в долг по всем поставщикам с лимитом; без лимитов — общий долг; без долга — заказы в работе
-  const limited = accounts.filter((a) => a.creditAllowed && a.creditLimit !== null);
-  const left = limited.reduce((s, a) => s + (creditLeft({ creditAllowed: true, creditLimit: Number(a.creditLimit), overdue: false }, Number(a.balance)) ?? 0), 0);
-  const debt = accounts.reduce((s, a) => s + Math.max(0, Number(a.balance)), 0);
-  const prepaid = accounts.reduce((s, a) => s + Math.max(0, -Number(a.balance)), 0);
-  const money =
-    limited.length > 0
-      ? { label: t("Осталось по лимиту в долг"), value: t.money(left), href: "/shop/debts" }
-      : debt > 0
-        ? { label: t("Ваш долг поставщикам"), value: t.money(debt), href: "/shop/debts" }
-        : prepaid > 0
-          ? { label: t("Ваши деньги у поставщиков"), value: t.money(prepaid), href: "/shop/debts" }
-          : active > 0
-          ? { label: t("Заказы в работе"), value: String(active), href: "/shop/orders" }
-          : null;
   // «Что сегодня *закажем*?» — слово между звёздочками выделено
   const [before, word, after] = t("Что сегодня *закажем*?").split("*");
 
@@ -46,7 +30,7 @@ export async function HomeHero({ shop, userId, q }: { shop: Shop; userId: string
           {initials(shop.name).slice(0, 1)}
         </span>
         <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-[17px] font-bold">{shop.name}</div>
+          <div className="line-clamp-2 text-[15px] leading-tight font-bold">{shop.name}</div>
           {territory && <div className="truncate text-sm text-white/60">{territory.name}</div>}
         </div>
         <LanguageSwitcher onNight />
@@ -73,17 +57,7 @@ export async function HomeHero({ shop, userId, q }: { shop: Shop; userId: string
           <Search className="size-5" strokeWidth={2.4} aria-hidden />
         </button>
       </form>
-      {money && (
-        <Link href={money.href} className="mt-3 flex items-center gap-3 rounded-[1.25rem] bg-lime px-5 py-3.5 text-night">
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">{money.label}</span>
-            <span className="block font-display text-2xl font-bold tracking-tight tabular-nums">{money.value}</span>
-          </span>
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-night text-lime">
-            <ArrowUpRight className="size-5" strokeWidth={2.4} aria-hidden />
-          </span>
-        </Link>
-      )}
+      <MoneyCard money={money} className="mt-3" />
     </section>
   );
 }
@@ -122,11 +96,11 @@ export async function SupplierStrip({ suppliers, shopTerritoryId }: { suppliers:
   const terms = await Promise.all(shown.map((s) => supplierTermsForShop(db, s.id, shopTerritoryId)));
   return (
     <section>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="font-display text-xl font-bold">{t("Вам доставляют")}</h2>
-        <span className="flex gap-4">
-          <Link href="/shop/delivery-days" className="text-sm font-bold underline underline-offset-4">{t("Дни доставки")}</Link>
-          <Link href="/shop/suppliers" className="text-sm font-bold underline underline-offset-4">{t("Все")}</Link>
+        <span className="flex flex-wrap gap-2">
+          <Link href="/shop/delivery-days" className="rounded-full border border-black/15 bg-surface px-3 py-1.5 text-sm font-bold">{t("Дни доставки")}</Link>
+          <Link href="/shop/suppliers" className="rounded-full border border-black/15 bg-surface px-3 py-1.5 text-sm font-bold">{t("Все")}</Link>
         </span>
       </div>
       <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
@@ -137,7 +111,7 @@ export async function SupplierStrip({ suppliers, shopTerritoryId }: { suppliers:
               <span className="flex items-center gap-3">
                 <Avatar name={s.displayName} src={fileUrl(s.logoPath)} className="size-14 text-lg" />
                 <span className="min-w-0">
-                  <span className="block truncate font-display text-lg leading-tight font-bold">{s.displayName}</span>
+                  <span className="line-clamp-2 font-display text-lg leading-tight font-bold [overflow-wrap:anywhere]">{s.displayName}</span>
                   <span className="block truncate text-sm text-gray-500">
                     {days.length === 0 || days.length === 7 ? t("доставка каждый день") : days.map((d) => t(WEEKDAY_SHORT[d - 1])).join(", ")}
                   </span>
@@ -155,6 +129,96 @@ export async function SupplierStrip({ suppliers, shopTerritoryId }: { suppliers:
           );
         })}
       </div>
+    </section>
+  );
+}
+
+type ShopMoney = Awaited<ReturnType<typeof shopMoney>>;
+
+// Деньги на главной: сколько магазин должен и что просрочено (вместо суммы лимитов всех поставщиков)
+export async function MoneyCard({ money, className }: { money: ShopMoney; className?: string }) {
+  const t = await getT();
+  if (money.debt <= 0 && money.prepaid <= 0) return null;
+  const first = money.overdue[0];
+  return (
+    <Link href="/shop/debts" data-testid="home-money" className={cn("block rounded-[1.25rem] bg-lime px-5 py-3.5 text-night", className)}>
+      <span className="flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{money.debt > 0 ? t("Вы должны поставщикам") : t("Ваши деньги у поставщиков")}</span>
+          <span className="block font-display text-2xl font-bold tracking-tight tabular-nums">{t.money(money.debt > 0 ? money.debt : money.prepaid)}</span>
+        </span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-night text-lime">
+          <ArrowUpRight className="size-5" strokeWidth={2.4} aria-hidden />
+        </span>
+      </span>
+      {first ? (
+        <span className="mt-2.5 flex items-start gap-2 rounded-xl bg-coral px-3 py-2 text-sm font-semibold text-night">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            {money.overdue.length === 1
+              ? t("Просрочено {sum} у {name}, {days} дн.", { sum: t.money(first.amount), name: first.supplier.displayName, days: first.days })
+              : t("Просрочено {sum} у {n} поставщиков", { sum: t.money(money.overdueTotal), n: money.overdue.length })}
+          </span>
+        </span>
+      ) : money.nextDue?.due ? (
+        <span className="mt-2.5 flex items-start gap-2 rounded-xl bg-white/60 px-3 py-2 text-sm font-semibold">
+          <CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>{t("Оплатить до {date}: {name}", { date: t.day(money.nextDue.due), name: money.nextDue.supplier.displayName })}</span>
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+type Delivery = Awaited<ReturnType<typeof shopDeliveries>>[number];
+
+// «Сегодня»: какие заказы везут сегодня и завтра — сверху главной, до витрины
+export async function TodayDeliveries({ orders }: { orders: Delivery[] }) {
+  const t = await getT();
+  const near = orders.filter((o) => o.when !== "later");
+  // В каждой группе не больше трёх — остальное в «Ещё в работе»
+  const later = orders.length - (["today", "tomorrow"] as const).reduce((n, k) => n + Math.min(3, near.filter((o) => o.when === k).length), 0);
+  if (orders.length === 0) return null;
+  const groups = [
+    ["today", t("Сегодня привезут")],
+    ["tomorrow", t("Завтра привезут")],
+  ] as const;
+  return (
+    <section data-testid="home-today" className="space-y-3">
+      {groups.map(([key, title]) => {
+        const all = near.filter((o) => o.when === key);
+        if (all.length === 0) return null;
+        const rows = all.slice(0, 3);
+        return (
+          <div key={key}>
+            <h2 className="mb-2 flex items-center gap-2 font-display text-xl font-bold">
+              <Truck className="size-5" aria-hidden />
+              {title}
+            </h2>
+            <ul className="space-y-2">
+              {rows.map((o) => (
+                <li key={o.id}>
+                  <Link href={`/shop/orders/${o.id}`} className="flex items-center gap-3 rounded-[1.25rem] border border-black/10 bg-surface p-3.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-bold leading-snug [overflow-wrap:anywhere]">{o.supplier.displayName}</span>
+                      <span className="block text-sm text-gray-600 tabular-nums">№ {o.number} · {t.money(o.total)}</span>
+                      {o.courier && o.status === "IN_TRANSIT" && <span className="block text-sm text-gray-600">{t("Везёт: {name}", { name: o.courier.fullName })}</span>}
+                      <StatusChip status={o.status} className="mt-1.5" />
+                    </span>
+                    <ArrowRight className="size-5 shrink-0 text-gray-400" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      {(near.length === 0 || later > 0) && (
+        <Link href="/shop/orders" className="flex min-h-12 items-center justify-between gap-3 rounded-[1.25rem] border border-black/10 bg-surface px-4 py-2.5 font-semibold">
+          <span>{near.length === 0 ? t("Заказы в работе: {n}", { n: orders.length }) : t("Ещё в работе: {n}", { n: later })}</span>
+          <ArrowRight className="size-5 shrink-0 text-gray-400" aria-hidden />
+        </Link>
+      )}
     </section>
   );
 }

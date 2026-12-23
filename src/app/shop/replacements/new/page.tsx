@@ -23,7 +23,7 @@ export default async function NewReplacementPage({ searchParams }: PageProps<"/s
   }
   return (
     <>
-      <PageHeader title="Заявка на замену" subtitle={<Link className="text-brand-600" href={`/shop/orders/${order.id}`}>← {t("Заказ №{n}", { n: order.number })}</Link>} />
+      <PageHeader title="Заявка на замену" subtitle={<Link className="mt-1 inline-flex min-h-10 items-center rounded-full border border-black/15 bg-surface px-4 text-sm font-semibold" href={`/shop/orders/${order.id}`}>← {t("Заказ №{n}", { n: order.number })}</Link>} />
 
       {items.length === 0 ? (
         <EmptyState>{t("В этом заказе нет товаров, которые можно заменить")}</EmptyState>
