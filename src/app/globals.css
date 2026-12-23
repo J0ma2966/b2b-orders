@@ -509,6 +509,20 @@ main:has(> .nav-pending) > :not(.nav-pending) {
   font-size: 12px;
   font-weight: 600;
 }
+.map-num {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  color: #fff;
+  font: 800 14px/1 system-ui, sans-serif;
+}
+.map-num-dark {
+  color: #17171c;
+}
 .leaflet-tooltip.map-tag::before {
   display: none;
 }

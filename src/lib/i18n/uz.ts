@@ -1470,7 +1470,6 @@ const uz: Record<string, string> = {
   "{0}: доступно {1}": "{0}: mavjud {1}",
   // Средние улучшения 2026-10-21
   "Маршрут дня": "Kunlik yoʻnalish",
-  "Порядок по расстоянию": "Masofa boʻyicha tartib",
   "Открыть весь маршрут в Яндекс Картах": "Butun yoʻnalishni Yandex Xaritalarda ochish",
   "Раньше: {name}": "Oldinroq: {name}",
   "Позже: {name}": "Keyinroq: {name}",
@@ -2520,7 +2519,6 @@ const uz: Record<string, string> = {
   // склад: блок остатка
   "На сумму": "Summasi",
   // карта поставщика
-  "Доставки сейчас": "Hozirgi yetkazishlar",
   "Нажмите на точку или на магазин в списке — откроется его карточка": "Nuqtaga yoki roʻyxatdagi doʻkonga bosing — uning kartochkasi ochiladi",
   "Сейчас никто не везёт заказы": "Hozir hech kim buyurtma olib ketmayapti",
   "Доставщик не назначен": "Kuryer tayinlanmagan",
@@ -2792,6 +2790,25 @@ const uz: Record<string, string> = {
   "Взяли товара ({n})": "Tovar oldingiz ({n})",
   "Оплатили ({n})": "Toʻladingiz ({n})",
   "Вы должны на {date}": "{date} holatiga qarzingiz",
+  // Маршрут доставщика: кратчайший путь
+  "точка": "nuqta",
+  "точки": "nuqta",
+  "точек": "nuqta",
+  "путь": "yoʻl",
+  "в дороге": "yoʻlda",
+  "Путь стал короче на {km} (было {was})": "Yoʻl {km} ga qisqardi (avval {was} edi)",
+  "Считаю путь…": "Yoʻl hisoblanmoqda…",
+  "Построить кратчайший путь": "Eng qisqa yoʻlni tuzish",
+  "Ваш порядок длиннее на {km}": "Sizning tartibingiz {km} uzunroq",
+  "Порядок точек — самый короткий путь": "Nuqtalar tartibi — eng qisqa yoʻl",
+  "доставлено {n}": "yetkazildi {n}",
+  "Порядок, который доставщики поставили сами, сбросится. Пересчитать?": "Yetkazuvchilar oʻzlari qoʻygan tartib bekor qilinadi. Qayta hisoblaymizmi?",
+  "Пересчитать кратчайшие пути": "Eng qisqa yoʻllarni qayta hisoblash",
+  "Кто-то из доставщиков поставил свой порядок точек": "Baʼzi yetkazuvchilar nuqtalarni oʻz tartibida qoʻygan",
+  "{n} км": "{n} km",
+  "~{m} мин": "~{m} daq",
+  "~{h} ч {m} мин": "~{h} soat {m} daq",
+  "~{h} ч": "~{h} soat",
 };
 
 export default uz;

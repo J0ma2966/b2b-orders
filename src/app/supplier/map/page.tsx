@@ -3,7 +3,11 @@ import { ChevronRight } from "lucide-react";
 import { ButtonLink, Card, cn, EmptyState, PageHeader } from "@/components/ui";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { LoadMore } from "@/components/ui/load-more";
-import { PointsMap, type MapPoint } from "@/components/map/points-map";
+import { PointsMap, type MapLine, type MapPoint } from "@/components/map/points-map";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { supplierRoutes } from "@/lib/route";
+import { kmText, durationText } from "@/lib/route-text";
+import { resetAllRoutesAction } from "./actions";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { loadTerritoryMap } from "@/lib/territory";
@@ -13,6 +17,8 @@ import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 import { getT } from "@/lib/i18n/server";
 
 const COLOR = { office: "#6d28d9", shop: "#16a34a", debt: "#dc2626", delivery: "#f59e0b" };
+// Свой цвет у каждого доставщика (по порядку списка; красный, жёлтый и зелёный — только статусы)
+const COURIER_COLORS = ["#7c3aed", "#ea580c", "#0891b2", "#db2777", "#2563eb", "#65a30d", "#92400e", "#475569"];
 const SHOWS = ["debt", "delivery"] as const;
 type Show = (typeof SHOWS)[number] | "";
 
@@ -26,7 +32,7 @@ export default async function SupplierMapPage({ searchParams }: PageProps<"/supp
   const show: Show = SHOWS.includes(sp.show as never) ? (sp.show as Show) : "";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const shown = shownFrom(sp, SUPPLIER_STEP);
-  const [shops, deliveries, territories, byId] = await Promise.all([
+  const [shops, deliveries, territories, byId, plan] = await Promise.all([
     db.shop.findMany({
       where: { OR: [{ orders: { some: { supplierId: s.id, status: { not: "DRAFT" } } } }, { accounts: { some: { supplierId: s.id } } }] },
       include: { accounts: { where: { supplierId: s.id } } },
@@ -34,13 +40,14 @@ export default async function SupplierMapPage({ searchParams }: PageProps<"/supp
     db.order.findMany({ where: { supplierId: s.id, status: { in: DELIVERY_ACTIVE } }, include: { shop: true, courier: true }, orderBy: { number: "asc" } }),
     db.supplierTerritory.findMany({ where: { supplierId: s.id } }),
     loadTerritoryMap(),
+    supplierRoutes(s.id),
   ]);
   const rows = shops
     .map((sh) => ({ ...sh, debt: Number(sh.accounts[0]?.balance ?? 0) }))
     .sort((a, b) => b.debt - a.debt || a.name.localeCompare(b.name, "ru"));
   const debtors = rows.filter((r) => r.debt > 0);
   const onMap = show === "delivery" ? [] : show === "debt" ? debtors : rows;
-  const routes = show === "debt" ? [] : deliveries.filter((o) => o.deliveryLat && o.deliveryLng);
+  const routes = show ? [] : deliveries.filter((o) => o.deliveryLat && o.deliveryLng);
 
   const points: MapPoint[] = [];
   if (s.officeLat && s.officeLng && !show) points.push({ lat: s.officeLat, lng: s.officeLng, label: "Главный офис", note: s.officeAddress, color: COLOR.office, size: 11, tag: t("Офис") });
@@ -48,7 +55,21 @@ export default async function SupplierMapPage({ searchParams }: PageProps<"/supp
     points.push({ lat: sh.lat, lng: sh.lng, label: sh.name, note: sh.debt > 0 ? `Долг ${t.money(sh.debt)}` : sh.address, href: `/supplier/shops/${sh.id}`, color: sh.debt > 0 ? COLOR.debt : COLOR.shop, tag: sh.name });
   }
   for (const o of routes) {
-    points.push({ lat: o.deliveryLat!, lng: o.deliveryLng!, label: `Доставка №${o.number}`, note: `${o.shop.name}${o.courier ? `, ${o.courier.fullName}` : ""}`, href: `/supplier/orders/${o.id}`, color: COLOR.delivery, size: 7, tag: show === "delivery" ? `№${o.number}` : undefined });
+    points.push({ lat: o.deliveryLat!, lng: o.deliveryLng!, label: `Доставка №${o.number}`, note: `${o.shop.name}${o.courier ? `, ${o.courier.fullName}` : ""}`, href: `/supplier/orders/${o.id}`, color: COLOR.delivery, size: 7 });
+  }
+  // «Доставки»: путь дня каждого доставщика своим цветом, точки с номерами по порядку объезда
+  const lines: MapLine[] = [];
+  const couriers = plan.couriers.map((c, i) => ({ ...c, color: COURIER_COLORS[i % COURIER_COLORS.length] }));
+  if (show === "delivery") {
+    if (plan.start) points.push({ ...plan.start, label: "Склад", note: s.officeAddress, color: COLOR.office, size: 9, tag: t("Склад") });
+    for (const c of couriers) {
+      const stops = c.route.filter((o) => o.deliveryLat != null && o.deliveryLng != null);
+      c.route.forEach((o, k) => {
+        if (o.deliveryLat != null && o.deliveryLng != null) points.push({ lat: o.deliveryLat, lng: o.deliveryLng, label: `${k + 1}. ${o.shop.name}`, note: `${t("Заказ №{n}", { n: o.number })}, ${c.courier.fullName}`, href: `/supplier/orders/${o.id}`, color: c.color, num: k + 1 });
+      });
+      lines.push({ color: c.color, points: [...(plan.start ? [plan.start] : []), ...stops.map((o) => ({ lat: o.deliveryLat!, lng: o.deliveryLng! }))].map((p) => [p.lat, p.lng]) });
+    }
+    for (const o of plan.unassigned) if (o.deliveryLat != null && o.deliveryLng != null) points.push({ lat: o.deliveryLat, lng: o.deliveryLng, label: `Доставка №${o.number}`, note: o.shop.name, href: `/supplier/orders/${o.id}`, color: "#9ca3af", size: 7 });
   }
 
   const needle = q.toLocaleLowerCase("ru");
@@ -56,7 +77,7 @@ export default async function SupplierMapPage({ searchParams }: PageProps<"/supp
   const tabs: [Show, string, number][] = [
     ["", "Все", rows.length],
     ["debt", "С долгом", debtors.length],
-    ["delivery", "Доставки сейчас", deliveries.length],
+    ["delivery", "Доставки", deliveries.length],
   ];
   return (
     <>
@@ -80,28 +101,38 @@ export default async function SupplierMapPage({ searchParams }: PageProps<"/supp
       <PointsMap
         tags
         points={points}
-        legend={[
+        lines={lines}
+        legend={show === "delivery" ? [] : [
           ...(!show ? [{ color: COLOR.office, label: "Офис" }] : []),
-          ...(show !== "delivery" ? [{ color: COLOR.shop, label: "Без долга" }, { color: COLOR.debt, label: "С долгом" }] : []),
-          ...(show !== "debt" ? [{ color: COLOR.delivery, label: "Доставки" }] : []),
+          { color: COLOR.shop, label: "Без долга" },
+          { color: COLOR.debt, label: "С долгом" },
+          ...(!show ? [{ color: COLOR.delivery, label: "Доставки" }] : []),
         ]}
       />
 
       {show === "delivery" ? (
-        <section className="mt-5">
-          <h2 className="mb-2 px-1 text-base font-bold">{t("Доставки сейчас")}</h2>
-          {deliveries.length === 0 ? (
-            <EmptyState>{t("Сейчас никто не везёт заказы")}</EmptyState>
-          ) : (
-            <Card className="p-0 sm:p-0">
-              <ul className="divide-y divide-gray-100">
-                {deliveries.map((o) => (
+        <section className="mt-4 space-y-3">
+          {deliveries.length === 0 && <EmptyState>{t("Сейчас никто не везёт заказы")}</EmptyState>}
+          {couriers.map((c) => (
+            <Card key={c.courier.id} className="p-0 sm:p-0" data-testid="map-courier">
+              <div className="flex items-center gap-3 px-4 pt-3.5 pb-2.5">
+                <span className="size-4 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate text-base">{t.person(c.courier.fullName)}</b>
+                  <span className="block text-sm text-gray-500 tabular-nums" data-testid="map-courier-km">
+                    {c.route.length} {t.plural(c.route.length, "точка", "точки", "точек")} · {kmText(t, c.km)} · {durationText(t, c.minutes)}
+                  </span>
+                </span>
+                {c.done > 0 && <span className="shrink-0 text-sm text-gray-500">{t("доставлено {n}", { n: c.done })}</span>}
+              </div>
+              <ul className="divide-y divide-gray-100 border-t border-gray-100">
+                {c.route.map((o, k) => (
                   <li key={o.id}>
-                    <Link href={`/supplier/orders/${o.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50" data-testid="map-row">
-                      <span className="size-3.5 shrink-0 rounded-full" style={{ background: COLOR.delivery }} aria-hidden />
+                    <Link href={`/supplier/orders/${o.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50" data-testid="map-row">
+                      <span className="grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold text-white" style={{ background: c.color }}>{k + 1}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-medium">{t("Заказ №{n}", { n: o.number })} · {o.shop.name}</span>
-                        <span className="block text-sm text-gray-500">{o.courier ? t.person(o.courier.fullName) : t("Доставщик не назначен")}</span>
+                        <span className="block truncate font-medium">{o.shop.name}</span>
+                        <span className="block text-sm text-gray-500">{t("Заказ №{n}", { n: o.number })}{o.status !== "ASSIGNED" ? ` · ${t("в пути")}` : ""}</span>
                       </span>
                       <ChevronRight className="size-5 shrink-0 text-gray-400" aria-hidden />
                     </Link>
@@ -109,6 +140,30 @@ export default async function SupplierMapPage({ searchParams }: PageProps<"/supp
                 ))}
               </ul>
             </Card>
+          ))}
+          {plan.unassigned.length > 0 && (
+            <Card className="p-0 sm:p-0">
+              <h2 className="px-4 pt-3.5 pb-2.5 text-base font-bold">{t("Доставщик не назначен")} · {plan.unassigned.length}</h2>
+              <ul className="divide-y divide-gray-100 border-t border-gray-100">
+                {plan.unassigned.map((o) => (
+                  <li key={o.id}>
+                    <Link href={`/supplier/orders/${o.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50" data-testid="map-row">
+                      <span className="size-3.5 shrink-0 rounded-full bg-gray-400" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate font-medium">{t("Заказ №{n}", { n: o.number })} · {o.shop.name}</span>
+                      <ChevronRight className="size-5 shrink-0 text-gray-400" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {couriers.some((c) => c.manual) && (
+            <form action={resetAllRoutesAction}>
+              <SubmitButton className="w-full" pendingText="Считаю путь…" confirm="Порядок, который доставщики поставили сами, сбросится. Пересчитать?" data-testid="map-reset-routes">
+                {t("Пересчитать кратчайшие пути")}
+              </SubmitButton>
+              <p className="mt-1.5 text-center text-sm text-gray-500">{t("Кто-то из доставщиков поставил свой порядок точек")}</p>
+            </form>
           )}
         </section>
       ) : (

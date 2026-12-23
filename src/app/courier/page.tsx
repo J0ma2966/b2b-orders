@@ -3,25 +3,29 @@ import { DeliveryHero, DeliveryRow } from "@/components/orders/delivery-card";
 import { db } from "@/lib/db";
 import { requireDeliverer } from "@/lib/auth/current";
 import { WarmPages } from "@/components/orders/offline-sync";
-import { isoWeekday, tashkentDay, yandexRouteUrl } from "@/lib/order-core";
-import { courierRoute } from "@/lib/route";
+import { isoWeekday, routeEstimate, tashkentDay, yandexRouteUrl } from "@/lib/order-core";
+import { kmText, durationText } from "@/lib/route-text";
+import { PointsMap, type MapPoint } from "@/components/map/points-map";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { courierRoute, routeSaving } from "@/lib/route";
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
-import { Banknote, CalendarDays, Map as MapIcon } from "lucide-react";
+import { Banknote, CalendarDays, CheckCircle2, Map as MapIcon, Route } from "lucide-react";
 import { courierWeek } from "@/lib/delivery-schedule";
 import { dayWithDate } from "@/lib/delivery-days";
 import { courierCash } from "@/lib/cash";
 import { handsOverCash } from "@/lib/supplier-roles";
 import { moveRouteAction, resetRouteAction } from "./actions";
 
-const moveBtn = "grid size-9 place-items-center rounded-lg bg-gray-100 text-base text-ink hover:bg-gray-200 disabled:opacity-30";
+const moveBtn = "grid size-9 place-items-center rounded-lg bg-gray-100 text-base text-ink ring-1 ring-gray-300 hover:bg-gray-200 disabled:opacity-30";
 
 // Мои доставки: сегодня и предстоящие (ТЗ п. 74). Сверху — та, которой доставщик занят сейчас,
-// ниже — маршрут дня (Д2): ближайшая точка за ближайшей, порядок можно поменять вручную.
-export default async function CourierHome() {
+// ниже — маршрут дня (Д2): кратчайший объезд на карте с км и временем, порядок можно поменять вручную.
+export default async function CourierHome({ searchParams }: PageProps<"/courier">) {
+  const sp = await searchParams;
   const t = await getT();
   const ctx = await requireDeliverer();
-  const [{ route, later }, week] = await Promise.all([courierRoute(ctx.supplier.id, ctx.auth.user.id), courierWeek(ctx.supplier.id, ctx.auth.user.id, t)]);
+  const [{ route, later, start }, week] = await Promise.all([courierRoute(ctx.supplier.id, ctx.auth.user.id), courierWeek(ctx.supplier.id, ctx.auth.user.id, t)]);
   const todayPlaces = week.days[isoWeekday(tashkentDay(new Date(), 0)) - 1].places;
   const scheduled = week.days.some((d) => d.places.length > 0);
   // Предстоящие — по датам доставки
@@ -47,6 +51,18 @@ export default async function CourierHome() {
   const [current, ...queue] = route;
   const routeUrl = route.length > 1 ? yandexRouteUrl(route) : null;
   const manual = route.some((o) => o.routeOrder !== null);
+  // Путь дня: км и время по точкам; при ручном порядке — сколько можно сократить
+  const est = routeEstimate(route, start);
+  const saving = manual ? await routeSaving(ctx.supplier.id, ctx.auth.user.id) : null;
+  const canSave = saving !== null && saving.now - saving.best >= 0.1;
+  const withPoint = route.filter((o) => o.deliveryLat != null && o.deliveryLng != null);
+  const mapPoints: MapPoint[] = [
+    ...(start ? [{ ...start, label: "Склад", color: "#6d28d9", size: 8, tag: t("Склад") }] : []),
+    ...route.flatMap((o, i) => (o.deliveryLat != null && o.deliveryLng != null ? [{ lat: o.deliveryLat, lng: o.deliveryLng, label: o.shop.name, note: o.shop.address, href: `/courier/orders/${o.id}`, color: "#facc15", darkText: true, num: i + 1 }] : [])),
+  ];
+  const line = [...(start ? [start] : []), ...withPoint.map((o) => ({ lat: o.deliveryLat!, lng: o.deliveryLng! }))].map((p) => [p.lat, p.lng] as [number, number]);
+  const shorter = typeof sp.shorter === "string" ? Number(sp.shorter) : 0;
+  const was = typeof sp.was === "string" ? Number(sp.was) : 0;
   return (
     <>
       <WarmPages urls={[...route, ...later].map((o) => `/courier/orders/${o.id}`)} />
@@ -77,14 +93,41 @@ export default async function CourierHome() {
         <section className="mt-6 space-y-2">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-sm font-semibold text-gray-500">{t("Маршрут дня")}</h2>
-            {manual && (
-              <form action={resetRouteAction}>
-                <button className="text-xs text-gray-500 underline">{t("Порядок по расстоянию")}</button>
-              </form>
-            )}
           </div>
+          {withPoint.length > 1 && (
+            <div className="space-y-2" data-testid="route-plan">
+              <PointsMap low points={mapPoints} legend={[]} lines={[{ color: "#eab308", points: line }]} />
+              <div className="grid grid-cols-[1fr_1fr_1.5fr] gap-2 text-center">
+                <div className="rounded-2xl bg-surface px-1 py-2.5 ring-1 ring-gray-200"><b className="block text-lg tabular-nums">{route.length}</b><span className="text-sm text-gray-500">{t.plural(route.length, "точка", "точки", "точек")}</span></div>
+                <div className="rounded-2xl bg-surface px-1 py-2.5 ring-1 ring-gray-200"><b className="block text-lg tabular-nums" data-testid="route-km">{kmText(t, est.km)}</b><span className="text-sm text-gray-500">{t("путь")}</span></div>
+                <div className="rounded-2xl bg-surface px-1 py-2.5 ring-1 ring-gray-200"><b className="block text-lg whitespace-nowrap tabular-nums">{durationText(t, est.minutes)}</b><span className="text-sm text-gray-500">{t("в дороге")}</span></div>
+              </div>
+              {shorter > 0 && (
+                <p className="flex items-center gap-2 rounded-2xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-800 ring-1 ring-green-200" data-testid="route-saved">
+                  <CheckCircle2 className="size-5 shrink-0" aria-hidden />
+                  {t("Путь стал короче на {km} (было {was})", { km: kmText(t, shorter), was: kmText(t, was) })}
+                </p>
+              )}
+              {canSave ? (
+                <form action={resetRouteAction}>
+                  <SubmitButton className="w-full" pendingText="Считаю путь…" data-testid="route-shortest">
+                    <Route className="size-5" aria-hidden />
+                    {t("Построить кратчайший путь")}
+                  </SubmitButton>
+                  <p className="mt-1.5 text-center text-sm text-gray-500">{t("Ваш порядок длиннее на {km}", { km: kmText(t, saving!.now - saving!.best) })}</p>
+                </form>
+              ) : (
+                !shorter && (
+                  <p className="flex items-center gap-2 px-1 text-sm text-gray-500" data-testid="route-is-shortest">
+                    <CheckCircle2 className="size-5 shrink-0 text-green-600" aria-hidden />
+                    {t("Порядок точек — самый короткий путь")}
+                  </p>
+                )
+              )}
+            </div>
+          )}
           {routeUrl && (
-            <a href={routeUrl} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-ink hover:bg-gray-200">
+            <a href={routeUrl} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-ink ring-1 ring-gray-300 hover:bg-gray-200">
               <MapIcon className="size-[18px]" aria-hidden />
               {t("Открыть весь маршрут в Яндекс Картах")}
             </a>

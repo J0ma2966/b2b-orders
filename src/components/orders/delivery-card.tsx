@@ -115,20 +115,19 @@ export async function DeliveryRow({
 }) {
   const t = await getT();
   return (
-    <Link href={`/courier/orders/${o.id}`} className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-gray-200 hover:ring-brand-600">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span className="shrink-0 text-xs font-semibold text-gray-500">№{o.number}</span>
-          <span className="truncate font-semibold">{o.shop.name}</span>
-        </div>
-        <div className="truncate text-sm text-gray-500">{o.deliveryAddress}</div>
-        {o.deliveryDate && <div className="mt-0.5 text-xs text-gray-500">📅 {t.date(o.deliveryDate)}</div>}
-        <OrderFlags comment={o.comment} forced={o.items?.some((i) => i.kind === "FORCED")} />
-        <ShopMoneyNote balance={balance} viewer="courier" compact className="mt-1" />
+    // Название магазина — во всю ширину (не сжимается суммой и статусом), сумма и статус — строкой ниже
+    <Link href={`/courier/orders/${o.id}`} className="block rounded-2xl bg-surface px-4 py-3 ring-1 ring-gray-200 hover:ring-brand-600">
+      <div className="font-semibold">
+        <span className="mr-2 text-sm text-gray-500">№{o.number}</span>
+        {o.shop.name}
       </div>
-      <div className="shrink-0 text-right">
-        <div className="font-bold tabular-nums">{t.money(o.total)}</div>
-        <div className="mt-1"><OrderStatusBadge status={o.status} /></div>
+      <div className="truncate text-sm text-gray-500">{o.deliveryAddress}</div>
+      {o.deliveryDate && <div className="mt-0.5 text-sm text-gray-500">📅 {t.date(o.deliveryDate)}</div>}
+      <OrderFlags comment={o.comment} forced={o.items?.some((i) => i.kind === "FORCED")} />
+      <ShopMoneyNote balance={balance} viewer="courier" compact className="mt-1" />
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <OrderStatusBadge status={o.status} />
+        <span className="font-bold tabular-nums">{t.money(o.total)}</span>
       </div>
     </Link>
   );

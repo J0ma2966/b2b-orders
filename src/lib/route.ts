@@ -1,27 +1,76 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { DELIVERY_ACTIVE, planRoute, tashkentDay } from "@/lib/order-core";
+import { DELIVERY_ACTIVE, planRoute, routeEstimate, tashkentDay } from "@/lib/order-core";
 import { OrderError } from "@/lib/orders";
 
-// Д2: доставки доставщика на сегодня в порядке объезда и предстоящие
-export async function courierRoute(supplierId: string, courierId: string) {
-  const [orders, supplier] = await Promise.all([
-    db.order.findMany({
-      where: { supplierId, courierId, status: { in: DELIVERY_ACTIVE } },
-      include: { shop: true, items: { orderBy: { createdAt: "asc" } } },
-      orderBy: [{ deliveryDate: "asc" }, { assignedAt: "asc" }],
-    }),
-    db.supplier.findUniqueOrThrow({ where: { id: supplierId }, select: { officeLat: true, officeLng: true } }),
-  ]);
-  const today = tashkentDay(new Date());
-  const start = supplier.officeLat != null && supplier.officeLng != null ? { lat: supplier.officeLat, lng: supplier.officeLng } : null;
+type RouteOrder = { id: string; status: string; routeOrder: number | null; deliveryLat: number | null; deliveryLng: number | null; deliveryDate: Date | null };
+type Point = { lat: number; lng: number };
+
+// Порядок на сегодня: заказы, которые уже везут (в пути, проблема), — первыми;
+// остальные — кратчайшим объездом от последней из них (или от склада)
+function arrange<T extends RouteOrder>(orders: T[], start: Point | null, today: Date) {
   const todays = orders.filter((o) => !o.deliveryDate || o.deliveryDate <= today);
-  // Заказы, которые уже везут (в пути, проблема) — первыми; остальные — от последней из них
   const busy = todays.filter((o) => o.status !== "ASSIGNED");
   const last = [...busy].reverse().find((o) => o.deliveryLat != null && o.deliveryLng != null);
   const route = [...busy, ...planRoute(todays.filter((o) => o.status === "ASSIGNED"), last ? { lat: last.deliveryLat!, lng: last.deliveryLng! } : start)];
   const later = orders.filter((o) => o.deliveryDate && o.deliveryDate > today);
   return { route, later };
+}
+
+async function officeOf(supplierId: string): Promise<Point | null> {
+  const s = await db.supplier.findUniqueOrThrow({ where: { id: supplierId }, select: { officeLat: true, officeLng: true } });
+  return s.officeLat != null && s.officeLng != null ? { lat: s.officeLat, lng: s.officeLng } : null;
+}
+
+// Д2: доставки доставщика на сегодня в порядке объезда и предстоящие
+export async function courierRoute(supplierId: string, courierId: string) {
+  const [orders, start] = await Promise.all([
+    db.order.findMany({
+      where: { supplierId, courierId, status: { in: DELIVERY_ACTIVE } },
+      include: { shop: true, items: { orderBy: { createdAt: "asc" } } },
+      orderBy: [{ deliveryDate: "asc" }, { assignedAt: "asc" }],
+    }),
+    officeOf(supplierId),
+  ]);
+  return { ...arrange(orders, start, tashkentDay(new Date())), start };
+}
+
+// Сколько пути: от склада через все точки сегодняшнего маршрута, без ручного порядка — и с ним
+export async function routeSaving(supplierId: string, courierId: string) {
+  const { route, start } = await courierRoute(supplierId, courierId);
+  const shortest = arrange(route.map((o) => ({ ...o, routeOrder: null })), start, tashkentDay(new Date())).route;
+  return { now: routeEstimate(route, start).km, best: routeEstimate(shortest, start).km };
+}
+
+// Карта поставщика: маршрут дня каждого доставщика (тем же порядком, что видит доставщик)
+export async function supplierRoutes(supplierId: string) {
+  const today = tashkentDay(new Date());
+  const [orders, start, doneToday] = await Promise.all([
+    db.order.findMany({
+      where: { supplierId, status: { in: DELIVERY_ACTIVE } },
+      include: { shop: true, courier: true },
+      orderBy: [{ deliveryDate: "asc" }, { assignedAt: "asc" }],
+    }),
+    officeOf(supplierId),
+    db.order.groupBy({ by: ["courierId"], where: { supplierId, deliveredAt: { gte: today } }, _count: true }),
+  ]);
+  const done = new Map(doneToday.map((d) => [d.courierId, d._count]));
+  const byCourier = new Map<string, typeof orders>();
+  for (const o of orders) if (o.courierId) byCourier.set(o.courierId, [...(byCourier.get(o.courierId) ?? []), o]);
+  const couriers = [...byCourier.values()]
+    .map((list) => {
+      const { route, later } = arrange(list, start, today);
+      return { courier: list[0].courier!, route, later: later.length, done: done.get(list[0].courierId) ?? 0, manual: route.some((o) => o.routeOrder !== null), ...routeEstimate(route, start) };
+    })
+    .filter((c) => c.route.length > 0)
+    .sort((a, b) => a.courier.fullName.localeCompare(b.courier.fullName, "ru"));
+  const unassigned = orders.filter((o) => !o.courierId);
+  return { start, couriers, unassigned };
+}
+
+// Поставщик: всем доставщикам — снова кратчайший порядок (ручной порядок сбрасывается)
+export async function resetAllRoutes(supplierId: string) {
+  await db.order.updateMany({ where: { supplierId, status: { in: DELIVERY_ACTIVE }, routeOrder: { not: null } }, data: { routeOrder: null } });
 }
 
 // Поднять или опустить точку: текущий порядок фиксируется целиком как ручной
