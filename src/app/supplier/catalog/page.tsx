@@ -6,7 +6,8 @@ import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { formatQty, unitName } from "@/lib/catalog";
-import { productStock, type ProductStock, type StockUnit } from "@/lib/stock-view";
+import { type ProductStock } from "@/lib/stock-view";
+import { productStocks } from "@/lib/stock";
 import { fileUrl } from "@/lib/storage-url";
 import type { Prisma } from "@/generated/prisma/client";
 import type { T } from "@/lib/i18n/core";
@@ -19,44 +20,24 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const filter = typeof sp.status === "string" ? sp.status : "";
   // С плиток: «Остатки» (all — все товары, сначала закончившиеся и заканчивающиеся), «Заканчиваются» (low)
-  const stock = sp.stock === "low" || sp.stock === "empty" || sp.stock === "all" ? sp.stock : "";
+  const stock = sp.stock === "low" || sp.stock === "empty" || sp.stock === "all" || sp.stock === "need" ? sp.stock : "";
   // Список — по 15 товаров, дальше «Показать ещё» (?n=30, 45…)
   const shown = shownFrom(sp, SUPPLIER_STEP);
   // Остатки всех товаров: сумма склада, «заканчиваются» и «закончились» (без пагинации, одним запросом)
-  const allUnits = await db.productUnit.findMany({
-    where: { product: { supplierId: ctx.supplier.id, archivedAt: null } },
-    select: { id: true, productId: true, kind: true, customName: true, price: true, physicalQty: true, reservedQty: true, baseUnitId: true, baseQty: true, isActive: true, lowStockThreshold: true },
-  });
-  const byProduct = new Map<string, StockUnit[]>();
-  for (const u of allUnits) {
-    const list = byProduct.get(u.productId) ?? [];
-    list.push({
-      id: u.id,
-      kind: u.kind,
-      customName: u.customName,
-      price: u.price === null ? null : Number(u.price),
-      physical: Number(u.physicalQty),
-      reserved: Number(u.reservedQty),
-      baseUnitId: u.baseUnitId,
-      baseQty: u.baseQty === null ? null : Number(u.baseQty),
-      isActive: u.isActive,
-      lowStockThreshold: u.lowStockThreshold === null ? null : Number(u.lowStockThreshold),
-    });
-    byProduct.set(u.productId, list);
-  }
-  const stocks = new Map<string, ProductStock>([...byProduct].map(([id, units]) => [id, productStock(units)]));
+  const stocks = await productStocks(ctx.supplier.id);
   const totals = { value: 0, noPrice: 0, low: 0, empty: 0, all: stocks.size };
   for (const s of stocks.values()) {
     totals.value += s.value;
     if (s.noPrice) totals.noPrice++;
     if (s.state !== "ok") totals[s.state]++;
   }
-  const stockIds = stock && stock !== "all" ? [...stocks].filter(([, s]) => s.state === stock).map(([id]) => id) : null;
+  // «need» — с «Сделать сейчас» главной: заканчиваются и закончились вместе (столько же, сколько на значке)
+  const stockIds = stock === "low" || stock === "empty" ? [...stocks].filter(([, s]) => s.state === stock).map(([id]) => id) : null;
   // «Остатки»: порядок — закончились, заканчиваются, остальные; внутри — по названию
   const STATE_ORDER = { empty: 0, low: 1, ok: 2 } as const;
   const stockOrder =
-    stock === "all"
-      ? (await db.product.findMany({ where: { supplierId: ctx.supplier.id, archivedAt: null }, select: { id: true, name: true } }))
+    stock === "all" || stock === "need"
+      ? (await db.product.findMany({ where: { supplierId: ctx.supplier.id, archivedAt: null, ...(stock === "need" && { id: { in: [...stocks].filter(([, s]) => s.state !== "ok").map(([id]) => id) } }) }, select: { id: true, name: true } }))
           .sort((a, b) => STATE_ORDER[stocks.get(a.id)?.state ?? "ok"] - STATE_ORDER[stocks.get(b.id)?.state ?? "ok"] || a.name.localeCompare(b.name, "ru"))
           .map((p) => p.id)
       : null;
@@ -91,7 +72,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
   return (
     <>
       <PageHeader
-        title={stock === "all" ? "Остатки" : stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : "Товары"}
+        title={stock === "all" ? "Остатки" : stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : stock === "need" ? "Товары на исходе" : "Товары"}
         subtitle={stock === "all" ? t("Склад на сумму {sum}", { sum: t.money(totals.value) }) : focused ? t("Пора докупить: {n}", { n: total }) : undefined}
         actions={
           focused ? undefined : <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap" data-testid="catalog-actions">

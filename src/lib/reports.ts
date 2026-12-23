@@ -149,7 +149,8 @@ export async function buildReport(f: ReportFilter) {
 export type Report = Awaited<ReturnType<typeof buildReport>>;
 
 // Доставки за период: когда заказан, когда доставлен и кто доставил (поставщик видит каждый заказ).
-// С courierId и без периода — вся история заказов доставщика.
+// С courierId и без периода — вся история заказов доставщика. Без ограничения числа строк:
+// по этим строкам считаются итоги доставщиков, они должны сходиться с «Продажами» за тот же период.
 export async function supplierDeliveries(f: { supplierId: string; from: Date | null; to: Date | null; courierId?: string }) {
   const inPeriod = f.from && f.to ? { gte: f.from, lt: f.to } : undefined;
   const rows = await db.order.findMany({
@@ -167,7 +168,6 @@ export async function supplierDeliveries(f: { supplierId: string; from: Date | n
       courier: { select: { id: true, fullName: true } }, shop: { select: { name: true } },
     },
     orderBy: [{ completedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }],
-    take: 500,
   });
   return rows.map((o) => ({
     id: o.id,
