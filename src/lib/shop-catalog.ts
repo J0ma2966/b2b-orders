@@ -131,3 +131,48 @@ export async function cartQtyByUnit(shopId: string, unitIds: string[]) {
   for (const r of rows) m.set(r.productUnitId, (m.get(r.productUnitId) ?? 0) + Number(r.qty));
   return m;
 }
+
+// Товары по списку id (для «Пора заказать»): только видимые магазину, с ценой дилера, в том же порядке
+export async function shopProductsByIds(shopId: string, supplierIds: string[], productIds: string[]) {
+  if (productIds.length === 0 || supplierIds.length === 0) return [];
+  const products = await db.product.findMany({
+    where: { AND: [{ id: { in: productIds } }, { OR: supplierIds.map((id) => shopVisibleProduct(id)) }] },
+    include: { units: shopVisibleUnits },
+  });
+  applyDealerPrices(products, await shopDealerMarkups(shopId, supplierIds));
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return productIds.map((id) => byId.get(id)).filter((p): p is (typeof products)[number] => !!p);
+}
+
+// Кнопка «Сравнить у других поставщиков»: тот же товар у других поставщиков района магазина.
+// Совпадение — по штрихкоду из характеристик или по первым словам названия. Порядок — по поставщику, не по цене:
+// магазин сравнивает сам, платформа не подсказывает «где дешевле».
+import { nameKeys } from "./shop-catalog-keys";
+export { nameKeys };
+
+const barcodeOf = (attrs: unknown) =>
+  Array.isArray(attrs) ? ((attrs as { name?: string; value?: string }[]).find((a) => /штрих|barcode|shtrix/i.test(a.name ?? ""))?.value?.trim() || null) : null;
+
+
+export async function sameProductElsewhere(
+  shopId: string,
+  supplierIds: string[],
+  product: { id: string; supplierId: string; name: string; attributes: unknown },
+) {
+  const others = supplierIds.filter((id) => id !== product.supplierId);
+  const keys = nameKeys(product.name);
+  if (others.length === 0 || keys.length === 0) return [];
+  const barcode = barcodeOf(product.attributes);
+  const candidates = await db.product.findMany({
+    where: { AND: [{ OR: others.map((id) => shopVisibleProduct(id)) }, { name: { contains: keys[0], mode: "insensitive" } }] },
+    include: { units: shopVisibleUnits, supplier: { select: { displayName: true } } },
+    take: 60,
+  });
+  const found = candidates.filter((c) => {
+    if (barcode && barcodeOf(c.attributes) === barcode) return true;
+    const lower = c.name.toLowerCase();
+    return keys.every((k) => lower.includes(k));
+  });
+  applyDealerPrices(found, await shopDealerMarkups(shopId, others));
+  return found.sort((a, b) => a.supplier.displayName.localeCompare(b.supplier.displayName) || a.name.localeCompare(b.name)).slice(0, 20);
+}

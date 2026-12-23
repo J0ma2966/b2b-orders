@@ -27,8 +27,8 @@ export default async function ShopDocumentsPage({ searchParams }: PageProps<"/sh
                   <div className="text-xs text-gray-500">{t.date(o.completedAt)} · {t.money(o.total)}</div>
                 </div>
                 <div className="flex gap-3">
-                  <Link className="text-brand-600" href={`/documents/orders/${o.id}/receipt`}>{t("Чек")}</Link>
-                  <Link className="text-brand-600" href={`/documents/orders/${o.id}/invoice`}>{t("Накладная")}</Link>
+                  <Link className="inline-flex min-h-9 items-center rounded-full border border-black/15 bg-page px-3.5 text-sm font-semibold" href={`/documents/orders/${o.id}/receipt`}>{t("Чек")}</Link>
+                  <Link className="inline-flex min-h-9 items-center rounded-full border border-black/15 bg-page px-3.5 text-sm font-semibold" href={`/documents/orders/${o.id}/invoice`}>{t("Накладная")}</Link>
 
                 </div>
               </li>

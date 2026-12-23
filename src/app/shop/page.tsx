@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Alert, EmptyState, cn } from "@/components/ui";
 import { ProductCard } from "@/components/shop/product-card";
-import { CategoryTiles, HomeHero, SupplierStrip } from "@/components/shop/home";
+import { CategoryTiles, HomeHero, MoneyCard, SupplierStrip, TodayDeliveries } from "@/components/shop/home";
+import { lastOrders, NO_MONEY, reorderHints, shopDeliveries, shopMoney } from "@/lib/shop-today";
+import { RepeatOrderForm } from "@/components/orders/shop-forms";
 import { LoadMore } from "@/components/ui/load-more";
 import { shownFrom } from "@/lib/load-more";
 import { requireShop } from "@/lib/auth/current";
@@ -10,7 +12,7 @@ import { db } from "@/lib/db";
 import { orderStatusFilter } from "@/lib/order-core";
 import { getT } from "@/lib/i18n/server";
 import { SupportLink } from "@/components/support-link";
-import { activePromotions, cartQtyByUnit, favoriteIds, shopFeed, type CatalogFilter, type FeedSort } from "@/lib/shop-catalog";
+import { activePromotions, cartQtyByUnit, favoriteIds, shopFeed, shopProductsByIds, type CatalogFilter, type FeedSort } from "@/lib/shop-catalog";
 
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim().slice(0, 100) : "");
 
@@ -38,7 +40,8 @@ export default async function ShopHome({ searchParams }: PageProps<"/shop">) {
   const suppliers = await availableSuppliersForShop(shop.territoryId);
   const supplierById = new Map(suppliers.map((s) => [s.id, s]));
   const ids = suppliers.map((s) => s.id);
-  const [{ total, products, categories }, promos, activeCount, carts] = await Promise.all([
+  const owner = ctx.membership.role === "OWNER";
+  const [{ total, products, categories }, promos, activeCount, carts, money, deliveries, hints, repeats] = await Promise.all([
     shopFeed(ids, { q, category, supplierId, filter, sort, shopId: shop.id, skip: 0, take: shown }),
     activePromotions(ids),
     narrowed ? 0 : db.order.count({ where: { shopId: shop.id, status: orderStatusFilter("active") } }),
@@ -49,10 +52,16 @@ export default async function ShopHome({ searchParams }: PageProps<"/shop">) {
           include: { supplier: true, _count: { select: { items: true } } },
           orderBy: { updatedAt: "desc" },
         }),
+    shopMoney(shop.id),
+    narrowed ? [] : shopDeliveries(shop.id),
+    narrowed ? [] : reorderHints(shop.id, ids),
+    narrowed ? [] : lastOrders(shop.id, ids),
   ]);
+  const hintProducts = await shopProductsByIds(shop.id, ids, hints.map((h) => h.productId));
+  const hintOf = new Map(hints.map((h) => [h.productId, h]));
   const [favs, inCart] = await Promise.all([
     favoriteIds(shop.id, products.map((p) => p.id)),
-    cartQtyByUnit(shop.id, products.flatMap((p) => p.units.map((u) => u.id))),
+    cartQtyByUnit(shop.id, [...products, ...hintProducts].flatMap((p) => p.units.map((u) => u.id))),
   ]);
 
   const params = { q, c: category, s: supplierId, f: filter, sort: sort === "new" ? "" : sort };
@@ -67,7 +76,56 @@ export default async function ShopHome({ searchParams }: PageProps<"/shop">) {
 
   return (
     <div className="space-y-7">
-      <HomeHero shop={shop} userId={ctx.auth.user.id} q={q} />
+      <HomeHero shop={shop} userId={ctx.auth.user.id} q={q} money={owner ? money : NO_MONEY} />
+      {!narrowed && owner && <MoneyCard money={money} className="hidden md:block" />}
+      {!narrowed && <TodayDeliveries orders={deliveries} />}
+      {!narrowed && hintProducts.length > 0 && (
+        <section data-testid="home-reorder">
+          <h2 className="font-display text-xl font-bold sm:text-2xl">{t("Пора заказать")}</h2>
+          <p className="mb-3 text-sm text-gray-600">{t("Вы берёте эти товары регулярно, и срок подошёл")}</p>
+          <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            {hintProducts.map((p) => {
+              const s = supplierById.get(p.supplierId)!;
+              const h = hintOf.get(p.id)!;
+              const base = `/shop/suppliers/${s.id}`;
+              return (
+                <div key={p.id} className="flex w-[11.5rem] shrink-0 snap-start">
+                  <ProductCard
+                    p={p}
+                    supplierId={s.id}
+                    href={`${base}/products/${p.id}`}
+                    canOrder={!s.ordersDisabled}
+                    promos={promos}
+                    supplier={{ name: s.displayName, href: base }}
+                    cart={inCart}
+                    prefer={h.unitId}
+                    note={t("Обычно раз в {n} дн., прошло {d}", { n: h.everyDays, d: h.sinceDays })}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {!narrowed && repeats.length > 0 && (
+        <section data-testid="home-repeat">
+          <h2 className="mb-3 font-display text-xl font-bold sm:text-2xl">{t("Заказать как в прошлый раз")}</h2>
+          <ul className="grid gap-2.5 md:grid-cols-3">
+            {repeats.map((o) => (
+              <li key={o.id} className="flex flex-col gap-2 rounded-[1.25rem] border border-black/10 bg-surface p-3.5">
+                <Link href={`/shop/orders/${o.id}`} className="min-w-0">
+                  <span className="block font-bold leading-snug break-words">{o.supplier.displayName}</span>
+                  <span className="block text-sm text-gray-600 tabular-nums">
+                    № {o.number} · {o.placedAt ? t.day(o.placedAt) : ""} · {t.money(o.total)}
+                  </span>
+                  <span className="mt-0.5 line-clamp-2 text-sm text-gray-600">{o.names.join(", ")}</span>
+                </Link>
+                <RepeatOrderForm orderId={o.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!narrowed && suppliers.length > 0 && (
         <>
           <CategoryTiles categories={categories} hrefFor={(name) => href({ c: name })} />

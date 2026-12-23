@@ -6,7 +6,9 @@ import { db } from "@/lib/db";
 import { requireShop } from "@/lib/auth/current";
 import { formatQty, unitName } from "@/lib/catalog";
 import { getT } from "@/lib/i18n/server";
-import { cartQtyByUnit, favoriteIds, shopVisibleProduct, shopVisibleUnits, supplierForShop } from "@/lib/shop-catalog";
+import { cartQtyByUnit, favoriteIds, sameProductElsewhere, shopVisibleProduct, shopVisibleUnits, supplierForShop } from "@/lib/shop-catalog";
+import { availableSuppliersForShop } from "@/lib/territory";
+import { Scale } from "lucide-react";
 import { fileUrl } from "@/lib/storage-url";
 import { allowsFraction } from "@/lib/order-core";
 import { FavoriteButton, ProductBuy, type BuyUnit } from "@/components/orders/shop-forms";
@@ -27,7 +29,13 @@ export default async function ShopProductPage({ params }: PageProps<"/shop/suppl
   // В районе дилера — цена дилера
   applyDealerPrices([product], await shopDealerMarkups(ctx.shop.id, [supplier.id]));
   const attrs = Array.isArray(product.attributes) ? (product.attributes as { name: string; value: string }[]) : [];
-  const [inCart, favs] = await Promise.all([cartQtyByUnit(ctx.shop.id, product.units.map((u) => u.id)), favoriteIds(ctx.shop.id, [product.id])]);
+  const [inCart, favs, area] = await Promise.all([
+    cartQtyByUnit(ctx.shop.id, product.units.map((u) => u.id)),
+    favoriteIds(ctx.shop.id, [product.id]),
+    availableSuppliersForShop(ctx.shop.territoryId),
+  ]);
+  // Кнопка «Сравнить» — только если такой товар есть у других поставщиков района
+  const similar = await sameProductElsewhere(ctx.shop.id, area.map((s) => s.id), product);
   const photos = product.photoPaths.map((p) => fileUrl(p)!);
   const main = product.units[0];
   const units: BuyUnit[] = product.units.map((u) => {
@@ -87,6 +95,17 @@ export default async function ShopProductPage({ params }: PageProps<"/shop/suppl
       </div>
 
       <ProductBuy supplierId={supplier.id} units={units} canOrder={!supplier.ordersDisabled} />
+
+      {similar.length > 0 && (
+        <Link
+          href={`/shop/compare/${product.id}`}
+          data-testid="compare-link"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-[1.25rem] border border-black/15 bg-surface px-4 text-[15px] font-semibold"
+        >
+          <Scale className="size-5" aria-hidden />
+          {t("Сравнить у других поставщиков ({n})", { n: similar.length })}
+        </Link>
+      )}
 
       {facts.length > 0 && (
         <div className="grid grid-cols-2 gap-2.5">

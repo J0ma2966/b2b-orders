@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cn } from "@/components/ui";
 import { FileText, Phone, TriangleAlert, Truck } from "lucide-react";
 import { db } from "@/lib/db";
-import { ORDER_CHANGED, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL } from "@/lib/order-core";
+import { ORDER_CHANGED, ORDER_STATUS_LABEL, SHOP_ORDER_LABEL, SHOP_ORDER_TONE, type Tone } from "@/lib/order-core";
 import { Avatar } from "./ui";
 
 // Крупная дата в карточке заказа: «7 ноября» / «7-noyabr»
@@ -60,7 +60,7 @@ export async function OrderTracker({ status, compact = false }: { status: OrderS
               {!compact && (done ? "✓" : i + 1)}
             </span>
             {!compact && (
-              <span className={cn("mt-1.5 px-0.5 text-[11px] leading-tight sm:text-xs", now ? "font-semibold text-ink" : "text-gray-500")}>
+              <span className={cn("mt-1.5 text-[10px] leading-tight tracking-tight [overflow-wrap:anywhere] min-[400px]:text-[11px] sm:text-xs", now ? "font-semibold text-ink" : "text-gray-500")}>
                 {now && trouble ? t(ORDER_STATUS_LABEL[status]) : t(label)}
               </span>
             )}
@@ -165,14 +165,14 @@ export async function ActiveOrderCard({ o, mark }: { o: HeroOrder; mark?: Mark }
               {hasForced(o) && <ForcedMark dark waiting={!!o.forcedRequestedAt} />}
             </div>
           )}
-          <div className="truncate text-sm text-white/60">№ {o.number} · {o.supplier.displayName}</div>
+          <div className="line-clamp-2 text-sm text-white/70 [overflow-wrap:anywhere]">№ {o.number} · {o.supplier.displayName}</div>
           <div className="mt-0.5 font-semibold tabular-nums">
             {t("{n} позиций", { n: o._count.items })} · {t.money(o.total)}
           </div>
         </Link>
         <span className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold", trouble ? "bg-coral text-white" : "bg-lime text-night")}>
           <Truck className="size-4" aria-hidden />
-          {t(ORDER_STATUS_LABEL[o.status])}
+          {t(SHOP_ORDER_LABEL[o.status])}
         </span>
       </div>
       <div className="relative mt-4 text-sm text-white/60">{o.deliveryDate ? t("Дата доставки") : t("Оформлен")}</div>
@@ -181,18 +181,18 @@ export async function ActiveOrderCard({ o, mark }: { o: HeroOrder; mark?: Mark }
         {BAR_STEPS.map((label, i) => (
           <li key={label} aria-current={i === step ? "step" : undefined}>
             <span className={cn("progress-fill block h-2 rounded-full", i <= step ? (trouble && i === step ? "bg-coral" : "bg-lime") : "bg-white/15")} />
-            <span className={cn("mt-2 block truncate text-xs", i === step ? "font-bold text-white" : "text-white/55")}>{t(label)}</span>
+            <span className={cn("mt-2 block text-[11px] leading-tight [overflow-wrap:anywhere]", i === step ? "font-bold text-white" : "text-white/55")}>{t(label)}</span>
           </li>
         ))}
       </ol>
       <div className="relative mt-5 grid grid-cols-2 gap-2.5">
         <a href={`tel:${o.supplier.phone}`} className="flex h-14 min-w-0 items-center justify-center gap-2 rounded-[1.25rem] bg-lime px-3 font-bold text-night">
           <Phone className="size-5 shrink-0" aria-hidden />
-          <span className="truncate">{t("Позвонить")}</span>
+          <span className="text-sm leading-tight min-[400px]:text-base">{t("Позвонить")}</span>
         </a>
         <Link href={`/shop/orders/${o.id}`} className="flex h-14 min-w-0 items-center justify-center gap-2 rounded-[1.25rem] px-3 font-bold ring-1 ring-white/25">
           <FileText className="size-5 shrink-0" aria-hidden />
-          <span className="truncate">{t("Открыть")}</span>
+          <span className="text-sm leading-tight min-[400px]:text-base">{t("Открыть")}</span>
         </Link>
       </div>
     </section>
@@ -216,10 +216,10 @@ export async function OrderRows({ rows, marks }: { rows: TrackRow[]; marks: Map<
                     {hasForced(o) && <ForcedMark waiting={!!o.forcedRequestedAt} />}
                   </span>
                 )}
-                <span className="block truncate font-display text-[17px] leading-tight font-bold">{o.supplier.displayName}</span>
-                <span className="block truncate text-sm text-gray-500 tabular-nums">№ {o.number} · {t.money(o.total)}</span>
+                <span className="line-clamp-2 font-display text-[17px] leading-tight font-bold [overflow-wrap:anywhere]">{o.supplier.displayName}</span>
+                <span className="mt-0.5 block text-sm text-gray-600 tabular-nums">№ {o.number} · {t.money(o.total)}</span>
+                <StatusChip status={o.status} className="mt-1.5" />
               </span>
-              <StatusChip status={o.status} />
             </Link>
           </li>
         );
@@ -228,23 +228,16 @@ export async function OrderRows({ rows, marks }: { rows: TrackRow[]; marks: Map<
   );
 }
 
-const CHIP: Record<string, string> = {
-  green: "bg-brand-50 text-brand-700",
-  yellow: "bg-coral-soft text-red-900",
-  red: "bg-red-100 text-red-800",
-  blue: "bg-tile-blue/50 text-night",
-  gray: "bg-page text-gray-600",
-  // Цвета шагов из кабинета поставщика — в палитре витрины магазина
-  violet: "bg-tile-blue/50 text-night",
-  indigo: "bg-tile-blue/50 text-night",
-  amber: "bg-coral-soft text-red-900",
-  teal: "bg-coral-soft text-red-900",
-  cyan: "bg-coral-soft text-red-900",
-  sky: "bg-coral-soft text-red-900",
-  orange: "bg-coral-soft text-red-900",
+
+export const TONE_CHIP: Record<Tone, string> = {
+  red: "bg-red-100 text-red-800 ring-1 ring-red-200",
+  yellow: "bg-amber-100 text-amber-900 ring-1 ring-amber-200",
+  green: "bg-green-100 text-green-800 ring-1 ring-green-200",
+  gray: "bg-page text-gray-700 ring-1 ring-black/10",
 };
 
-export async function StatusChip({ status }: { status: OrderStatus }) {
+// Статус заказа для магазина: простые слова, три цвета, текст не обрезается
+export async function StatusChip({ status, className }: { status: OrderStatus; className?: string }) {
   const t = await getT();
-  return <span className={cn("max-w-32 shrink-0 truncate rounded-full px-3 py-1.5 text-xs font-bold", CHIP[ORDER_STATUS_COLOR[status]] ?? CHIP.gray)}>{t(ORDER_STATUS_LABEL[status])}</span>;
+  return <span data-testid="shop-status" className={cn("inline-block rounded-full px-3 py-1 text-xs leading-tight font-bold", TONE_CHIP[SHOP_ORDER_TONE[status]], className)}>{t(SHOP_ORDER_LABEL[status])}</span>;
 }

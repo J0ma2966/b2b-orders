@@ -27,7 +27,7 @@ export default async function PointsPage() {
               ) : (
                 <form action={switchShopAction}>
                   <input type="hidden" name="shopId" value={m.shopId} />
-                  <button className="text-sm text-brand-600">{t("Переключиться")}</button>
+                  <button className="min-h-9 rounded-full border border-black/15 bg-page px-3.5 text-sm font-semibold">{t("Переключиться")}</button>
 
                 </form>
               )}

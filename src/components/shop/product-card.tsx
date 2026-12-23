@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CartStepper, FavoriteButton } from "@/components/orders/shop-forms";
+import { FavoriteButton, UnitPick, type PickUnit } from "@/components/orders/shop-forms";
 import { formatQty, unitName } from "@/lib/catalog";
 import { getT } from "@/lib/i18n/server";
 import { fileUrl } from "@/lib/storage-url";
@@ -20,6 +20,24 @@ type Unit = {
 };
 type Product = { id: string; name: string; photoPaths: string[]; units: Unit[] };
 
+// Единицы товара для переключателя: подпись «коробка по 12 шт.», цена, доступно, сколько уже в корзине
+async function pickUnits(p: Product, cart?: Map<string, number>): Promise<PickUnit[]> {
+  const t = await getT();
+  return p.units.map((u) => {
+    const unit = t(unitName(u));
+    const base = u.baseUnitId ? p.units.find((b) => b.id === u.baseUnitId) : null;
+    return {
+      id: u.id,
+      short: unit,
+      label: base && u.baseQty ? t("{unit} по {n} {base}", { unit, n: formatQty(u.baseQty), base: t(unitName(base)) }) : unit,
+      priceText: t.money(u.price),
+      avail: Number(u.physicalQty) - Number(u.reservedQty),
+      inCart: cart?.get(u.id) ?? 0,
+      min: Number(u.minOrderQty ?? 0),
+    };
+  });
+}
+
 // Карточка товара на витрине: фото, цена за каждую единицу продажи и кнопка «+» в корзину
 export type PromoBadge = { name: string; triggerQty: { toString(): string }; giftQty: { toString(): string }; giftUnitId: string; triggerUnitId: string };
 
@@ -37,6 +55,8 @@ export async function ProductCard({
   favorite,
   supplier,
   cart,
+  prefer,
+  note,
 }: {
   p: Product;
   supplierId: string;
@@ -44,6 +64,9 @@ export async function ProductCard({
   canOrder?: boolean;
   promos?: Map<string, PromoBadge>;
   favorite?: boolean;
+  // «Пора заказать»: какую единицу выбрать сразу и подпись «обычно раз в 7 дн.»
+  prefer?: string;
+  note?: string;
   // В ленте на главной — у какого поставщика товар
   supplier?: { name: string; href: string };
   // Сколько каждой единицы уже в корзине (счётчик «− N +»)
@@ -81,35 +104,10 @@ export async function ProductCard({
           {supplier.name}
         </Link>
       )}
-      <ul className="mt-auto space-y-1.5 px-3 pt-2 pb-3">
-        {p.units.map((u) => {
-          const avail = Number(u.physicalQty) - Number(u.reservedQty);
-          const unit = t(unitName(u));
-          const min = Number(u.minOrderQty ?? 0);
-          return (
-            <li key={u.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-              <div className="min-w-0 leading-tight">
-                <div className="text-[15px] font-bold tabular-nums">{t.money(u.price)}</div>
-                <div className={avail > 0 ? "truncate text-xs text-gray-500" : "truncate text-xs text-red-600"}>
-                  {unit} ·{" "}
-                  {avail > 0 ? (
-                    <>
-                      <span className="sm:hidden">{formatQty(avail)}</span>
-                      <span className="hidden sm:inline">{t("в наличии {qty}", { qty: formatQty(avail) })}</span>
-                    </>
-                  ) : (
-                    t("нет в наличии")
-                  )}
-                </div>
-                {min > 0 && <div data-testid="min-qty" className="truncate text-xs font-semibold text-brand-700">{t("от {qty}", { qty: `${formatQty(min)} ${unit}` })}</div>}
-              </div>
-              {canOrder && (avail > 0 || (cart?.get(u.id) ?? 0) > 0) && (
-                <CartStepper supplierId={supplierId} unitId={u.id} qty={cart?.get(u.id) ?? 0} max={avail} min={min} label={`${p.name}, ${unit}`} unit={unit} />
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {note && <div className="px-3 pt-1.5 text-xs font-semibold text-amber-800">{note}</div>}
+      <div className="mt-auto px-3 pt-2 pb-3">
+        <UnitPick supplierId={supplierId} name={p.name} units={await pickUnits(p, cart)} canOrder={canOrder} prefer={prefer} />
+      </div>
     </div>
   );
 }
@@ -130,7 +128,6 @@ export async function ProductRow({
   promos?: Map<string, PromoBadge>;
   cart?: Map<string, number>;
 }) {
-  const t = await getT();
   const photo = fileUrl(p.photoPaths[0]);
   const promo = p.units.map((u) => promos?.get(u.id)).find(Boolean);
   return (
@@ -145,30 +142,9 @@ export async function ProductRow({
       </Link>
       <div className="min-w-0 flex-1 self-center py-0.5">
         <Link href={href} className="line-clamp-2 text-[15px] leading-snug font-bold">{p.name}</Link>
-        <ul className="mt-1 space-y-2">
-          {p.units.map((u) => {
-            const avail = Number(u.physicalQty) - Number(u.reservedQty);
-            const unit = t(unitName(u));
-            const base = u.baseUnitId ? p.units.find((b) => b.id === u.baseUnitId) : null;
-            const inCart = cart?.get(u.id) ?? 0;
-            const min = Number(u.minOrderQty ?? 0);
-            return (
-              <li key={u.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <div className="min-w-0 flex-1 leading-tight">
-                  <div className={cn("truncate text-[13px]", avail > 0 ? "text-gray-500" : "text-red-600")}>
-                    {base && u.baseQty ? t("{unit} по {n} {base}", { unit, n: formatQty(u.baseQty), base: t(unitName(base)) }) : unit}
-                    {avail <= 0 && ` · ${t("нет в наличии")}`}
-                    {min > 0 && avail > 0 && <span data-testid="min-qty" className="font-semibold text-brand-700"> · {t("от {qty}", { qty: formatQty(min) })}</span>}
-                  </div>
-                  <div className="font-display text-[17px] font-bold tabular-nums">
-                    {t.money(u.price).replace(/\s(\S+)$/, "")} <span className="font-sans text-xs font-semibold text-gray-500">{t.money(0).replace(/^0\s/, "")}</span>
-                  </div>
-                </div>
-                {canOrder && (avail > 0 || inCart > 0) && <CartStepper supplierId={supplierId} unitId={u.id} qty={inCart} max={avail} min={min} label={`${p.name}, ${unit}`} unit={unit} row />}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="mt-1.5">
+          <UnitPick supplierId={supplierId} name={p.name} units={await pickUnits(p, cart)} canOrder={canOrder} row />
+        </div>
       </div>
     </div>
   );

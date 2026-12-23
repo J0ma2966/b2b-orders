@@ -2,7 +2,7 @@ import Link from "next/link";
 import { shopDealerMarkups, shopUnitPrice } from "@/lib/dealer-price";
 import { notFound } from "next/navigation";
 import { Alert, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
-import { AskOwnerForm, CartQtyForm, CheckoutForm } from "@/components/orders/shop-forms";
+import { AskOwnerForm, CartQtyForm, CartStepper, CheckoutForm } from "@/components/orders/shop-forms";
 import { db } from "@/lib/db";
 import { requireShop } from "@/lib/auth/current";
 import { formatQty } from "@/lib/catalog";
@@ -53,11 +53,18 @@ export default async function CartPage({ params, searchParams }: PageProps<"/sho
     <>
       <PageHeader
         title="Корзина"
-        subtitle={<Link href={`/shop/suppliers/${supplier.id}`} className="text-brand-600">← {supplier.displayName}</Link>}
+        subtitle={
+          <Link href={`/shop/suppliers/${supplier.id}`} className="mt-1 inline-flex min-h-10 items-center rounded-full border border-black/15 bg-surface px-4 text-sm font-semibold text-ink">
+            ← {supplier.displayName}
+          </Link>
+        }
       />
       {items.length === 0 ? (
         <EmptyState>
-          {t("В корзине пока ничего нет.")} <Link href={`/shop/suppliers/${supplier.id}`} className="text-brand-600">{t("Перейти в каталог")}</Link>
+          {t("В корзине пока ничего нет.")}{" "}
+          <Link href={`/shop/suppliers/${supplier.id}`} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-black/15 bg-accent px-5 font-semibold text-on-accent">
+            {t("Перейти в каталог")}
+          </Link>
         </EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-5">
@@ -78,16 +85,22 @@ export default async function CartPage({ params, searchParams }: PageProps<"/sho
                   return (
                     <li key={i.id} className="space-y-2 px-4 py-3">
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="text-sm font-medium">{i.productName}</div>
-                          <div className="text-xs text-gray-500">{t.money(gone ? i.price : u.price)} / {t(i.unitLabel)} · {t("в наличии {qty}", { qty: formatQty(Math.max(0, available)) })}</div>
+                        <div className="min-w-0">
+                          <div className="font-semibold leading-snug break-words">{i.productName}</div>
+                          <div className="text-sm text-gray-600">{t.money(gone ? i.price : u.price)} / {t(i.unitLabel)}</div>
                         </div>
-                        <div className="shrink-0 text-sm font-medium">{t.money(lineTotal(Number(gone ? i.price : u.price), Number(i.qty)))}</div>
+                        <div className="shrink-0 font-semibold tabular-nums">{t.money(lineTotal(Number(gone ? i.price : u.price), Number(i.qty)))}</div>
                       </div>
                       {gone && <p className="text-xs text-red-600">{t("Товар больше не продаётся, при оформлении он будет убран")}</p>}
                       {priceChanged && <p className="text-xs text-yellow-700">{t("Цена изменилась: было {price}", { price: t.money(i.price) })}</p>}
                       {!gone && Number(i.qty) > available && <p className="text-xs text-red-600">{t("Доступно меньше, чем в корзине")}</p>}
-                      <CartQtyForm itemId={i.id} qty={String(Number(i.qty))} step={allowsFraction(u.kind) ? "0.001" : "1"} />
+                      {gone || allowsFraction(u.kind) || i.kind !== "REGULAR" ? (
+                        !gone && i.kind === "REGULAR" && <CartQtyForm itemId={i.id} qty={String(Number(i.qty))} step="0.001" />
+                      ) : (
+                        <div className="flex justify-end">
+                          <CartStepper supplierId={supplierId} unitId={u.id} qty={Number(i.qty)} max={available} min={Number(u.minOrderQty ?? 0)} label={i.productName} unit={t(i.unitLabel)} row />
+                        </div>
+                      )}
                     </li>
                   );
                 })}
