@@ -28,7 +28,7 @@ export default async function SupplierOrderPage({ params }: PageProps<"/supplier
   const { id } = await params;
   const order = await db.order.findUnique({
     where: { id },
-    include: { shop: true, courier: true, items: { include: { bonusPromotion: true }, orderBy: { createdAt: "asc" } } },
+    include: { shop: true, courier: true, items: { include: { bonusPromotion: true, productUnit: { select: { product: { select: { photoPaths: true } } } } }, orderBy: { createdAt: "asc" } } },
   });
   if (!order || order.supplierId !== ctx.supplier.id || order.status === "DRAFT") notFound();
   const editable = canEditForced(order.status);

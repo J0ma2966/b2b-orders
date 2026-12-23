@@ -50,9 +50,9 @@ export function ProductFields({
       {photos}
       <PhotoInput
         name="photos"
-        label={photos ? "Добавить ещё фото" : "Фотографии"}
+        label={photos ? "Добавить ещё фото" : "Фото товара (обязательно)"}
         error={e.photos}
-        hint="До 8 фото. Подойдёт любое фото с телефона — оно само сожмётся"
+        hint={photos ? "До 8 фото. Подойдёт любое фото с телефона — оно само сожмётся" : "Без фото магазин не отличит похожие товары. До 8 фото с телефона — они сами сожмутся"}
         max={8}
         compressTo={PRODUCT_PHOTO_BYTES}
         big

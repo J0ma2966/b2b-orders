@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 import { OrderFlags } from "./order-notes";
+import { ItemPhoto } from "./item-photo";
+import { fileUrl } from "@/lib/storage-url";
 import { Badge, Card, DefinitionList } from "@/components/ui";
 import { formatQty } from "@/lib/catalog";
 import { getT } from "@/lib/i18n/server";
@@ -23,6 +25,7 @@ type ItemView = {
   deliveredQty?: { toString(): string } | null;
   acceptedQty?: { toString(): string } | null;
   bonusPromotion?: { name: string } | null;
+  productUnit?: { product: { photoPaths: string[] } } | null;
 };
 
 const KIND_ORDER: OrderItemKind[] = ["REGULAR", "FORCED", "BONUS"];
@@ -49,8 +52,9 @@ export async function OrderItems({ items, total, action }: { items: ItemView[]; 
             <ul className="divide-y divide-gray-100">
               {list.map((i) => (
                 <li key={i.id} className={kind === "FORCED" ? "flex items-start justify-between gap-3 border-l-4 border-red-600 py-3 pr-4 pl-3" : "flex items-start justify-between gap-3 px-4 py-3"}>
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium">{i.productName}</div>
+                  <ItemPhoto src={fileUrl(i.productUnit?.product.photoPaths[0])} name={i.productName} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium break-words">{i.productName}</div>
                     <div className="text-xs text-gray-500">
                       {formatQty(i.qty)} {t(i.unitLabel)}
                       {kind === "BONUS" ? ` · ${t("бесплатно")}${i.bonusPromotion ? ` · ${i.bonusPromotion.name}` : ""}` : ` × ${t.money(i.price)}`}

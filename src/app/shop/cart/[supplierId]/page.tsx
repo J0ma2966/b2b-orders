@@ -15,6 +15,8 @@ import { previewBonuses } from "@/lib/orders";
 import { dayWithDate, daysLabel } from "@/lib/delivery-days";
 import { supplierForShop } from "@/lib/shop-catalog";
 import { Progress } from "@/components/shop/ui";
+import { ItemPhoto } from "@/components/orders/item-photo";
+import { fileUrl } from "@/lib/storage-url";
 
 export default async function CartPage({ params, searchParams }: PageProps<"/shop/cart/[supplierId]">) {
   const [ctx, t, sp] = await Promise.all([requireShop(), getT(), searchParams]);
@@ -85,7 +87,8 @@ export default async function CartPage({ params, searchParams }: PageProps<"/sho
                   return (
                     <li key={i.id} className="space-y-2 px-4 py-3">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                        <ItemPhoto src={fileUrl(u.product.photoPaths[0])} name={i.productName} />
+                        <div className="min-w-0 flex-1">
                           <div className="font-semibold leading-snug break-words">{i.productName}</div>
                           <div className="text-sm text-gray-600">{t.money(gone ? i.price : u.price)} / {t(i.unitLabel)}</div>
                         </div>

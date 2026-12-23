@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ItemPhoto } from "@/components/orders/item-photo";
 import { useMemo, useState, useTransition } from "react";
 import { ArrowRight, Check, Trash2, Truck } from "lucide-react";
 import { Card, cn } from "@/components/ui";
@@ -21,7 +22,7 @@ export type CartView = {
   // Ближайшая дата доставки «Чт, 24 дек.» и дни поставщика «Пн, Чт»
   next: string | null;
   days: string;
-  items: { id: string; name: string; unitId: string; unit: string; count: number; qty: string; price: string; sum: number; editable: boolean; max: number; min: number }[];
+  items: { id: string; name: string; photo: string | null; unitId: string; unit: string; count: number; qty: string; price: string; sum: number; editable: boolean; max: number; min: number }[];
 };
 
 const box = "size-5 shrink-0 cursor-pointer rounded accent-brand-600";
@@ -153,6 +154,7 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
                   <li key={it.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5", !on(it.id) && "opacity-55")}>
                     <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
                       <input type="checkbox" className={cn(box, "mt-0.5")} checked={on(it.id)} onChange={(e) => change([it.id], e.target.checked)} data-testid="cart-item-check" />
+                      <ItemPhoto src={it.photo} name={it.name} />
                       <span className="min-w-0 flex-1">
                         <span className="block leading-snug font-semibold break-words">{it.name}</span>
                         <span className="block text-sm text-gray-600 tabular-nums">

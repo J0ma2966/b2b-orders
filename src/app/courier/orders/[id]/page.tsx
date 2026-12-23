@@ -19,7 +19,7 @@ export default async function CourierOrderPage({ params }: PageProps<"/courier/o
   const { id } = await params;
   const order = await db.order.findUnique({
     where: { id },
-    include: { shop: true, items: { include: { productUnit: true }, orderBy: { createdAt: "asc" } } },
+    include: { shop: true, items: { include: { productUnit: { include: { product: { select: { photoPaths: true } } } } }, orderBy: { createdAt: "asc" } } },
   });
   if (!order || order.courierId !== ctx.auth.user.id || order.supplierId !== ctx.supplier.id) notFound();
   const { balance, terms } = await accountState(db, order.shopId, order.supplierId);

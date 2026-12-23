@@ -150,6 +150,7 @@ export async function createProductAction(_prev: FormState, formData: FormData):
     if (e instanceof UploadError) return { fieldErrors: { photos: [e.message] }, values };
     throw e;
   }
+  if (photoPaths.length === 0) return { fieldErrors: { photos: ["Добавьте фото товара: без фото магазин не отличит похожие товары"] }, values };
 
   const product = await db.$transaction(async (tx) => {
     // Артикул вручную не вводится — присваиваем следующий по порядку (A-00001…)
@@ -207,6 +208,8 @@ export async function updateProductAction(_prev: FormState, formData: FormData):
     throw e;
   }
   const photoPaths = [...product.photoPaths.filter((p) => !remove.has(p)).map((p) => replaced.get(p) ?? p), ...added].slice(0, MAX_PHOTOS);
+  // Последнее фото не убрать: без фото одинаковые «Конфеты» не различить
+  if (photoPaths.length === 0 && product.photoPaths.length > 0) return { fieldErrors: { photos: ["Нельзя убрать последнее фото — сначала добавьте другое"] } };
   // Артикул в форме не меняется; у старого товара без артикула — присваиваем автоматический
   const next = { ...data, sku: product.sku ?? (await nextSku(db, ctx.supplier.id)), photoPaths };
   const changes = diffFields(product as unknown as Record<string, unknown>, next, [

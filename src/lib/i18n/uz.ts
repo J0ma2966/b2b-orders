@@ -2886,6 +2886,15 @@ const uz: Record<string, string> = {
   "Пора заказать: {0} товар(ов)": "Buyurtma berish vaqti: {0} ta tovar",
   "{0}{1}. Обычно вы берёте их в это время.": "{0}{1}. Odatda ularni shu vaqtda olasiz.",
   "и другие": "va boshqalar",
+  "Добавьте фото товара: без фото магазин не отличит похожие товары": "Mahsulot rasmini qoʻshing: rasmsiz doʻkon oʻxshash mahsulotlarni ajrata olmaydi",
+  "Нельзя убрать последнее фото — сначала добавьте другое": "Oxirgi rasmni olib tashlab boʻlmaydi — avval boshqasini qoʻshing",
+  "Товары без фото": "Rasmsiz mahsulotlar",
+  "Без фото: {n}": "Rasmsiz: {n}",
+  "Добавьте фото — без него магазин не отличит похожие товары": "Rasm qoʻshing — rasmsiz doʻkon oʻxshash mahsulotlarni ajrata olmaydi",
+  "Фото товара (обязательно)": "Mahsulot rasmi (majburiy)",
+  "Без фото магазин не отличит похожие товары. До 8 фото с телефона — они сами сожмутся": "Rasmsiz doʻkon oʻxshash mahsulotlarni ajrata olmaydi. Telefondan 8 tagacha rasm — oʻzi kichrayadi",
+  "нет фото": "rasm yoʻq",
+  "Фото: {name}": "Rasm: {name}",
 };
 
 export default uz;

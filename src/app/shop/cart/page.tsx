@@ -17,7 +17,7 @@ export default async function CartsPage() {
   const [ctx, t] = await Promise.all([requireShop(), getT()]);
   const carts = await db.order.findMany({
     where: { shopId: ctx.shop.id, status: "DRAFT", items: { some: {} } },
-    include: { supplier: true, items: { orderBy: { createdAt: "asc" }, select: { id: true, productName: true, unitLabel: true, qty: true, price: true, kind: true, productUnitId: true, productUnit: { select: { physicalQty: true, reservedQty: true, minOrderQty: true } } } } },
+    include: { supplier: true, items: { orderBy: { createdAt: "asc" }, select: { id: true, productName: true, unitLabel: true, qty: true, price: true, kind: true, productUnitId: true, productUnit: { select: { physicalQty: true, reservedQty: true, minOrderQty: true, product: { select: { photoPaths: true } } } } } } },
     orderBy: { updatedAt: "desc" },
   });
   const terms = await Promise.all(carts.map((c) => supplierTermsForShop(db, c.supplierId, ctx.shop.territoryId)));
@@ -50,6 +50,7 @@ export default async function CartsPage() {
               items: c.items.map((it) => ({
                 id: it.id,
                 name: it.productName,
+                photo: fileUrl(it.productUnit.product.photoPaths[0]),
                 unitId: it.productUnitId,
                 unit: t(it.unitLabel),
                 count: Number(it.qty),

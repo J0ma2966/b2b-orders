@@ -20,7 +20,9 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const filter = typeof sp.status === "string" ? sp.status : "";
   // С плиток: «Остатки» (all — все товары, сначала закончившиеся и заканчивающиеся), «Заканчиваются» (low)
-  const stock = sp.stock === "low" || sp.stock === "empty" || sp.stock === "all" || sp.stock === "need" ? sp.stock : "";
+  // «Без фото»: одинаковые названия («Конфет») магазин различает только по фото
+  const nophoto = sp.photo === "none";
+  const stock = nophoto ? "" : sp.stock === "low" || sp.stock === "empty" || sp.stock === "all" || sp.stock === "need" ? sp.stock : "";
   // Список — по 15 товаров, дальше «Показать ещё» (?n=30, 45…)
   const shown = shownFrom(sp, SUPPLIER_STEP);
   // Остатки всех товаров: сумма склада, «заканчиваются» и «закончились» (без пагинации, одним запросом)
@@ -48,6 +50,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
     archivedAt: filter === "archived" ? { not: null } : null,
     ...(filter && filter !== "archived" && { categoryId: filter }),
     ...(stockIds && { id: { in: stockIds } }),
+    ...(nophoto && { photoPaths: { isEmpty: true } }),
     ...(pageIds && { id: { in: pageIds } }),
     ...(q && {
       OR: [
@@ -57,7 +60,8 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
       ],
     }),
   };
-  const [total, found] = await Promise.all([
+  const [noPhotoCount, total, found] = await Promise.all([
+    db.product.count({ where: { supplierId: ctx.supplier.id, archivedAt: null, photoPaths: { isEmpty: true } } }),
     stockOrder ? Promise.resolve(stockOrder.length) : db.product.count({ where }),
     db.product.findMany({
       where,
@@ -72,7 +76,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
   return (
     <>
       <PageHeader
-        title={stock === "all" ? "Остатки" : stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : stock === "need" ? "Товары на исходе" : "Товары"}
+        title={nophoto ? "Товары без фото" : stock === "all" ? "Остатки" : stock === "low" ? "Заканчиваются" : stock === "empty" ? "Закончились" : stock === "need" ? "Товары на исходе" : "Товары"}
         subtitle={stock === "all" ? t("Склад на сумму {sum}", { sum: t.money(totals.value) }) : focused ? t("Пора докупить: {n}", { n: total }) : undefined}
         actions={
           focused ? undefined : <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap" data-testid="catalog-actions">
@@ -113,6 +117,19 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
           </Link>
         ))}
       </div>}
+      {!focused && noPhotoCount > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl bg-red-50 px-4 py-3 ring-1 ring-red-200" data-testid="no-photo-banner">
+          <div className="min-w-0 flex-1 text-sm text-red-900">
+            <div className="font-semibold">{t("Без фото: {n}", { n: noPhotoCount })}</div>
+            <div>{t("Добавьте фото — без него магазин не отличит похожие товары")}</div>
+          </div>
+          {nophoto ? (
+            <Link href="/supplier/catalog" className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-800">{t("Все товары")}</Link>
+          ) : (
+            <Link href="/supplier/catalog?photo=none" className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-800">{t("Показать")}</Link>
+          )}
+        </div>
+      )}
       {!focused && (
         <FilterBar
           q={q}
@@ -159,7 +176,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/supplier
           </ul>
         </Card>
       )}
-      <LoadMore shown={products.length} total={total} basePath="/supplier/catalog" params={{ q, status: filter, stock }} step={SUPPLIER_STEP} />
+      <LoadMore shown={products.length} total={total} basePath="/supplier/catalog" params={{ q, status: filter, stock, ...(nophoto && { photo: "none" }) }} step={SUPPLIER_STEP} />
     </>
   );
 }
