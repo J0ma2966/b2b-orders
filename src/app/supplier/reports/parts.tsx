@@ -169,6 +169,9 @@ export function Top({ t, title, rows, more }: { t: T; title: string; rows: { key
   );
 }
 
+// Длинная история: на экране последние 500 строк, всё целиком — в Excel
+const SHOWN_DELIVERIES = 500;
+
 export function Deliveries({ t, rows, couriers, courierId, allTime, href }: { t: T; rows: DeliveryRow[]; couriers: DeliveryRow[]; courierId: string; allTime: boolean; href: Href }) {
   const list = courierList(couriers);
   const name = rows.find((r) => r.courierId === courierId)?.courier ?? list.find((c) => c.id === courierId)?.name;
@@ -195,7 +198,7 @@ export function Deliveries({ t, rows, couriers, courierId, allTime, href }: { t:
             <span className="text-right">{t("Сумма")}</span>
           </div>
           <ul className="divide-y divide-gray-100" data-testid="deliveries">
-            {rows.map((r) => (
+            {rows.slice(0, SHOWN_DELIVERIES).map((r) => (
               <li key={r.id}>
                 <Link href={`/supplier/orders/${r.id}`} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-4 py-3 text-sm hover:bg-gray-50 md:grid-cols-[5rem_1fr_9rem_9rem_10rem_8rem] md:items-center">
                   <span className="font-semibold md:font-medium">№{r.number}<span className="font-normal text-gray-600 md:hidden"> · {r.shop}</span></span>
@@ -225,7 +228,7 @@ export function Deliveries({ t, rows, couriers, courierId, allTime, href }: { t:
           </ul>
         </Card>
       )}
-      {rows.length === 500 && <p className="text-xs text-gray-500">{t("Показаны последние 500 доставок")}</p>}
+      {rows.length > SHOWN_DELIVERIES && <p className="text-xs text-gray-500">{t("Показаны последние 500 доставок")}</p>}
     </div>
   );
 }

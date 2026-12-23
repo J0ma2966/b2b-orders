@@ -38,19 +38,24 @@ export default async function TeamPage({ searchParams }: PageProps<"/supplier/te
     db.supplierMember.count({ where }),
   ]);
   const roles = assignableRoles(ctx.membership.role);
+  // Режим «через дилеров по районам»: в форме есть «Дилер» (доставщик с наценкой), в списке — отметка «Дилер»
+  const dealerMode = ctx.supplier.salesMode === "DEALERS";
+  const dealerIds = new Set((await db.dealer.findMany({ where: { supplierId: ctx.supplier.id }, select: { userId: true } })).map((d) => d.userId));
+  const roleOptions: [string, string][] = [...roles.map((r): [string, string] => [r, SUPPLIER_ROLE_LABEL[r]]), ...(dealerMode && roles.includes("COURIER") ? [["DEALER", "Дилер"] as [string, string]] : [])];
   // Районы и дни каждого, кто развозит (ссылка на его страницу)
   const view = await scheduleView(ctx.supplier.id, t);
   const placeName = new Map(view.territories.map((x) => [x.territoryId, x.name]));
   const scheduleOf = (userId: string) => view.assignments.filter((a) => a.courierId === userId);
   return (
     <>
-      <PageHeader title={couriersOnly ? "Доставщики" : "Сотрудники и доставщики"} />
+      <PageHeader title={couriersOnly ? (dealerMode ? "Доставщики и дилеры" : "Доставщики") : dealerMode ? "Сотрудники, доставщики и дилеры" : "Сотрудники и доставщики"} />
       <div className="max-w-3xl space-y-4">
         {roles.length > 0 && (
           <AddMemberPanel
-            roles={roles.map((r) => [r, SUPPLIER_ROLE_LABEL[r]])}
-            title={couriersOnly ? "+ Добавить доставщика" : "+ Добавить сотрудника или доставщика"}
-            startOpen={total <= 1 && !q}
+            roles={roleOptions}
+            title={dealerMode ? "+ Добавить дилера или сотрудника" : couriersOnly ? "+ Добавить доставщика" : "+ Добавить сотрудника или доставщика"}
+            startOpen={(total <= 1 && !q) || (dealerMode && sp.add === "dealer")}
+            defaultRole={dealerMode && sp.add === "dealer" ? "DEALER" : undefined}
           />
         )}
         <FilterBar q={q} placeholder="Имя или телефон" hidden={{ only: couriersOnly ? "couriers" : undefined }} />
@@ -72,7 +77,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/supplier/te
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      <Badge color={m.role === "COURIER" ? "blue" : "gray"}>{SUPPLIER_ROLE_LABEL[m.role]}</Badge>
+                      {dealerIds.has(m.userId) ? <Badge color="violet">{t("Дилер")}</Badge> : <Badge color={m.role === "COURIER" ? "blue" : "gray"}>{SUPPLIER_ROLE_LABEL[m.role]}</Badge>}
                       {!m.isActive && <Badge color="red">{t("Отключён")}</Badge>}
                     </div>
                   </div>

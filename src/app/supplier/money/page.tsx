@@ -8,7 +8,7 @@ import { DebtTag, shopInitials, TONE } from "@/components/supplier/debt";
 import { db } from "@/lib/db";
 import { requireActiveSupplier } from "@/lib/auth/current";
 import { supplierDebtStates } from "@/lib/accounts";
-import { courierCash } from "@/lib/cash";
+import { cashHolders } from "@/lib/cash";
 import { debtSummary } from "@/lib/finance-core";
 import { tashkentDay } from "@/lib/order-core";
 import { shownFrom, SUPPLIER_STEP } from "@/lib/load-more";
@@ -29,7 +29,8 @@ export default async function SupplierMoneyPage({ searchParams }: PageProps<"/su
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 5 * 3_600_000);
   const [states, members, payments, monthPaid] = await Promise.all([
     supplierDebtStates(supplierId),
-    db.supplierMember.findMany({ where: { supplierId, role: { in: ["COURIER", "ADMIN"] } } }),
+    // Тот же расчёт, что «У доставщиков» на главной и «Касса доставщиков»
+    ctx.supplier.salesMode === "SELF" ? Promise.resolve([]) : cashHolders(supplierId),
     db.debtEntry.findMany({
       where: { account: { supplierId }, amount: { lt: 0 }, type: { in: ["ORDER_PAYMENT", "DEBT_PAYMENT"] } },
       include: { account: { include: { shop: true } }, order: { select: { number: true } } },
@@ -45,8 +46,8 @@ export default async function SupplierMoneyPage({ searchParams }: PageProps<"/su
   const shops = new Map((await db.shop.findMany({ where: { id: { in: all.map((d) => d.shopId) } } })).map((s) => [s.id, s]));
   const needle = q.toLocaleLowerCase("ru");
   const list = (tab === "overdue" ? overdue : all).filter((d) => !needle || shops.get(d.shopId)?.name.toLocaleLowerCase("ru").includes(needle));
-  const couriers = (await Promise.all(members.map(async (m) => ({ m, cash: await courierCash(supplierId, m.userId) })))).filter((r) => (r.m.isActive && isDeliverer(r.m)) || r.cash.onHand !== 0);
-  const onHand = couriers.reduce((s, r) => s + r.cash.onHand, 0);
+  const couriers = members.filter((h) => (h.member?.isActive && isDeliverer(h.member)) || h.onHand !== 0);
+  const onHand = Math.round(couriers.reduce((s, h) => s + h.onHand, 0) * 100) / 100;
   const received = -Number(monthPaid._sum.amount ?? 0);
   const paymentsTotal = await db.debtEntry.count({ where: { account: { supplierId }, amount: { lt: 0 }, type: { in: ["ORDER_PAYMENT", "DEBT_PAYMENT"] } } });
 
@@ -54,7 +55,8 @@ export default async function SupplierMoneyPage({ searchParams }: PageProps<"/su
   const lines: { label: string; sub: string; value: number; href: string; tone: string; testId: string }[] = [
     { label: "Магазины должны", sub: t("{n} маг.", { n: sum.overdue.shops + sum.due.shops }), value: sum.owed, href: "/supplier/money?tab=debt", tone: "text-gray-900", testId: "money-owed" },
     { label: "Из них просрочено", sub: t("{n} маг.", { n: sum.overdue.shops }), value: sum.overdue.amount, href: "/supplier/money?tab=overdue", tone: sum.overdue.amount > 0 ? "text-red-700" : "text-gray-900", testId: "money-overdue" },
-    { label: "Наличные у доставщиков", sub: t("{n} чел.", { n: couriers.filter((r) => r.cash.onHand > 0).length }), value: onHand, href: "/supplier/cash", tone: onHand > 0 ? "text-amber-700" : "text-gray-900", testId: "money-couriers" },
+    // Развожу сам — кассы доставщиков нет (как и плитки «Касса доставщиков»)
+    ...(ctx.supplier.salesMode === "SELF" ? [] : [{ label: "Наличные у доставщиков", sub: t("{n} чел.", { n: couriers.filter((h) => h.onHand > 0).length }), value: onHand, href: "/supplier/cash", tone: onHand > 0 ? "text-amber-700" : "text-gray-900", testId: "money-couriers" }]),
     { label: "Получено в этом месяце", sub: t("оплаты магазинов"), value: received, href: "/supplier/money?tab=paid", tone: "text-emerald-700", testId: "money-received" },
   ];
 

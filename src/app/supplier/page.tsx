@@ -24,13 +24,14 @@ export default async function SupplierHome({ searchParams }: PageProps<"/supplie
   const active = s.status === "ACTIVE";
   const now = new Date();
   const home = await supplierHomeData(s.id, active, now);
-  const { byStatus, inWork, revenue, change } = home;
+  const { byStatus, revenue, change } = home;
   const [counts, onHand, todayLeft, newShops] = active
     ? await Promise.all([
         supplierTodoCounts(s.id, ctx.membership.delivers ? ctx.auth.user.id : null),
         s.salesMode === "SELF" ? Promise.resolve(0) : cashOnHandTotal(s.id),
         db.order.count({ where: { supplierId: s.id, deliveryDate: tashkentDay(now), status: { in: TODAY_PENDING_STATUSES } } }),
-        db.shop.count({ where: { status: "NEW", orders: { some: { supplierId: s.id, status: { not: "DRAFT" } } } } }),
+        // Как фильтр «Новые магазины» на странице «Магазины»
+        db.shop.count({ where: { status: "NEW", OR: [{ orders: { some: { supplierId: s.id, status: { not: "DRAFT" } } } }, { accounts: { some: { supplierId: s.id } } }] } }),
       ])
     : [null, 0, 0, 0];
   const todo = counts ? todoList(counts) : [];
@@ -59,7 +60,7 @@ export default async function SupplierHome({ searchParams }: PageProps<"/supplie
           </div>
         </div>
         {active && (
-          <Link href="/supplier/reports" className="relative mt-5 block text-center" data-testid="revenue-link">
+          <Link href="/supplier/reports?period=day" className="relative mt-5 block text-center" data-testid="revenue-link">
             <div className="inline-flex items-center gap-0.5 text-sm text-white/85">
               {t("Выручка сегодня")}
               <ChevronRight className="size-4" aria-hidden />
@@ -116,7 +117,7 @@ export default async function SupplierHome({ searchParams }: PageProps<"/supplie
           <Kpi href="/supplier/orders?status=new" label={t("Новые заказы")} value={String(byStatus.PLACED ?? 0)} tone={(byStatus.PLACED ?? 0) > 0 ? "text-red-600" : "text-gray-900"} />
           <Kpi href="/supplier/money?tab=debt" label={t("Долг магазинов")} value={shortMoney(home.debts.owed, t)} tone={home.debts.overdue.amount > 0 ? "text-amber-600" : "text-gray-900"} />
           {s.salesMode === "SELF" ? (
-            <Kpi href="/supplier/orders?status=work" label={t("В сборке")} value={String(inWork)} tone="text-gray-900" />
+            <Kpi href="/supplier/orders?status=work" label={t("В сборке")} value={String(tileCounts?.work ?? 0)} tone="text-gray-900" />
           ) : (
             <Kpi href="/supplier/cash" label={t("У доставщиков")} value={shortMoney(onHand, t)} tone="text-gray-900" />
           )}
@@ -214,7 +215,7 @@ const TODO_HREF: Record<TodoKey, string> = {
   ready: "/supplier/orders?status=ready",
   myDeliveries: "/supplier/delivery",
   replacements: "/supplier/replacements?status=NEW",
-  lowStock: "/supplier/catalog?stock=low",
+  lowStock: "/supplier/catalog?stock=need",
   overdueCommission: "/supplier/commission",
 };
 

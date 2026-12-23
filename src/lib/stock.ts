@@ -6,6 +6,7 @@ import { getAuth } from "@/lib/auth/current";
 import { movementDeltas } from "./stock-core";
 import { notifySupplierStaff } from "./notify";
 import { formatQty, unitName } from "./catalog";
+import { productStock, type ProductStock, type StockUnit } from "./stock-view";
 
 type Tx = Prisma.TransactionClient;
 
@@ -121,10 +122,33 @@ export function stockOperation(op: StockOperation) {
 }
 
 // П6: единицы поставщика, у которых доступный остаток ниже порога
-export async function lowStockUnitIds(supplierId: string) {
-  const rows = await db.$queryRaw<{ id: string }[]>`
-    SELECT u.id FROM "ProductUnit" u JOIN "Product" p ON p.id = u."productId"
-     WHERE p."supplierId" = ${supplierId} AND p."archivedAt" IS NULL AND u."isActive"
-       AND u."lowStockThreshold" IS NOT NULL AND u."physicalQty" - u."reservedQty" < u."lowStockThreshold"`;
-  return rows.map((r) => r.id);
+// Остаток каждого товара поставщика (без архива): один расчёт для каталога, значка «Товары» и «Сделать сейчас»
+export async function productStocks(supplierId: string): Promise<Map<string, ProductStock>> {
+  const units = await db.productUnit.findMany({
+    where: { product: { supplierId, archivedAt: null } },
+    select: { id: true, productId: true, kind: true, customName: true, price: true, physicalQty: true, reservedQty: true, baseUnitId: true, baseQty: true, isActive: true, lowStockThreshold: true },
+  });
+  const byProduct = new Map<string, StockUnit[]>();
+  for (const u of units) {
+    const list = byProduct.get(u.productId) ?? [];
+    list.push({
+      id: u.id,
+      kind: u.kind,
+      customName: u.customName,
+      price: u.price === null ? null : Number(u.price),
+      physical: Number(u.physicalQty),
+      reserved: Number(u.reservedQty),
+      baseUnitId: u.baseUnitId,
+      baseQty: u.baseQty === null ? null : Number(u.baseQty),
+      isActive: u.isActive,
+      lowStockThreshold: u.lowStockThreshold === null ? null : Number(u.lowStockThreshold),
+    });
+    byProduct.set(u.productId, list);
+  }
+  return new Map([...byProduct].map(([id, list]) => [id, productStock(list)]));
+}
+
+// Товары, которые пора пополнить: «Заканчиваются» + «Закончились» — те же, что в каталоге
+export async function lowStockProductIds(supplierId: string) {
+  return [...(await productStocks(supplierId))].filter(([, s]) => s.state !== "ok").map(([id]) => id);
 }

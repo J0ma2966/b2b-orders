@@ -1,9 +1,9 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { supplierDebtStates } from "@/lib/accounts";
-import { debtSummary } from "@/lib/finance-core";
+import { debtSummary, orderValue } from "@/lib/finance-core";
 import { RECEIVED, tashkentDay } from "@/lib/order-core";
-import { lowStockUnitIds } from "@/lib/stock";
+import { lowStockProductIds } from "@/lib/stock";
 
 // Главная поставщика (сайт и мобильное API): выручка за сегодня, заказы по статусам, долги
 // магазинов и «Сделать сейчас».
@@ -19,20 +19,22 @@ export async function supplierHomeData(supplierId: string, active: boolean, now 
     db.supplierMember.groupBy({ by: ["role"], where: { supplierId, isActive: true }, _count: true }),
     db.supplierTerritory.count({ where: { supplierId } }),
     db.order.groupBy({ by: ["status"], where: { supplierId, status: { in: [...OPEN_STATUSES] } }, _count: true }),
-    db.order.aggregate({ where: { supplierId, status: { in: RECEIVED }, completedAt: { gte: dayStart(now) } }, _sum: { total: true }, _count: true }),
-    db.order.aggregate({ where: { supplierId, status: { in: RECEIVED }, completedAt: { gte: dayStart(now, -1), lt: dayStart(now) } }, _sum: { total: true } }),
+    // Выручка — как в отчёте «Продажи»: сумма заказа с поправками (корректировки, замены деньгами)
+    db.order.findMany({ where: { supplierId, status: { in: RECEIVED }, completedAt: { gte: dayStart(now) } }, select: { total: true, correctionTotal: true } }),
+    db.order.findMany({ where: { supplierId, status: { in: RECEIVED }, completedAt: { gte: dayStart(now, -1), lt: dayStart(now) } }, select: { total: true, correctionTotal: true } }),
     active ? supplierDebtStates(supplierId, { now }) : new Map(),
   ]);
   const byStatus = Object.fromEntries(orders.map((o) => [o.status, o._count])) as Record<string, number>;
-  const revenue = Number(today._sum.total ?? 0);
-  const before = Number(yesterday._sum.total ?? 0);
+  const sold = (rows: { total: unknown; correctionTotal: unknown }[]) => Math.round(rows.reduce((sum, o) => sum + orderValue(Number(o.total), Number(o.correctionTotal)), 0) * 100) / 100;
+  const revenue = sold(today);
+  const before = sold(yesterday);
   return {
     byStatus,
     inWork: (byStatus.ACCEPTED ?? 0) + (byStatus.ASSEMBLING ?? 0) + (byStatus.ASSIGNED ?? 0) + (byStatus.IN_TRANSIT ?? 0),
     members: Object.fromEntries(members.map((m) => [m.role, m._count])) as Record<string, number>,
     territories,
     revenue,
-    ordersToday: today._count,
+    ordersToday: today.length,
     revenueYesterday: before,
     // Изменение к вчера, %; null — вчера выручки не было
     change: before > 0 ? Math.round(((revenue - before) / before) * 100) : null,
@@ -73,7 +75,7 @@ export async function supplierTodoCounts(supplierId: string, selfDeliverer: stri
     db.order.count({ where: { supplierId, status: "DELIVERY_PROBLEM" } }),
     db.order.count({ where: { supplierId, status: "NEEDS_CONFIRMATION" } }),
     db.replacement.count({ where: { supplierId, status: "NEW" } }),
-    lowStockUnitIds(supplierId),
+    lowStockProductIds(supplierId),
     supplierDebtStates(supplierId),
     db.commissionInvoice.count({ where: { supplierId, status: "ISSUED", dueDate: { lt: new Date() } } }),
     db.order.count({ where: { supplierId, status: "READY" } }),

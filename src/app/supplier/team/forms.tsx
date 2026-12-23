@@ -11,7 +11,7 @@ import { useT } from "@/lib/i18n/client";
 
 // Кнопка «+ Добавить…» вверху страницы; по нажатию раскрывается форма. После добавления форма
 // остаётся открытой, чтобы был виден временный пароль нового сотрудника.
-export function AddMemberPanel({ roles, title, startOpen }: { roles: [string, string][]; title: string; startOpen: boolean }) {
+export function AddMemberPanel({ roles, title, startOpen, defaultRole }: { roles: [string, string][]; title: string; startOpen: boolean; defaultRole?: string }) {
   const t = useT();
   const [open, setOpen] = useState(startOpen);
   return (
@@ -26,21 +26,22 @@ export function AddMemberPanel({ roles, title, startOpen }: { roles: [string, st
       </button>
       {open && (
         <div className="p-4">
-          <AddMemberForm roles={roles} />
+          <AddMemberForm roles={roles} defaultRole={defaultRole} />
         </div>
       )}
     </div>
   );
 }
 
-export function AddMemberForm({ roles }: { roles: [string, string][] }) {
+export function AddMemberForm({ roles, defaultRole }: { roles: [string, string][]; defaultRole?: string }) {
   const t = useT();
   const [state, action, pending] = useActionState(addMemberAction, initialFormState);
+  const [role, setRole] = useState(state.values?.role ?? defaultRole ?? roles[roles.length - 1][0]);
   return (
     <ActionForm key={state.at ?? "add"} action={action} pending={pending} className="space-y-3">
       <FormMessage state={state} />
       <Field label="Роль" name="role">
-        <Select name="role" defaultValue={state.values?.role ?? roles[roles.length - 1][0]}>
+        <Select name="role" value={role} onChange={(e) => setRole(e.target.value)} data-testid="member-role">
           {roles.map(([v, l]) => (
             <option key={v} value={v}>{t(l)}</option>
           ))}
@@ -52,7 +53,12 @@ export function AddMemberForm({ roles }: { roles: [string, string][] }) {
       <Field label="Телефон" name="phone" error={state.fieldErrors?.phone} hint="По этому номеру сотрудник будет входить">
         <Input name="phone" type="tel" inputMode="tel" defaultValue={state.ok ? "" : state.values?.phone} required />
       </Field>
-      <SubmitButton>{t("Добавить")}</SubmitButton>
+      {role === "DEALER" && (
+        <Field label="Наценка дилера, %" name="markup" error={state.fieldErrors?.markup} hint="На сколько процентов дилер продаёт дороже вашей цены. Можно оставить 0 и поменять потом в «Дилерах»">
+          <Input name="markup" inputMode="decimal" defaultValue={state.ok ? "" : state.values?.markup} placeholder="0" />
+        </Field>
+      )}
+      <SubmitButton className="w-full">{t(role === "DEALER" ? "Добавить дилера" : "Добавить")}</SubmitButton>
     </ActionForm>
   );
 }
