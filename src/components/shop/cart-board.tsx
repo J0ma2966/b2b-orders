@@ -25,7 +25,7 @@ export type CartView = {
   items: { id: string; name: string; photo: string | null; unitId: string; unit: string; count: number; qty: string; price: string; sum: number; editable: boolean; max: number; min: number }[];
 };
 
-const box = "size-5 shrink-0 cursor-pointer rounded accent-brand-600";
+const box = "shrink-0 cursor-pointer rounded accent-brand-600";
 
 // Корзина с галочками: отмеченные товары оформляются одной кнопкой, остальные остаются в корзине.
 // «Выбрать все» и «Удалить выбранные» — сверху; сумма и путь до минимальной суммы считаются по отмеченным.
@@ -81,7 +81,7 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
         <label className="flex cursor-pointer items-center gap-2.5 py-1 text-[15px] font-semibold">
           <input
             type="checkbox"
-            className={box}
+            className={cn(box, "size-5")}
             checked={selected.length === allIds.length}
             ref={(el) => {
               if (el) el.indeterminate = selected.length > 0 && selected.length < allIds.length;
@@ -124,16 +124,6 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
           return (
             <section key={c.supplierId} className={cn("rounded-[1.75rem] bg-surface p-4", c.picked.length === 0 && "opacity-70")} data-testid="cart-supplier">
               <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  className={box}
-                  checked={c.picked.length === c.items.length}
-                  ref={(el) => {
-                    if (el) el.indeterminate = c.picked.length > 0 && c.picked.length < c.items.length;
-                  }}
-                  onChange={(e) => change(ids, e.target.checked)}
-                  aria-label={t("Выбрать все товары: {name}", { name: c.name })}
-                />
                 <Link href={`/shop/cart/${c.supplierId}`} className="flex min-w-0 flex-1 items-center gap-3">
                   <Avatar name={c.name} src={c.logo} className="size-12 text-sm" />
                   <span className="min-w-0 flex-1">
@@ -141,6 +131,16 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
                     <span className="block font-display text-lg font-bold tabular-nums">{t.money(c.total)}</span>
                   </span>
                 </Link>
+                <input
+                  type="checkbox"
+                  className={cn(box, "size-6 self-start mt-1 mr-0.5")}
+                  checked={c.picked.length === c.items.length}
+                  ref={(el) => {
+                    if (el) el.indeterminate = c.picked.length > 0 && c.picked.length < c.items.length;
+                  }}
+                  onChange={(e) => change(ids, e.target.checked)}
+                  aria-label={t("Выбрать все товары: {name}", { name: c.name })}
+                />
               </div>
               <div className="mt-3 flex items-start gap-2 rounded-2xl bg-page px-3.5 py-2.5 text-sm" data-testid="cart-date">
                 <Truck className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -151,10 +151,11 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
               </div>
               <ul className="mt-2 divide-y divide-black/[0.06] text-[15px]">
                 {c.items.map((it) => (
-                  <li key={it.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5", !on(it.id) && "opacity-55")}>
-                    <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
-                      <input type="checkbox" className={cn(box, "mt-0.5")} checked={on(it.id)} onChange={(e) => change([it.id], e.target.checked)} data-testid="cart-item-check" />
-                      <ItemPhoto src={it.photo} name={it.name} />
+                  <li key={it.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 py-3", !on(it.id) && "opacity-55")}>
+                    {/* Фото крупно слева, галочка — в правом верхнем углу строки */}
+                    <label className="relative flex min-w-0 flex-1 basis-full cursor-pointer items-start gap-3 pr-9">
+                      <ItemPhoto src={it.photo} name={it.name} className="size-24" />
+                      <input type="checkbox" className={cn(box, "absolute top-0.5 right-0.5 size-6")} checked={on(it.id)} onChange={(e) => change([it.id], e.target.checked)} data-testid="cart-item-check" />
                       <span className="min-w-0 flex-1">
                         <span className="block leading-snug font-semibold break-words">{it.name}</span>
                         <span className="block text-sm text-gray-600 tabular-nums">
@@ -163,7 +164,7 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
                       </span>
                     </label>
                     {it.editable && (
-                      <span className="ml-8 flex w-full justify-end min-[400px]:ml-0 min-[400px]:w-auto">
+                      <span className="flex w-full justify-end">
                         <CartStepper supplierId={c.supplierId} unitId={it.unitId} qty={it.count} max={it.max} min={it.min} label={it.name} unit={it.unit} row />
                       </span>
                     )}
