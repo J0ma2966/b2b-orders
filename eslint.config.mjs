@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Мобильное приложение на Flutter: свой анализатор
+    "flutter/**",
   ]),
 ]);
 
