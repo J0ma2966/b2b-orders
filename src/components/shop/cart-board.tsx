@@ -151,23 +151,21 @@ export function CartBoard({ carts, owner, blocked, defaults }: { carts: CartView
               </div>
               <ul className="mt-2 divide-y divide-black/[0.06] text-[15px]">
                 {c.items.map((it) => (
-                  <li key={it.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 py-3", !on(it.id) && "opacity-55")}>
-                    {/* Фото крупно слева, галочка — в правом верхнем углу строки */}
-                    <label className="relative flex min-w-0 flex-1 basis-full cursor-pointer items-start gap-3 pr-9">
+                  <li key={it.id} className={cn("relative space-y-2 py-3", !on(it.id) && "opacity-55")}>
+                    {/* Фото крупно слева; снизу «− N +» слева и галочка справа — на одной линии */}
+                    <label className="flex min-w-0 cursor-pointer items-start gap-3">
                       <ItemPhoto src={it.photo} name={it.name} className="size-24" />
-                      <input type="checkbox" className={cn(box, "absolute top-0.5 right-0.5 size-6")} checked={on(it.id)} onChange={(e) => change([it.id], e.target.checked)} data-testid="cart-item-check" />
                       <span className="min-w-0 flex-1">
                         <span className="block leading-snug font-semibold break-words">{it.name}</span>
                         <span className="block text-sm text-gray-600 tabular-nums">
                           {it.price} × {it.qty} = <b className="text-ink">{t.money(it.sum)}</b>
                         </span>
                       </span>
+                      <input type="checkbox" className={cn(box, "absolute right-0.5 bottom-[1.25rem] size-7")} checked={on(it.id)} onChange={(e) => change([it.id], e.target.checked)} data-testid="cart-item-check" />
                     </label>
-                    {it.editable && (
-                      <span className="flex w-full justify-end">
-                        <CartStepper supplierId={c.supplierId} unitId={it.unitId} qty={it.count} max={it.max} min={it.min} label={it.name} unit={it.unit} row />
-                      </span>
-                    )}
+                    <div className="flex min-h-11 items-center pr-12">
+                      {it.editable && <CartStepper supplierId={c.supplierId} unitId={it.unitId} qty={it.count} max={it.max} min={it.min} label={it.name} unit={it.unit} row />}
+                    </div>
                   </li>
                 ))}
               </ul>
