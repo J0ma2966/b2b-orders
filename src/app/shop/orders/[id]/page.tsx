@@ -21,7 +21,7 @@ export default async function ShopOrderPage({ params, searchParams }: PageProps<
   const sp = await searchParams;
   const order = await db.order.findUnique({
     where: { id },
-    include: { supplier: true, courier: true, items: { include: { bonusPromotion: true }, orderBy: { createdAt: "asc" } } },
+    include: { supplier: true, courier: true, items: { include: { bonusPromotion: true, productUnit: { select: { product: { select: { photoPaths: true } } } } }, orderBy: { createdAt: "asc" } } },
   });
   if (!order || order.shopId !== ctx.shop.id || order.status === "DRAFT") notFound();
   const [events, changes] = await Promise.all([

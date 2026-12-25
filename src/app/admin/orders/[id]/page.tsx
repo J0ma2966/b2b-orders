@@ -16,7 +16,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
   const { id } = await params;
   const order = await db.order.findUnique({
     where: { id },
-    include: { shop: true, supplier: true, courier: true, items: { include: { bonusPromotion: true }, orderBy: { createdAt: "asc" } } },
+    include: { shop: true, supplier: true, courier: true, items: { include: { bonusPromotion: true, productUnit: { select: { product: { select: { photoPaths: true } } } } }, orderBy: { createdAt: "asc" } } },
   });
   if (!order || order.status === "DRAFT") notFound();
   const events = await orderEvents(order.id);

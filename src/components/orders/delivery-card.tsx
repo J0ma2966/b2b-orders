@@ -6,6 +6,8 @@ import { formatPhone } from "@/lib/phone";
 import { ITEM_KIND_LABEL } from "@/lib/order-core";
 import { OrderStatusBadge } from "./order-view";
 import { OrderComment, OrderFlags } from "./order-notes";
+import { ItemPhoto } from "./item-photo";
+import { fileUrl } from "@/lib/storage-url";
 import { ShopMoneyNote } from "./shop-money";
 import type { OrderItemKind, OrderStatus } from "@/generated/prisma/enums";
 import { getT } from "@/lib/i18n/server";
@@ -134,13 +136,14 @@ export async function DeliveryRow({
 }
 
 // Что везти: список позиций крупным шрифтом
-export async function DeliveryItems({ items }: { items: Delivery["items"] }) {
+export async function DeliveryItems({ items }: { items: (Delivery["items"][number] & { productUnit?: { product: { photoPaths: string[] } } | null })[] }) {
   const t = await getT();
   return (
     <ul className="divide-y divide-gray-200">
       {items.map((i) => (
-        <li key={i.id} className="flex items-start justify-between gap-3 py-2.5">
-          <span>
+        <li key={i.id} className="flex items-start gap-3 py-2.5">
+          <ItemPhoto src={fileUrl(i.productUnit?.product.photoPaths[0])} name={i.productName} />
+          <span className="min-w-0 flex-1 break-words">
             {i.productName}
             {i.kind !== "REGULAR" && (
               <span className={cn("ml-1 rounded px-1.5 py-0.5 text-xs font-semibold", i.kind === "FORCED" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-800")}>{t(ITEM_KIND_LABEL[i.kind])}</span>

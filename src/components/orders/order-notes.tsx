@@ -1,3 +1,5 @@
+import { ItemPhoto } from "./item-photo";
+import { fileUrl } from "@/lib/storage-url";
 import type { ReactNode } from "react";
 import { MessageSquareText, TriangleAlert } from "lucide-react";
 import { cn } from "@/components/ui";
@@ -22,7 +24,7 @@ export async function OrderComment({ text, label = "Комментарий ма�
   );
 }
 
-type ForcedItem = { kind: OrderItemKind; productName: string; unitLabel: string; qty: { toString(): string }; price: { toString(): string }; confirmedAt?: Date | null };
+type ForcedItem = { kind: OrderItemKind; productName: string; unitLabel: string; qty: { toString(): string }; price: { toString(): string }; confirmedAt?: Date | null; productUnit?: { product: { photoPaths: string[] } } | null };
 
 // В заказе есть обязательная продажа: что добавил поставщик, на какую сумму и согласился ли магазин.
 // state: draft — поставщик ещё не отправил запрос, pending — запрос у магазина, none — всё согласовано.
@@ -66,11 +68,14 @@ export async function ForcedNotice({
           {t(state === "pending" ? (viewer === "shop" ? "Обязательная продажа: нужен ваш ответ" : "Обязательная продажа: ждём магазин") : "Обязательная продажа")}
         </div>
         <p className="mt-0.5 text-sm leading-snug text-ink">{t(text, { sum: t.money(sum), date: requestedAt ? t.dateTime(requestedAt) : "" })}</p>
-        <ul className="mt-1 space-y-0.5 text-sm font-medium text-ink">
+        <ul className="mt-2 space-y-2 text-sm font-medium text-ink">
           {forced.map((i, n) => (
-            <li key={n} className="break-words">
-              {i.productName} — {formatQty(i.qty)} {t(i.unitLabel)}, {t.money(lineTotal(Number(i.price), Number(i.qty)))}
-              {state !== "none" && waiting.includes(i) && <span className="ml-1 text-xs font-semibold text-amber-700">· {t("ждёт согласия")}</span>}
+            <li key={n} className="flex items-center gap-2.5">
+              <ItemPhoto src={fileUrl(i.productUnit?.product.photoPaths[0])} name={i.productName} className="size-12" />
+              <span className="min-w-0 flex-1 break-words">
+                {i.productName} — {formatQty(i.qty)} {t(i.unitLabel)}, {t.money(lineTotal(Number(i.price), Number(i.qty)))}
+                {state !== "none" && waiting.includes(i) && <span className="ml-1 text-xs font-semibold text-amber-700">· {t("ждёт согласия")}</span>}
+              </span>
             </li>
           ))}
         </ul>
